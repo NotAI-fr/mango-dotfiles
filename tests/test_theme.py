@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -139,6 +140,75 @@ class SharedRendererTests(unittest.TestCase):
             with self.assertRaisesRegex(ThemeError, "user-modified"):
                 apply_outputs({target: b"third\n"}, index, index.parent / "transactions")
             self.assertEqual(target.read_bytes(), b"user change\n")
+
+    def test_transaction_metadata_records_replaced_and_created_destinations(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            index = root / "state/ownership.json"
+            transactions = index.parent / "transactions"
+            existing = root / "app/existing"
+            created = root / "app/created"
+            apply_outputs({existing: b"old\n"}, index, transactions)
+            existing.chmod(0o640)
+            prior_index_bytes = index.read_bytes()
+            apply_outputs({existing: b"new\n", created: b"created\n"}, index, transactions, theme="monochrome", profile="coexist")
+            tx_id = json.loads(index.read_text())["files"][str(existing)]["transaction"]
+            tx_root = transactions / tx_id
+            transaction = json.loads((tx_root / "transaction.json").read_text())
+            self.assertEqual(transaction["version"], 1)
+            self.assertEqual(transaction["id"], tx_id)
+            self.assertEqual(transaction["status"], "committed")
+            self.assertEqual((transaction["theme"], transaction["profile"]), ("monochrome", "coexist"))
+            self.assertEqual(transaction["ownership_index"], str(index))
+            destinations = {entry["path"]: entry for entry in transaction["destinations"]}
+            self.assertEqual(list(destinations), [str(existing), str(created)])
+
+            replaced = destinations[str(existing)]
+            self.assertEqual(replaced["uri"], existing.as_uri())
+            self.assertTrue(replaced["existed"])
+            self.assertEqual(replaced["backup"], "000.backup")
+            self.assertEqual((tx_root / replaced["backup"]).read_bytes(), b"old\n")
+            self.assertEqual(replaced["previous_sha256"], hashlib.sha256(b"old\n").hexdigest())
+            self.assertEqual(replaced["previous_mode"], "0640")
+            self.assertEqual(replaced["deployed_sha256"], hashlib.sha256(b"new\n").hexdigest())
+            self.assertEqual(replaced["deployed_mode"], "0644")
+            self.assertEqual(existing.stat().st_mode & 0o777, 0o644)
+
+            new = destinations[str(created)]
+            self.assertEqual(new["uri"], created.as_uri())
+            self.assertFalse(new["existed"])
+            self.assertIsNone(new["backup"])
+            self.assertIsNone(new["previous_sha256"])
+            self.assertIsNone(new["previous_mode"])
+            self.assertEqual(new["deployed_sha256"], hashlib.sha256(b"created\n").hexdigest())
+            self.assertEqual(new["deployed_mode"], "0644")
+            self.assertEqual(created.stat().st_mode & 0o777, 0o644)
+
+            self.assertEqual(transaction["prior_ownership_snapshot"], str(tx_root / "ownership-before.json"))
+            self.assertEqual((tx_root / "ownership-before.json").read_bytes(), prior_index_bytes)
+            self.assertEqual(transaction["prior_ownership_sha256"], hashlib.sha256(prior_index_bytes).hexdigest())
+            self.assertEqual(transaction["committed_ownership_sha256"], hashlib.sha256(index.read_bytes()).hexdigest())
+
+    def test_transaction_record_is_prepared_before_destinations_change(self):
+        events = []
+        real_atomic_write = theme.atomic_write
+
+        def spy(path, data, *args, **kwargs):
+            name = Path(path).name
+            status = json.loads(data)["status"] if name == "transaction.json" else None
+            events.append((name, status))
+            return real_atomic_write(path, data, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(theme, "atomic_write", spy):
+            root = Path(temp)
+            index = root / "state/ownership.json"
+            target = root / "app/colors"
+            apply_outputs({target: b"owned\n"}, index, index.parent / "transactions", theme="monochrome", profile="standalone")
+            prepared_at = events.index(("transaction.json", "prepared"))
+            destination_at = events.index(("colors", None))
+            committed_at = events.index(("transaction.json", "committed"))
+            self.assertLess(prepared_at, destination_at)
+            self.assertLess(destination_at, committed_at)
 
     def test_theme_ownership_uses_shared_helpers_and_record_envelope(self):
         for name in ("atomic_write", "load_ownership", "checked_state_path"):

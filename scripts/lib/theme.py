@@ -291,7 +291,22 @@ def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path
     return outputs, ownership_path, transactions_root
 
 
-def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions_root: Path, dry_run=False) -> list[Path]:
+TRANSACTION_VERSION = 1
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _mode_text(mode: int) -> str:
+    return f"{mode & 0o777:04o}"
+
+
+def _transaction_bytes(transaction: dict) -> bytes:
+    return json.dumps(transaction, indent=2).encode()
+
+
+def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions_root: Path, dry_run=False, theme=None, profile=None) -> list[Path]:
     if ownership_path.is_symlink():
         raise ThemeError(f"refusing symlink ownership record: {ownership_path}")
     try:
@@ -310,37 +325,67 @@ def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions
                 raise ThemeError(f"refusing to overwrite user-modified file: {path}")
     if dry_run:
         return list(outputs)
-    roots = {p.parent for p in outputs}
     tx_root = transactions_root / uuid.uuid4().hex
     tx_root.mkdir(parents=True, exist_ok=False)
     index_snapshot = tx_root / "ownership-before.json" if prior_index_bytes is not None else None
     if index_snapshot is not None:
         atomic_write(index_snapshot, prior_index_bytes, 0o600)
+    destinations = []
+    for index, (path, content) in enumerate(outputs.items()):
+        existed = path.exists()
+        private_state = path.name in {"current-palette.toml", "selection.json", "ownership.json"}
+        entry = {
+            "uri": path.as_uri(),
+            "path": str(path),
+            "existed": existed,
+            "backup": f"{index:03d}.backup" if existed else None,
+            "previous_sha256": None,
+            "previous_mode": None,
+            "deployed_sha256": _sha256(content),
+            "deployed_mode": _mode_text(0o600 if private_state else 0o644),
+        }
+        if existed:
+            entry["previous_sha256"] = _sha256(path.read_bytes())
+            entry["previous_mode"] = _mode_text(path.stat().st_mode)
+        destinations.append(entry)
+    new_index = json.loads(json.dumps(prior))
+    for entry in destinations:
+        new_index["files"][entry["path"]] = {"sha256": entry["deployed_sha256"], "transaction": tx_root.name}
+    new_index_bytes = json.dumps(new_index, sort_keys=True, indent=2).encode()
     transaction = {
+        "version": TRANSACTION_VERSION,
         "id": tx_root.name,
+        "status": "prepared",
+        "theme": theme,
+        "profile": profile,
         "ownership_index": str(ownership_path),
         "prior_ownership_snapshot": str(index_snapshot) if index_snapshot else None,
-        "backups": [],
-        "written": [],
+        "prior_ownership_sha256": _sha256(prior_index_bytes) if prior_index_bytes is not None else None,
+        "committed_ownership_sha256": None,
+        "destinations": destinations,
     }
-    new_index = json.loads(json.dumps(prior))
+    written = []
+    backed_up = []
     try:
-        for index, (path, content) in enumerate(outputs.items()):
-            if path.exists():
-                backup = tx_root / f"{index:03d}.backup"
-                shutil.copy2(path, backup)
-                transaction["backups"].append({"path": str(path), "backup": str(backup)})
-            private_state = path.name in {"current-palette.toml", "selection.json", "ownership.json"}
-            atomic_write(path, content, 0o600 if private_state else 0o644)
-            transaction["written"].append(str(path))
-            new_index["files"][str(path)] = {"sha256": hashlib.sha256(content).hexdigest(), "transaction": tx_root.name}
-        atomic_write(tx_root / "transaction.json", json.dumps(transaction, indent=2).encode(), 0o600)
-        atomic_write(ownership_path, json.dumps(new_index, sort_keys=True, indent=2).encode(), 0o600)
+        for entry in destinations:
+            if entry["existed"]:
+                backup = tx_root / entry["backup"]
+                shutil.copy2(entry["path"], backup)
+                backed_up.append((backup, entry["path"]))
+        atomic_write(tx_root / "transaction.json", _transaction_bytes(transaction), 0o600)
+        for entry in destinations:
+            path = Path(entry["path"])
+            atomic_write(path, outputs[path], int(entry["deployed_mode"], 8))
+            written.append(entry["path"])
+        atomic_write(ownership_path, new_index_bytes, 0o600)
+        transaction["status"] = "committed"
+        transaction["committed_ownership_sha256"] = _sha256(new_index_bytes)
+        atomic_write(tx_root / "transaction.json", _transaction_bytes(transaction), 0o600)
     except Exception:
-        for path in reversed(transaction["written"]):
+        for path in reversed(written):
             Path(path).unlink(missing_ok=True)
-        for item in transaction["backups"]:
-            shutil.copy2(item["backup"], item["path"])
+        for backup, path in backed_up:
+            shutil.copy2(backup, path)
         if prior_index_bytes is None:
             ownership_path.unlink(missing_ok=True)
         else:
