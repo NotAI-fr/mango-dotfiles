@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import os
@@ -108,7 +109,7 @@ class SharedRendererTests(unittest.TestCase):
             root = Path(temp)
             env = {"HOME": str(root / "home"), "XDG_CONFIG_HOME": str(root / "cfg"), "XDG_DATA_HOME": str(root / "data"), "XDG_STATE_HOME": str(root / "state"), "XDG_CACHE_HOME": str(root / "cache")}
             for profile in ("coexist", "standalone"):
-                outputs, _ = generated_outputs(load_palette(ROOT / "themes/palettes/monochrome.toml"), profile, env)
+                outputs, _, _ = generated_outputs(load_palette(ROOT / "themes/palettes/monochrome.toml"), profile, env)
                 self.assertIn(root / "cfg/waybar/generated/colors.css", outputs)
                 self.assertIn(root / "cfg/mango/generated/colors.conf", outputs)
                 self.assertIn(root / "cfg/luciole/colors.toml", outputs)
@@ -121,12 +122,12 @@ class SharedRendererTests(unittest.TestCase):
             target = root / "config/app/colors"
             index = root / "state/ownership.json"
             data = b"first\n"
-            self.assertEqual(apply_outputs({target: data}, index, dry_run=True), [target])
+            self.assertEqual(apply_outputs({target: data}, index, index.parent / "transactions", dry_run=True), [target])
             self.assertFalse(target.exists())
-            apply_outputs({target: data}, index)
+            apply_outputs({target: data}, index, index.parent / "transactions")
             record = json.loads(index.read_text())
             self.assertEqual(record["files"][str(target)]["sha256"], hashlib.sha256(data).hexdigest())
-            apply_outputs({target: b"second\n"}, index)
+            apply_outputs({target: b"second\n"}, index, index.parent / "transactions")
             second_record = json.loads(index.read_text())["files"][str(target)]
             tx_root = index.parent / "transactions" / second_record["transaction"]
             transaction = json.loads((tx_root / "transaction.json").read_text())
@@ -136,7 +137,7 @@ class SharedRendererTests(unittest.TestCase):
             self.assertTrue(Path(transaction["prior_ownership_snapshot"]).is_file())
             target.write_bytes(b"user change\n")
             with self.assertRaisesRegex(ThemeError, "user-modified"):
-                apply_outputs({target: b"third\n"}, index)
+                apply_outputs({target: b"third\n"}, index, index.parent / "transactions")
             self.assertEqual(target.read_bytes(), b"user change\n")
 
     def test_theme_ownership_uses_shared_helpers_and_record_envelope(self):
@@ -149,13 +150,13 @@ class SharedRendererTests(unittest.TestCase):
             self.assertEqual(theme.theme_ownership_location(roots), root / "state/mango-dotfiles/theme/ownership.json")
             target = root / "config/app/colors"
             index = theme.theme_ownership_location(roots)
-            apply_outputs({target: b"owned\n"}, index)
+            apply_outputs({target: b"owned\n"}, index, index.parent / "transactions")
             record = json.loads(index.read_text())
             self.assertEqual(record["version"], 1)
             self.assertEqual(set(record["files"]), {str(target)})
             index.write_text(json.dumps({str(target): {"sha256": "0" * 64}}))
             with self.assertRaisesRegex(ThemeError, "cannot read theme ownership record"):
-                apply_outputs({target: b"second\n"}, index)
+                apply_outputs({target: b"second\n"}, index, index.parent / "transactions")
             self.assertEqual(target.read_bytes(), b"owned\n")
 
     def test_theme_ownership_rejects_symlinked_state_directory(self):
@@ -174,16 +175,16 @@ class SharedRendererTests(unittest.TestCase):
             existing.parent.mkdir()
             existing.write_text("keep")
             with self.assertRaisesRegex(ThemeError, "unowned"):
-                apply_outputs({existing: b"replace"}, index)
+                apply_outputs({existing: b"replace"}, index, index.parent / "transactions")
             link = root / "app/link"
             link.symlink_to(existing)
             with self.assertRaisesRegex(ThemeError, "symlink"):
-                apply_outputs({link: b"replace"}, index)
+                apply_outputs({link: b"replace"}, index, index.parent / "transactions")
             dangling = root / "state/dangling.json"
             dangling.parent.mkdir(parents=True)
             dangling.symlink_to(root / "state/missing.json")
             with self.assertRaisesRegex(ThemeError, "refusing symlink ownership record"):
-                apply_outputs({root / "app/new": b"new"}, dangling)
+                apply_outputs({root / "app/new": b"new"}, dangling, dangling.parent / "transactions")
 
     def test_material_you_requires_image_and_matugen(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -199,8 +200,8 @@ class SharedRendererTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             env = {"HOME": str(root / "home"), "XDG_CONFIG_HOME": str(root / "cfg"), "XDG_STATE_HOME": str(root / "state")}
-            outputs, owner = generated_outputs(load_palette(ROOT / "themes/palettes/catppuccin.toml"), "coexist", env)
-            apply_outputs(outputs, owner)
+            outputs, owner, tx = generated_outputs(load_palette(ROOT / "themes/palettes/catppuccin.toml"), "coexist", env)
+            apply_outputs(outputs, owner, tx)
             selection = root / "state/mango-dotfiles/theme/selection.json"
             palette = root / "state/mango-dotfiles/theme/current-palette.toml"
             self.assertEqual(json.loads(selection.read_text())["theme"], "catppuccin")
@@ -246,6 +247,98 @@ class SharedRendererTests(unittest.TestCase):
             resolve_destination("xdg_config://dunst/dunstrc", roots)
         with self.assertRaisesRegex(ThemeError, "unsafe"):
             resolve_destination("xdg_config://../outside", roots)
+
+
+class ThemeManifestOwnershipTests(unittest.TestCase):
+    def env(self, root):
+        return {"HOME": str(root / "home"), "XDG_CONFIG_HOME": str(root / "cfg"), "XDG_DATA_HOME": str(root / "data"),
+                "XDG_STATE_HOME": str(root / "state"), "XDG_CACHE_HOME": str(root / "cache")}
+
+    def manifest_with(self, mutate):
+        manifest = copy.deepcopy(deploy_state.load_manifest())
+        mutate(manifest)
+        return manifest
+
+    def test_theme_paths_resolve_from_theme_index_for_both_profiles(self):
+        palette = load_palette(ROOT / "themes/palettes/monochrome.toml")
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                outputs, ownership, transactions = generated_outputs(palette, profile, self.env(root))
+                self.assertEqual(ownership, root / "state/mango-dotfiles/theme/ownership.json")
+                self.assertEqual(transactions, root / "state/mango-dotfiles/theme/transactions")
+                self.assertNotIn(ownership, outputs)
+                for target in outputs:
+                    self.assertTrue(str(target).startswith((str(root / "cfg"), str(root / "state"))), target)
+
+    def test_transaction_root_comes_from_same_declaration(self):
+        palette = load_palette(ROOT / "themes/palettes/catppuccin.toml")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outputs, ownership, transactions = generated_outputs(palette, "coexist", self.env(root))
+            apply_outputs(outputs, ownership, transactions)
+            tx_ids = {item["transaction"] for item in json.loads(ownership.read_text())["files"].values()}
+            self.assertEqual(len(tx_ids), 1)
+            self.assertEqual(sorted(p.name for p in transactions.iterdir()), sorted(tx_ids))
+            record = json.loads((transactions / tx_ids.pop() / "transaction.json").read_text())
+            self.assertEqual(record["ownership_index"], str(ownership))
+
+    def test_changed_theme_declaration_moves_runtime_destinations(self):
+        palette = load_palette(ROOT / "themes/palettes/gruvbox.toml")
+        manifest = self.manifest_with(lambda m: m["schema"]["ownership_records"].update({"theme-index": {
+            "ownership": "xdg_state://alt-theme/index.json", "transactions": "xdg_state://alt-theme/tx"}}))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            outputs, ownership, transactions = generated_outputs(palette, "standalone", self.env(root), manifest=manifest)
+            self.assertEqual(ownership, root / "state/alt-theme/index.json")
+            self.assertEqual(transactions, root / "state/alt-theme/tx")
+            apply_outputs(outputs, ownership, transactions)
+            self.assertTrue((root / "state/alt-theme/index.json").is_file())
+            self.assertTrue((root / "state/alt-theme/tx").is_dir())
+            self.assertFalse((root / "state/mango-dotfiles/theme/ownership.json").exists())
+
+    def test_installer_records_untouched_by_theme_rendering(self):
+        palette = load_palette(ROOT / "themes/palettes/monochrome.toml")
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            installer = root / "state/mango-dotfiles/installer"
+            (installer / "transactions/tx-1").mkdir(parents=True)
+            (installer / "ownership.json").write_bytes(b'{"files": {}, "version": 1}\n')
+            (installer / "transactions/tx-1/transaction.json").write_text("{}")
+            snapshot = lambda: {p.relative_to(installer).as_posix(): p.read_bytes() for p in installer.rglob("*") if p.is_file()}
+            before = snapshot()
+            outputs, ownership, transactions = generated_outputs(palette, "coexist", self.env(root))
+            apply_outputs(outputs, ownership, transactions)
+            self.assertEqual(snapshot(), before)
+
+    def test_missing_or_malformed_theme_record_fails_safely(self):
+        def drop_record(m): m["schema"]["ownership_records"].pop("theme-index")
+        def drop_transactions(m): m["schema"]["ownership_records"]["theme-index"].pop("transactions")
+        def non_string(m): m["schema"]["ownership_records"]["theme-index"]["ownership"] = None
+        def config_root(m): m["schema"]["ownership_records"]["theme-index"]["ownership"] = "xdg_config://mango/ownership.json"
+        def traversal(m): m["schema"]["ownership_records"]["theme-index"]["transactions"] = "xdg_state://mango-dotfiles/../escape"
+        def installer_overlap(m):
+            m["schema"]["ownership_records"]["theme-index"]["ownership"] = m["schema"]["ownership_records"]["installer-index"]["ownership"]
+        def no_records(m): m["schema"].pop("ownership_records")
+        def entry_drift(m):
+            next(e for e in m["entries"] if e["ownership"]["manager"] == "mango-dotfiles-theme-renderer")["ownership"]["record"] = "installer-index"
+        cases = {
+            "missing record": (drop_record, "theme-index"),
+            "missing transactions": (drop_transactions, "theme-index"),
+            "non-string ownership": (non_string, "URI strings"),
+            "non-state root": (config_root, "expected an XDG state URI"),
+            "path traversal": (traversal, "unsafe"),
+            "installer overlap": (installer_overlap, "independent"),
+            "no ownership_records": (no_records, "theme-index"),
+            "theme entry on installer record": (entry_drift, "must reference record theme-index"),
+        }
+        palette = load_palette(ROOT / "themes/palettes/monochrome.toml")
+        for name, (mutate, pattern) in cases.items():
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                with self.assertRaisesRegex(ThemeError, pattern):
+                    generated_outputs(palette, "coexist", self.env(root), manifest=self.manifest_with(mutate))
+                self.assertFalse((root / "state").exists())
 
 
 if __name__ == "__main__":

@@ -11,9 +11,7 @@ import tomllib
 import uuid
 from pathlib import Path
 
-import yaml
-
-from .deploy_state import DeployError, atomic_write, checked_state_path, load_ownership
+from .deploy_state import DeployError, atomic_write, checked_state_path, load_manifest, load_ownership
 
 ROOT = Path(__file__).resolve().parents[2]
 THEMES = {"monochrome": "Monochrome", "catppuccin": "Catppuccin", "gruvbox": "Gruvbox", "material_you": "Material You"}
@@ -22,7 +20,9 @@ OPACITY_ROLES = ("panel", "floating_surface", "overlay", "shadow", "disabled_con
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-z_]+)\.([a-z_]+)\s*\}\}")
 MIN_MATUGEN = (4, 2, 0)
-THEME_OWNERSHIP_URI = "xdg_state://mango-dotfiles/theme/ownership.json"
+THEME_MANAGER = "mango-dotfiles-theme-renderer"
+THEME_RECORD = "theme-index"
+INSTALLER_RECORD = "installer-index"
 
 
 class ThemeError(ValueError):
@@ -201,11 +201,33 @@ def resolve_destination(uri: str, roots: dict[str, Path]) -> Path:
     return path
 
 
-def theme_ownership_location(roots: dict[str, Path]) -> Path:
+def theme_record_uris(manifest: dict | None = None) -> tuple[str, str]:
+    """Return the (ownership, transactions) URIs declared for theme-index."""
+    manifest = load_manifest() if manifest is None else manifest
     try:
-        return checked_state_path(THEME_OWNERSHIP_URI, roots)
+        records = manifest["schema"]["ownership_records"]
+        ownership, transactions = records[THEME_RECORD]["ownership"], records[THEME_RECORD]["transactions"]
+        installer = records[INSTALLER_RECORD]
+        installer_uris = {installer["ownership"], installer["transactions"]}
+    except (KeyError, TypeError) as exc:
+        raise ThemeError(f"manifest must declare schema.ownership_records.{THEME_RECORD} and {INSTALLER_RECORD} with ownership and transactions") from exc
+    if not (isinstance(ownership, str) and isinstance(transactions, str)):
+        raise ThemeError(f"{THEME_RECORD} ownership and transactions must be URI strings")
+    if ownership == transactions or {ownership, transactions} & installer_uris:
+        raise ThemeError(f"{THEME_RECORD} must be independent of {INSTALLER_RECORD} ownership and transaction paths")
+    return ownership, transactions
+
+
+def theme_record_paths(roots: dict[str, Path], manifest: dict | None = None) -> tuple[Path, Path]:
+    ownership_uri, transactions_uri = theme_record_uris(manifest)
+    try:
+        return checked_state_path(ownership_uri, roots), checked_state_path(transactions_uri, roots)
     except DeployError as exc:
         raise ThemeError(str(exc)) from exc
+
+
+def theme_ownership_location(roots: dict[str, Path], manifest: dict | None = None) -> Path:
+    return theme_record_paths(roots, manifest)[0]
 
 
 def matugen_version(binary="matugen") -> tuple[int, int, int]:
@@ -235,15 +257,21 @@ def run_matugen(wallpaper: Path, binary="matugen") -> dict:
     return matugen_palette(result.stdout)
 
 
-def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path | None = None) -> tuple[dict[Path, bytes], Path]:
+def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path | None = None, manifest: dict | None = None) -> tuple[dict[Path, bytes], Path, Path]:
     if profile not in ("coexist", "standalone"):
         raise ThemeError("profile must be coexist or standalone")
     validate_palette(palette)
-    manifest = yaml.safe_load((ROOT / "profiles/deployment-map.yaml").read_text())
+    manifest = load_manifest() if manifest is None else manifest
     roots = xdg_roots(env)
+    ownership_path, transactions_root = theme_record_paths(roots, manifest)
     outputs = {}
     for entry in manifest["entries"]:
-        if entry.get("ownership", {}).get("manager") != "mango-dotfiles-theme-renderer" or entry.get("source_selection"):
+        ownership_spec = entry.get("ownership", {})
+        if ownership_spec.get("manager") != THEME_MANAGER:
+            continue
+        if ownership_spec.get("record") != THEME_RECORD:
+            raise ThemeError(f"theme entry {entry.get('id')} must reference record {THEME_RECORD}")
+        if entry.get("source_selection"):
             continue
         profile_data = entry.get("profiles", {}).get(profile, {})
         uri = profile_data.get("destination")
@@ -260,10 +288,10 @@ def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path
     outputs[palette_target] = serialize_palette(palette).encode()
     state_target = resolve_destination("xdg_state://mango-dotfiles/theme/selection.json", roots)
     outputs[state_target] = serialize_selection(palette["theme"], wallpaper_ref).encode()
-    return outputs, theme_ownership_location(roots)
+    return outputs, ownership_path, transactions_root
 
 
-def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, dry_run=False) -> list[Path]:
+def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions_root: Path, dry_run=False) -> list[Path]:
     if ownership_path.is_symlink():
         raise ThemeError(f"refusing symlink ownership record: {ownership_path}")
     try:
@@ -283,8 +311,7 @@ def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, dry_run=Fals
     if dry_run:
         return list(outputs)
     roots = {p.parent for p in outputs}
-    state = ownership_path.parent
-    tx_root = state / "transactions" / uuid.uuid4().hex
+    tx_root = transactions_root / uuid.uuid4().hex
     tx_root.mkdir(parents=True, exist_ok=False)
     index_snapshot = tx_root / "ownership-before.json" if prior_index_bytes is not None else None
     if index_snapshot is not None:
