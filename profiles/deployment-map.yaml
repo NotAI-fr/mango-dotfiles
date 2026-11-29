@@ -26,8 +26,18 @@ schema:
     collision_policy: reject-duplicates-by-default
     mutually_exclusive_provider_exception:
       requires: [exclusive_group, provider, exactly_one_provider_selected]
-  ownership_record: xdg_state://mango-dotfiles/installer/ownership.json
-  backup_root: xdg_state://mango-dotfiles/installer/transactions
+  # Manager-specific ownership records. Mango deployment and theme rendering keep separate
+  # ownership indexes and transaction roots. Entries reference a record by its key.
+  ownership_records:
+    installer-index:
+      ownership: &installer_ownership_record xdg_state://mango-dotfiles/installer/ownership.json
+      transactions: &installer_transaction_root xdg_state://mango-dotfiles/installer/transactions
+    theme-index:
+      ownership: xdg_state://mango-dotfiles/theme/ownership.json
+      transactions: xdg_state://mango-dotfiles/theme/transactions
+  # Legacy keys read by the current Mango deployer; aliases of installer-index.
+  ownership_record: *installer_ownership_record
+  backup_root: *installer_transaction_root
   hash_algorithm: sha256
   conflict_policy: stop-and-report-if-destination-differs-from-last-deployed-hash
 
@@ -104,7 +114,7 @@ entries:
   - id: mango-generated-colors
     source: themes/templates/apps/mango/colors.conf.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -161,7 +171,7 @@ entries:
   - id: waybar-generated-colors
     source: themes/templates/apps/waybar/colors.css.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -192,7 +202,7 @@ entries:
   - id: swaync-generated-colors
     source: themes/templates/apps/swaync/colors.css.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -223,7 +233,7 @@ entries:
   - id: wlogout-generated-colors
     source: themes/templates/apps/wlogout/colors.css.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -248,7 +258,7 @@ entries:
   - id: luciole-generated-colors
     source: themes/templates/apps/luciole/colors.toml.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -274,7 +284,7 @@ entries:
   - id: rofi-generated-colors
     source: themes/templates/apps/rofi/colors.rasi.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -303,7 +313,7 @@ entries:
   - id: kitty-generated-colors
     source: themes/templates/apps/kitty/colors.conf.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -324,7 +334,7 @@ entries:
   - id: rmpc-generated-theme
     source: themes/templates/apps/rmpc/theme.ron.in
     file_type: rendered
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0644"
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
@@ -346,7 +356,7 @@ entries:
   - id: selected-canonical-palette
     source: scripts/lib/theme.py
     file_type: generated
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0600"
     user_mutable: false
     render_inputs: [selected-theme]
@@ -363,7 +373,7 @@ entries:
   - id: selected-theme-state
     source: scripts/mango-theme.py
     file_type: generated
-    ownership: { manager: mango-dotfiles-theme-renderer, record: installer-index }
+    ownership: { manager: mango-dotfiles-theme-renderer, record: theme-index }
     expected_permissions: "0600"
     user_mutable: false
     render_inputs: [selected-theme, wallpaper-reference]

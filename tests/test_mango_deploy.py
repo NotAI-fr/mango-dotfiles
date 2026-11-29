@@ -36,6 +36,25 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                     destinations.add(target["destination"])
         self.assertEqual(packages["profiles"]["coexist"]["notifications"]["mango_provider"], "dunst")
 
+    def test_ownership_records_are_manager_specific(self):
+        manifest = deploy.load_manifest()
+        records = manifest["schema"]["ownership_records"]
+        self.assertEqual(set(records), {"installer-index", "theme-index"})
+        for name, record in records.items():
+            with self.subTest(record=name):
+                for uri in (record["ownership"], record["transactions"]):
+                    self.assertEqual(deploy.validate_uri(uri)[0], "xdg_state")
+        installer, theme = records["installer-index"], records["theme-index"]
+        self.assertNotEqual(installer["ownership"], theme["ownership"])
+        self.assertNotEqual(installer["transactions"], theme["transactions"])
+        self.assertEqual(manifest["schema"]["ownership_record"], installer["ownership"])
+        self.assertEqual(manifest["schema"]["backup_root"], installer["transactions"])
+        for item in manifest["entries"] + manifest["operations"]:
+            with self.subTest(item=item["id"]):
+                self.assertIn(item["ownership"]["record"], records)
+                expected = "theme-index" if item["ownership"]["manager"] == "mango-dotfiles-theme-renderer" else "installer-index"
+                self.assertEqual(item["ownership"]["record"], expected)
+
     def test_plan_is_read_only(self):
         with tempfile.TemporaryDirectory(prefix="mango-plan-") as tmp:
             root = Path(tmp) / "sandbox"
