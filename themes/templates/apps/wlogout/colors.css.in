@@ -1,0 +1,6 @@
+/* Generated semantic palette. */
+@define-color surface {{ palette.surface }};
+@define-color on_surface {{ palette.on_surface }};
+@define-color primary {{ palette.primary }};
+@define-color hover {{ css.overlay }};
+@define-color outline_variant {{ palette.outline_variant }};

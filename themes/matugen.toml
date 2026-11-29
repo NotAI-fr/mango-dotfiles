@@ -1,0 +1,4 @@
+# Matugen is only a canonical-palette input adapter. It does not write a
+# wallpaper and is not configured with application-specific output templates.
+[config.wallpaper]
+set = false

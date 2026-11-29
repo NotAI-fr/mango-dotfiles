@@ -1,0 +1,9 @@
+/* Generated semantic palette only; layout and widget rules remain app-owned. */
+* {
+  background: {{ palette.surface }};
+  foreground: {{ palette.on_surface }};
+  selected: {{ palette.primary }};
+  active: {{ palette.secondary }};
+  urgent: {{ palette.error }};
+  border-color: {{ palette.outline_variant }};
+}

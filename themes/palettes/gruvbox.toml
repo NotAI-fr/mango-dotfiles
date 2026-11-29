@@ -1,0 +1,47 @@
+schema_version = 1
+theme = "gruvbox"
+
+[colors]
+primary = "#83A598"
+on_primary = "#1D2021"
+primary_container = "#3C3836"
+on_primary_container = "#D5C4A1"
+secondary = "#D5C4A1"
+on_secondary = "#1D2021"
+secondary_container = "#504945"
+on_secondary_container = "#EBDBB2"
+tertiary = "#B8BB26"
+on_tertiary = "#1D2021"
+tertiary_container = "#3C3836"
+on_tertiary_container = "#D5C4A1"
+error = "#FB4934"
+on_error = "#1D2021"
+error_container = "#512F2B"
+on_error_container = "#EBDBB2"
+surface = "#282828"
+on_surface = "#EBDBB2"
+on_surface_variant = "#D5C4A1"
+surface_container_low = "#1D2021"
+surface_container = "#32302F"
+surface_container_high = "#3C3836"
+surface_container_highest = "#504945"
+outline = "#A89984"
+outline_variant = "#665C54"
+shadow = "#1D2021"
+scrim = "#1D2021"
+hover = "#504945"
+on_hover = "#FBF1C7"
+success = "#B8BB26"
+on_success = "#1D2021"
+warning = "#FABD2F"
+on_warning = "#1D2021"
+info = "#83A598"
+on_info = "#1D2021"
+muted = "#928374"
+
+[opacity]
+panel = 0.22
+floating_surface = 0.96
+overlay = 0.72
+shadow = 0.28
+disabled_content = 0.50

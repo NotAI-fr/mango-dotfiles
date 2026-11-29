@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+
+REPO = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("validate_waybar", REPO / "scripts/validate-waybar.py")
+validator = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(validator)
+
+
+class WaybarConfigurationTests(unittest.TestCase):
+    def test_jsonc_parser_handles_comments_trailing_commas_and_string_literals(self):
+        parsed = validator.parse_jsonc(
+            '{\n'
+            '  // comment\n'
+            '  "url": "https://host/path//segment",\n'
+            '  "nested": [1, 2,], /* trailing comma is allowed */\n'
+            '}\n'
+        )
+        self.assertEqual(parsed, {"url": "https://host/path//segment", "nested": [1, 2]})
+
+    def test_both_profile_layouts_resolve_the_shared_absolute_include(self):
+        entries = validator.manifest_entries()
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
+                config_home = Path(temporary) / "config-root"
+                modules = validator.resolve_xdg_uri(
+                    entries["waybar-module-definitions"]["profiles"][profile]["destination"], config_home
+                )
+                for layout, (source, destination) in validator.LAYOUTS.items():
+                    config = validator.render_layout(REPO / source, modules)
+                    self.assertEqual(config["include"], [str(modules)])
+                    self.assertTrue(Path(config["include"][0]).is_absolute())
+                    resolved_destination = validator.resolve_xdg_uri(destination, config_home)
+                    self.assertEqual(resolved_destination.parent, modules.parent)
+                    self.assertEqual(config["name"], layout)
+
+    def test_shared_modules_use_native_mango_and_arch_modules(self):
+        modules = validator.parse_jsonc((REPO / "config/waybar/modules.jsonc").read_text())
+        self.assertEqual(modules["modules-left"], ["mango/workspaces", "mango/layout"])
+        self.assertEqual(modules["modules-center"], ["mpd"])
+        self.assertEqual(
+            modules["modules-right"],
+            ["bluetooth", "wireplumber", "temperature", "clock", "tray"],
+        )
+        workspaces = modules["mango/workspaces"]
+        self.assertFalse(workspaces["current-only"])
+        self.assertFalse(workspaces["hide-empty"])
+        self.assertEqual(workspaces["on-click"], "activate")
+        self.assertNotIn("hwmon-path", modules["temperature"])
+        self.assertEqual(modules["mpd"]["server"], "127.0.0.1")
+        self.assertEqual(modules["mpd"]["port"], 6600)
+        self.assertNotIn("password", modules["mpd"])
+
+    def test_five_persistent_workspaces_back_the_native_workspace_module(self):
+        layout = (REPO / "config/mango/config.d/layout.conf").read_text().splitlines()
+        self.assertEqual(sum(line == "tag_num=5" for line in layout), 1)
+        rules = [line for line in layout if line.startswith("tag_rule=")]
+        self.assertEqual(len(rules), 5)
+        for index in range(1, 6):
+            rule = next(line for line in rules if line.startswith(f"tag_rule=id:{index},"))
+            self.assertIn("no_hide:1", rule)
+            self.assertIn("layout_name:dwindle", rule)
+
+    def test_theme_template_uses_canonical_palette_and_separate_opacity(self):
+        adapter = (REPO / "themes/templates/apps/waybar/colors.css.in").read_text()
+        for role in (
+            "surface", "on_surface", "on_surface_variant", "outline_variant",
+            "hover", "on_hover", "surface_container",
+        ):
+            self.assertIn(f"{{{{ palette.{role} }}}}", adapter)
+        for opacity in ("floating_surface", "active_indicator", "disabled_content"):
+            self.assertIn(f"{{{{ css.{opacity} }}}}", adapter)
+        self.assertIn('@import "generated/colors.css";', (REPO / "config/waybar/style.css").read_text())
+        manifest = validator.manifest_entries()["waybar-generated-colors"]
+        self.assertEqual(manifest["file_type"], "rendered")
+        self.assertEqual(manifest["profiles"]["standalone"]["status"], "ready")
+
+    def test_minimal_is_default_and_waybar_has_one_mango_autostart(self):
+        config = (REPO / "config/mango/config.conf").read_text().splitlines()
+        self.assertEqual(config.count("exec_once=waybar"), 1)
+        self.assertNotIn("exec=waybar", config)
+        self.assertNotIn("waybar.service", "\n".join(config))
+        minimal_source = REPO / validator.LAYOUTS["minimal"][0]
+        minimal = validator.parse_jsonc(
+            minimal_source.read_text().replace(
+                "@WAYBAR_MODULES_CONFIG@", json.dumps("/tmp/config/waybar/modules.jsonc")[1:-1]
+            )
+        )
+        self.assertNotIn("width", minimal)
+        self.assertEqual(minimal["height"], 34)
+        floating = validator.parse_jsonc(
+            (REPO / validator.LAYOUTS["floating"][0]).read_text().replace(
+                "@WAYBAR_MODULES_CONFIG@", json.dumps("/tmp/config/waybar/modules.jsonc")[1:-1]
+            )
+        )
+        self.assertEqual(floating["output"], "HDMI-A-2")
+
+    def test_mpd_polling_interval_and_wireplumber_muted_option_are_exact(self):
+        modules = validator.parse_jsonc((REPO / "config/waybar/modules.jsonc").read_text())
+        self.assertEqual(modules["mpd"]["playing-interval"], 2000)
+        self.assertIn("format-bluetooth-muted", validator.MODULE_OPTIONS["wireplumber"])
+        self.assertNotIn("format-bluetooth-muted", validator.MODULE_OPTIONS["bluetooth"])
+
+    def test_arch_package_minimum_and_installed_waybar_module_docs(self):
+        errors = validator.validate()
+        self.assertEqual(errors, [])
+        package = yaml.safe_load((REPO / "profiles/packages.yaml").read_text())
+        waybar = package["package_sources"]["official_arch"]["waybar"]
+        self.assertEqual(waybar["repository"], "extra")
+        self.assertEqual(waybar["minimum_version"], "0.16.0")
+        self.assertGreaterEqual(validator.installed_waybar_version(), (0, 16, 0))
+        self.assertTrue(all((Path("/usr/share/man/man5") / doc).is_file() for doc in validator.MODULE_DOCS.values()))
+
+
+if __name__ == "__main__":
+    unittest.main()

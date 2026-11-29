@@ -1,0 +1,65 @@
+{
+  "modules-left": ["mango/workspaces", "mango/layout"],
+  "modules-center": ["mpd"],
+  "modules-right": ["bluetooth", "wireplumber", "temperature", "clock", "tray"],
+
+  "mango/workspaces": {
+    "format": "{value}",
+    "current-only": false,
+    "hide-empty": false,
+    "on-click": "activate"
+  },
+
+  "mango/layout": {
+    "format": "{symbol}"
+  },
+
+  "mpd": {
+    "server": "127.0.0.1",
+    "port": 6600,
+    "format": "{artist} — {title}",
+    "format-paused": "Paused: {artist} — {title}",
+    "format-stopped": "MPD stopped",
+    "format-disconnected": "MPD unavailable",
+    "artist-len": 22,
+    "title-len": 32,
+    "max-length": 62,
+    "interval": 5,
+    "playing-interval": 2000,
+    "tooltip": true
+  },
+
+  "bluetooth": {
+    "format": " {status}",
+    "format-disabled": " off",
+    "format-off": " off",
+    "format-on": " on",
+    "format-connected": " {device_alias}",
+    "format-no-controller": ""
+  },
+
+  "wireplumber": {
+    "format": " {volume}%",
+    "format-muted": " muted",
+    "format-bluetooth": " {volume}%",
+    "format-bluetooth-muted": " muted",
+    "tooltip": true
+  },
+
+  "temperature": {
+    "format": "{temperatureC}°C",
+    "interval": 10,
+    "tooltip": true
+  },
+
+  "clock": {
+    "format": "{:%a %d %b  %H:%M}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "interval": 60
+  },
+
+  "tray": {
+    "icon-size": 14,
+    "spacing": 8
+  }
+}

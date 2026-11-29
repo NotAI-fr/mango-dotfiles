@@ -1,0 +1,218 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from lib.theme import (  # noqa: E402
+    COLOR_ROLES, OPACITY_ROLES, ThemeError, apply_outputs, generated_outputs,
+    load_palette, matugen_palette, render_template, serialize_palette,
+    validate_palette, run_matugen, resolve_destination,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def sample_matugen_fixture() -> str:
+    palette = load_palette(ROOT / "themes/palettes/monochrome.toml")
+    standard = set(COLOR_ROLES) - {"success", "on_success", "warning", "on_warning", "info", "on_info", "muted", "hover", "on_hover"}
+    colors = {role: value for role, value in palette["colors"].items() if role in standard}
+    colors["surface_variant"] = palette["colors"]["surface_container_high"]
+    return json.dumps({"colors": {"dark": {key: value.lower() for key, value in colors.items()}}})
+
+
+class CanonicalPaletteTests(unittest.TestCase):
+    def test_each_static_palette_validates_and_round_trips(self):
+        for slug in ("monochrome", "catppuccin", "gruvbox"):
+            with self.subTest(slug=slug):
+                path = ROOT / f"themes/palettes/{slug}.toml"
+                palette = load_palette(path)
+                self.assertEqual(palette["theme"], slug)
+                self.assertEqual(load_toml_text(serialize_palette(palette)), palette)
+
+    def test_rejects_missing_unknown_and_malformed_values(self):
+        palette = load_palette(ROOT / "themes/palettes/monochrome.toml")
+        bad = json.loads(json.dumps(palette))
+        del bad["colors"]["primary"]
+        with self.assertRaisesRegex(ThemeError, "missing"):
+            validate_palette(bad)
+        bad = json.loads(json.dumps(palette))
+        bad["colors"]["made_up"] = "#ffffff"
+        with self.assertRaisesRegex(ThemeError, "unknown"):
+            validate_palette(bad)
+        bad = json.loads(json.dumps(palette))
+        bad["colors"]["primary"] = "#fff"
+        with self.assertRaisesRegex(ThemeError, "#RRGGBB"):
+            validate_palette(bad)
+        bad = json.loads(json.dumps(palette))
+        bad["opacity"]["panel"] = 1.1
+        with self.assertRaisesRegex(ThemeError, "0..1"):
+            validate_palette(bad)
+
+    def test_fixture_matugen_matches_schema_and_uses_derived_utility_roles(self):
+        palette = matugen_palette(sample_matugen_fixture())
+        self.assertEqual(palette["theme"], "material_you")
+        self.assertEqual(palette["colors"]["success"], palette["colors"]["tertiary"])
+        self.assertEqual(palette["colors"]["warning"], palette["colors"]["secondary"])
+        self.assertEqual(palette["colors"]["muted"], palette["colors"]["on_surface_variant"])
+        with self.assertRaisesRegex(ThemeError, "colors.dark"):
+            matugen_palette('{"colors":{}}')
+
+
+def load_toml_text(text):
+    import tomllib
+    return tomllib.loads(text)
+
+
+class SharedRendererTests(unittest.TestCase):
+    def test_every_app_adapter_renders_static_and_dynamic_inputs(self):
+        static = load_palette(ROOT / "themes/palettes/monochrome.toml")
+        dynamic = matugen_palette(sample_matugen_fixture())
+        templates = sorted((ROOT / "themes/templates/apps").glob("*/*.in"))
+        self.assertGreaterEqual(len(templates), 8)
+        for template in templates:
+            source = template.read_text()
+            for palette in (static, dynamic):
+                with self.subTest(template=template.name, theme=palette["theme"]):
+                    output = render_template(source, palette)
+                    self.assertNotIn("{{", output)
+                    self.assertNotIn("}}", output)
+                    self.assertIn("#", output)
+                    if template.parts[-2] == "luciole":
+                        rendered_toml = load_toml_text(output)
+                        self.assertIn("primary", rendered_toml["colors"])
+                        self.assertEqual(rendered_toml["dark"]["surface"], palette["colors"]["surface"])
+                    if template.parts[-2] == "rmpc":
+                        self.assertIn("background_color:", output)
+                        self.assertIn("highlighted_item_style:", output)
+                        self.assertNotIn("foreground:", output)
+
+    def test_unknown_and_unresolved_placeholders_fail(self):
+        palette = load_palette(ROOT / "themes/palettes/monochrome.toml")
+        with self.assertRaisesRegex(ThemeError, "unknown template placeholder"):
+            render_template("{{ palette.not_a_role }}", palette)
+        with self.assertRaisesRegex(ThemeError, "unresolved or malformed"):
+            render_template("{{ palette.surface", palette)
+
+    def test_manifest_outputs_both_profiles_to_temporary_xdg_roots(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            env = {"HOME": str(root / "home"), "XDG_CONFIG_HOME": str(root / "cfg"), "XDG_DATA_HOME": str(root / "data"), "XDG_STATE_HOME": str(root / "state"), "XDG_CACHE_HOME": str(root / "cache")}
+            for profile in ("coexist", "standalone"):
+                outputs, _ = generated_outputs(load_palette(ROOT / "themes/palettes/monochrome.toml"), profile, env)
+                self.assertIn(root / "cfg/waybar/generated/colors.css", outputs)
+                self.assertIn(root / "cfg/mango/generated/colors.conf", outputs)
+                self.assertIn(root / "cfg/luciole/colors.toml", outputs)
+                rofi = next(path for path in outputs if path.name == "colors.rasi")
+                self.assertIn("mango-generated" if profile == "coexist" else "generated", str(rofi))
+
+    def test_dry_run_and_atomic_owned_updates_preserve_modified_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "config/app/colors"
+            index = root / "state/ownership.json"
+            data = b"first\n"
+            self.assertEqual(apply_outputs({target: data}, index, dry_run=True), [target])
+            self.assertFalse(target.exists())
+            apply_outputs({target: data}, index)
+            record = json.loads(index.read_text())
+            self.assertEqual(record[str(target)]["sha256"], hashlib.sha256(data).hexdigest())
+            apply_outputs({target: b"second\n"}, index)
+            second_record = json.loads(index.read_text())[str(target)]
+            tx_root = index.parent / "transactions" / second_record["transaction"]
+            transaction = json.loads((tx_root / "transaction.json").read_text())
+            self.assertEqual((tx_root / "000.backup").read_bytes(), data)
+            self.assertEqual(transaction["ownership_index"], str(index))
+            self.assertIsNotNone(transaction["prior_ownership_snapshot"])
+            self.assertTrue(Path(transaction["prior_ownership_snapshot"]).is_file())
+            target.write_bytes(b"user change\n")
+            with self.assertRaisesRegex(ThemeError, "user-modified"):
+                apply_outputs({target: b"third\n"}, index)
+            self.assertEqual(target.read_bytes(), b"user change\n")
+
+    def test_unowned_and_symlink_paths_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            index = root / "state/ownership.json"
+            existing = root / "app/existing"
+            existing.parent.mkdir()
+            existing.write_text("keep")
+            with self.assertRaisesRegex(ThemeError, "unowned"):
+                apply_outputs({existing: b"replace"}, index)
+            link = root / "app/link"
+            link.symlink_to(existing)
+            with self.assertRaisesRegex(ThemeError, "symlink"):
+                apply_outputs({link: b"replace"}, index)
+
+    def test_material_you_requires_image_and_matugen(self):
+        with tempfile.TemporaryDirectory() as temp:
+            missing = Path(temp) / "missing.png"
+            with self.assertRaisesRegex(ThemeError, "wallpaper is missing"):
+                run_matugen(missing, binary="no-such-matugen-binary")
+            image = Path(temp) / "wallpaper.png"
+            image.write_bytes(b"fixture image bytes")
+            with self.assertRaisesRegex(ThemeError, "requires Matugen >= 4.2.0"):
+                run_matugen(image, binary="no-such-matugen-binary")
+
+    def test_selected_palette_and_theme_state_are_written_by_shared_renderer(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            env = {"HOME": str(root / "home"), "XDG_CONFIG_HOME": str(root / "cfg"), "XDG_STATE_HOME": str(root / "state")}
+            outputs, owner = generated_outputs(load_palette(ROOT / "themes/palettes/catppuccin.toml"), "coexist", env)
+            apply_outputs(outputs, owner)
+            selection = root / "state/mango-dotfiles/theme/selection.json"
+            palette = root / "state/mango-dotfiles/theme/current-palette.toml"
+            self.assertEqual(json.loads(selection.read_text())["theme"], "catppuccin")
+            self.assertEqual(load_palette(palette)["theme"], "catppuccin")
+            self.assertEqual(palette.stat().st_mode & 0o777, 0o600)
+
+    def test_profile_config_templates_keep_profile_specific_theme_imports(self):
+        manifest = yaml.safe_load((ROOT / "profiles/deployment-map.yaml").read_text())
+        rofi = next(entry for entry in manifest["entries"] if entry["id"] == "rofi-entrypoint")
+        kitty = next(entry for entry in manifest["entries"] if entry["id"] == "kitty-entrypoint")
+        for profile in ("coexist", "standalone"):
+            rofi_path = rofi["render_placeholders"]["@ROFI_THEME_COLORS@"][profile]["destination"]
+            kitty_path = kitty["render_placeholders"]["@KITTY_THEME_COLORS@"][profile]["destination"]
+            self.assertIn("mango-generated" if profile == "coexist" else "generated", rofi_path)
+            self.assertIn("mango-generated" if profile == "coexist" else "generated", kitty_path)
+        coexist_base = kitty["render_placeholders"]["@KITTY_BASE_INCLUDE@"]["coexist"]
+        self.assertEqual(coexist_base["destination"], "xdg_config://kitty/kitty.conf")
+        self.assertEqual(coexist_base["encoding"], "kitty-include-line")
+        self.assertTrue(kitty["render_placeholders"]["@KITTY_BASE_INCLUDE@"]["standalone"]["literal"].startswith("#"))
+
+    def test_manifest_renderer_sources_destinations_and_protected_namespaces(self):
+        manifest = yaml.safe_load((ROOT / "profiles/deployment-map.yaml").read_text())
+        entries = manifest["entries"]
+        for entry in entries:
+            if entry.get("ownership", {}).get("manager") == "mango-dotfiles-theme-renderer" and not entry.get("source_selection"):
+                self.assertTrue((ROOT / entry["source"]).is_file(), entry["id"])
+                self.assertEqual(entry["file_type"], "rendered")
+                self.assertIn("render_inputs", entry)
+        for profile in ("coexist", "standalone"):
+            destinations = []
+            for entry in entries:
+                target = entry.get("profiles", {}).get(profile, {})
+                destination = target.get("destination")
+                if destination:
+                    destinations.append(destination)
+                    self.assertFalse(any(destination.startswith(f"xdg_config://{name}/") for name in ("i3", "polybar", "picom", "dunst")))
+            self.assertEqual(len(destinations), len(set(destinations)), profile)
+
+    def test_xdg_path_resolution_rejects_protected_and_parent_escape_paths(self):
+        root = Path("/tmp/test-theme-xdg")
+        roots = {"xdg_config": root, "xdg_data": root, "xdg_state": root, "xdg_cache": root}
+        with self.assertRaisesRegex(ThemeError, "protected"):
+            resolve_destination("xdg_config://dunst/dunstrc", roots)
+        with self.assertRaisesRegex(ThemeError, "unsafe"):
+            resolve_destination("xdg_config://../outside", roots)
+
+
+if __name__ == "__main__":
+    unittest.main()

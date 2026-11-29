@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Statically validate the Waybar sources and their profile manifest paths."""
+
+from __future__ import annotations
+
+import gzip
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+
+REPO = Path(__file__).resolve().parents[1]
+MINIMUM_VERSION = (0, 16, 0)
+LAYOUTS = {
+    "minimal": ("config/waybar/config.jsonc.in", "xdg_config://waybar/config.jsonc"),
+    "floating": (
+        "config/waybar/config.floating.jsonc.in",
+        "xdg_config://waybar/config.floating.jsonc",
+    ),
+}
+MODULE_DOCS = {
+    "mango/workspaces": "waybar-mango-workspaces.5.gz",
+    "mango/layout": "waybar-mango-layout.5.gz",
+    "mpd": "waybar-mpd.5.gz",
+    "bluetooth": "waybar-bluetooth.5.gz",
+    "wireplumber": "waybar-wireplumber.5.gz",
+    "temperature": "waybar-temperature.5.gz",
+    "clock": "waybar-clock.5.gz",
+    "tray": "waybar-tray.5.gz",
+}
+MODULE_OPTIONS = {
+    "mango/workspaces": ("format", "current-only", "hide-empty", "on-click"),
+    "mango/layout": ("format",),
+    "mpd": ("format", "format-paused", "format-stopped", "format-disconnected", "artist-len", "title-len", "max-length", "interval", "playing-interval", "tooltip"),
+    "bluetooth": ("format", "format-disabled", "format-off", "format-on", "format-connected", "format-no-controller"),
+    "wireplumber": ("format", "format-muted", "format-bluetooth", "format-bluetooth-muted", "tooltip"),
+    "temperature": ("format", "interval", "tooltip"),
+    "clock": ("format", "tooltip-format", "interval"),
+    "tray": ("icon-size", "spacing"),
+}
+
+
+def parse_jsonc(text: str) -> dict:
+    """Parse the JSONC subset used here, preserving comment-like strings."""
+    output: list[str] = []
+    i = 0
+    quoted = False
+    escaped = False
+    while i < len(text):
+        char = text[i]
+        following = text[i + 1] if i + 1 < len(text) else ""
+        if quoted:
+            output.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                quoted = False
+            i += 1
+            continue
+        if char == '"':
+            quoted = True
+            output.append(char)
+            i += 1
+            continue
+        if char == "/" and following == "/":
+            i += 2
+            while i < len(text) and text[i] not in "\r\n":
+                i += 1
+            continue
+        if char == "/" and following == "*":
+            i += 2
+            while i + 1 < len(text) and text[i : i + 2] != "*/":
+                if text[i] in "\r\n":
+                    output.append(text[i])
+                i += 1
+            if i + 1 >= len(text):
+                raise ValueError("unterminated JSONC block comment")
+            i += 2
+            continue
+        output.append(char)
+        i += 1
+
+    cleaned = "".join(output)
+    output.clear()
+    i = 0
+    quoted = escaped = False
+    while i < len(cleaned):
+        char = cleaned[i]
+        if quoted:
+            output.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                quoted = False
+            i += 1
+            continue
+        if char == '"':
+            quoted = True
+            output.append(char)
+            i += 1
+            continue
+        if char == ",":
+            lookahead = i + 1
+            while lookahead < len(cleaned) and cleaned[lookahead].isspace():
+                lookahead += 1
+            if lookahead < len(cleaned) and cleaned[lookahead] in "]}":
+                i += 1
+                continue
+        output.append(char)
+        i += 1
+    value = json.loads("".join(output))
+    if not isinstance(value, dict):
+        raise ValueError("Waybar configuration must be a JSON object")
+    return value
+
+
+def manifest_entries() -> dict[str, dict]:
+    manifest = yaml.safe_load((REPO / "profiles/deployment-map.yaml").read_text())
+    return {item["id"]: item for item in manifest["entries"]}
+
+
+def installed_waybar_version() -> tuple[int, int, int]:
+    result = subprocess.run(["waybar", "--version"], text=True, capture_output=True, check=True)
+    match = re.search(r"Waybar v(\d+)\.(\d+)\.(\d+)", result.stdout + result.stderr)
+    if not match:
+        raise RuntimeError("could not parse installed Waybar version")
+    return tuple(int(value) for value in match.groups())
+
+
+def installed_arch_package_version() -> str:
+    result = subprocess.run(["pacman", "-Q", "waybar"], text=True, capture_output=True, check=True)
+    match = re.fullmatch(r"waybar\s+(\S+)\s*", result.stdout)
+    if not match:
+        raise RuntimeError("could not parse pacman Waybar package version")
+    return match.group(1)
+
+
+def resolve_xdg_uri(uri: str, config_home: Path) -> Path:
+    prefix = "xdg_config://"
+    if not uri.startswith(prefix):
+        raise ValueError(f"expected XDG config URI, got {uri!r}")
+    return config_home / uri.removeprefix(prefix)
+
+
+def render_layout(template: Path, modules_path: Path) -> dict:
+    text = template.read_text()
+    if text.count("@WAYBAR_MODULES_CONFIG@") != 1:
+        raise ValueError(f"{template.relative_to(REPO)} must contain exactly one module path token")
+    # The token appears inside a quoted JSON value; preserve the existing
+    # quotes and substitute only escaped string contents.
+    rendered = text.replace("@WAYBAR_MODULES_CONFIG@", json.dumps(str(modules_path))[1:-1])
+    return parse_jsonc(rendered)
+
+
+def validate() -> list[str]:
+    errors: list[str] = []
+    try:
+        version = installed_waybar_version()
+    except (OSError, subprocess.CalledProcessError, RuntimeError) as exc:
+        return [f"Waybar version check failed: {exc}"]
+    if version < MINIMUM_VERSION:
+        errors.append(f"Waybar {version} is older than required 0.16.0")
+
+    try:
+        package_version = installed_arch_package_version()
+        upstream_version = tuple(int(part) for part in package_version.split("-")[0].split("."))
+        if upstream_version < MINIMUM_VERSION:
+            errors.append(f"Arch Waybar package {package_version} is older than required 0.16.0")
+    except (OSError, subprocess.CalledProcessError) as exc:
+        errors.append(f"Arch package check failed: {exc}")
+    except (ValueError, RuntimeError) as exc:
+        errors.append(f"Arch package version check failed: {exc}")
+
+    entries = manifest_entries()
+    configs: dict[str, dict] = {}
+    modules_source = REPO / "config/waybar/modules.jsonc"
+    try:
+        modules = parse_jsonc(modules_source.read_text())
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        return [f"shared module JSONC is invalid: {exc}"]
+
+    for profile in ("coexist", "standalone"):
+        seen_destinations: set[str] = set()
+        for entry in entries.values():
+            target = entry.get("profiles", {}).get(profile, {})
+            destination = target.get("destination")
+            if target.get("status") not in {"preserve-existing", "deferred-notification-provider-tests"} and destination:
+                if destination in seen_destinations:
+                    errors.append(f"{profile}: duplicate destination {destination}")
+                seen_destinations.add(destination)
+
+        try:
+            with __import__("tempfile").TemporaryDirectory(prefix=f"waybar-{profile}-") as temporary:
+                config_home = Path(temporary) / "xdg-config"
+                modules_path = resolve_xdg_uri(
+                    entries["waybar-module-definitions"]["profiles"][profile]["destination"],
+                    config_home,
+                )
+                modules_path.parent.mkdir(parents=True)
+                modules_path.write_text(modules_source.read_text())
+                for layout, (source, destination) in LAYOUTS.items():
+                    entry_id = "waybar-entrypoint" if layout == "minimal" else "waybar-entrypoint-floating"
+                    entry = entries[entry_id]
+                    if entry["source"] != source:
+                        errors.append(f"{profile}/{layout}: manifest source mismatch")
+                    target = entry["profiles"][profile]
+                    if target.get("destination") != destination or target.get("status") != "ready":
+                        errors.append(f"{profile}/{layout}: manifest destination/status mismatch")
+                    resolved = resolve_xdg_uri(destination, config_home)
+                    rendered = render_layout(REPO / source, modules_path)
+                    include = rendered.get("include")
+                    if include != [str(modules_path)] or not Path(include[0]).is_absolute():
+                        errors.append(f"{profile}/{layout}: include is not the resolved absolute module path")
+                    if rendered.get("name") != layout:
+                        errors.append(f"{profile}/{layout}: wrong CSS layout class")
+                    if layout == "minimal" and ("width" in rendered or rendered.get("height") != 34):
+                        errors.append("Minimal must be full width and 34 px high")
+                    if layout == "floating" and (
+                        rendered.get("width") != 1560
+                        or rendered.get("height") != 34
+                        or rendered.get("margin") != "8 180 0"
+                    ):
+                        errors.append("Floating must be 1560x34 with 8px top and 180px side margins")
+                    if resolved.parent != modules_path.parent:
+                        errors.append(f"{profile}/{layout}: destination did not resolve under XDG_CONFIG_HOME")
+                    configs[f"{profile}/{layout}"] = rendered
+        except (KeyError, OSError, ValueError, json.JSONDecodeError) as exc:
+            errors.append(f"{profile} deployment chain failed: {exc}")
+
+    required_left = ["mango/workspaces", "mango/layout"]
+    required_center = ["mpd"]
+    required_right = ["bluetooth", "wireplumber", "temperature", "clock", "tray"]
+    if modules.get("modules-left") != required_left:
+        errors.append("shared left module order is incorrect")
+    if modules.get("modules-center") != required_center:
+        errors.append("shared center module order is incorrect")
+    if modules.get("modules-right") != required_right:
+        errors.append("shared right module order is incorrect")
+    for name, manual in MODULE_DOCS.items():
+        man_path = Path("/usr/share/man/man5") / manual
+        if not man_path.is_file():
+            errors.append(f"installed Waybar module manual is missing: {manual}")
+        else:
+            content = gzip.open(man_path, "rt", errors="replace").read().replace("\\-", "-")
+            if name not in content:
+                errors.append(f"installed manual does not document expected module {name}")
+            module_config = modules.get(name, {})
+            for option in MODULE_OPTIONS.get(name, ()):
+                if re.search(rf"\\fB{re.escape(option)}\\fR", content) is None:
+                    errors.append(f"{name}: installed Waybar manual does not document option {option}")
+                if option not in module_config:
+                    errors.append(f"{name}: config is missing documented option {option}")
+        if name not in required_left + required_center + required_right:
+            errors.append(f"unexpected module validation map entry: {name}")
+
+    workspaces = modules.get("mango/workspaces", {})
+    if workspaces.get("current-only") is not False or workspaces.get("hide-empty") is not False:
+        errors.append("Mango workspaces must show inactive and empty tags")
+    if workspaces.get("on-click") != "activate":
+        errors.append("workspace clicks must use the native activate action")
+    layout_text = (REPO / "config/mango/config.d/layout.conf").read_text().splitlines()
+    if "tag_num=5" not in layout_text:
+        errors.append("Mango must declare exactly five workspaces")
+    tag_rules = [line for line in layout_text if line.startswith("tag_rule=")]
+    expected_tags = {f"tag_rule=id:{index}," for index in range(1, 6)}
+    if len(tag_rules) != 5 or not all(
+        any(rule.startswith(prefix) and "no_hide:1" in rule and "layout_name:dwindle" in rule for rule in tag_rules)
+        for prefix in expected_tags
+    ):
+        errors.append("all five Mango workspaces must persist and use dwindle")
+    if "hwmon-path" in modules.get("temperature", {}):
+        errors.append("temperature must use automatic sensor discovery")
+    mpd = modules.get("mpd", {})
+    if mpd.get("server") != "127.0.0.1" or mpd.get("port") != 6600 or "password" in mpd:
+        errors.append("MPD must use the verified existing local endpoint without embedding a password")
+    if mpd.get("playing-interval") != 2000:
+        errors.append("MPD metadata polling must use the intended 2000 millisecond interval")
+
+    mango_config = (REPO / "config/mango/config.conf").read_text()
+    if mango_config.splitlines().count("exec_once=waybar") != 1:
+        errors.append("Mango must autostart exactly one Waybar instance")
+    if "waybar.service" in mango_config or "systemctl --user enable waybar" in mango_config:
+        errors.append("do not enable a second Waybar systemd startup mechanism")
+    if parse_jsonc((REPO / LAYOUTS["floating"][0]).read_text()).get("output") != "HDMI-A-2":
+        errors.append("Floating layout must be restricted to HDMI-A-2")
+
+    package_manifest = yaml.safe_load((REPO / "profiles/packages.yaml").read_text())
+    waybar_package = package_manifest["package_sources"]["official_arch"].get("waybar", {})
+    if waybar_package.get("repository") != "extra" or waybar_package.get("minimum_version") != "0.16.0":
+        errors.append("Waybar package provenance or minimum version is incorrect")
+    if "waybar" not in package_manifest["profiles"]["coexist"]["required_applications"]["official_arch"]:
+        errors.append("coexist must require the official Waybar package")
+    if "waybar" not in package_manifest["profiles"]["standalone"]["required_applications"]["official_arch"]:
+        errors.append("standalone must require the official Waybar package")
+
+    style = (REPO / "config/waybar/style.css").read_text()
+    if '@import "generated/colors.css";' not in style:
+        errors.append("shared Waybar CSS must import its generated palette adapter")
+    adapter = (REPO / "themes/templates/apps/waybar/colors.css.in").read_text()
+    expected_roles = (
+        "surface", "on_surface", "on_surface_variant", "outline_variant",
+        "hover", "on_hover", "surface_container",
+    )
+    if not all(f"{{{{ palette.{role} }}}}" in adapter for role in expected_roles):
+        errors.append("Waybar theme adapter is missing canonical semantic roles")
+    if not all(f"{{{{ css.{role} }}}}" in adapter for role in ("floating_surface", "active_indicator", "disabled_content")):
+        errors.append("Waybar adapter must convert separate semantic opacity values to CSS rgba")
+    color_entry = entries.get("waybar-generated-colors", {})
+    if color_entry.get("file_type") != "rendered" or any(
+        color_entry.get("profiles", {}).get(profile, {}).get("status") != "ready"
+        for profile in ("coexist", "standalone")
+    ):
+        errors.append("generated Waybar colors must be a ready renderer-owned output")
+    # Waybar 0.16.0 documents this as a muted Bluetooth sink option on
+    # WirePlumber; it does not describe the Bluetooth controller module.
+    if "format-bluetooth-muted" not in MODULE_OPTIONS["wireplumber"] or "format-bluetooth-muted" in MODULE_OPTIONS["bluetooth"]:
+        errors.append("format-bluetooth-muted must be checked against the documented WirePlumber module")
+
+    return errors
+
+
+def main() -> int:
+    errors = validate()
+    if errors:
+        for error in errors:
+            print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+    version = ".".join(map(str, installed_waybar_version()))
+    print(f"Waybar static validation passed (Waybar {version}; coexist and standalone; layouts: Minimal, Floating).")
+    print("No Waybar process, Mango session, live config path, or service was started or modified.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

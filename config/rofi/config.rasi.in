@@ -1,0 +1,3 @@
+/* Palette-only import; launcher geometry and widgets remain Rofi defaults. */
+@theme "default"
+@import "@ROFI_THEME_COLORS@"

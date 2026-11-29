@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mango Dotfiles canonical semantic palette",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "theme", "colors", "opacity"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "theme": { "enum": ["monochrome", "catppuccin", "gruvbox", "material_you"] },
+    "colors": {
+      "type": "object", "additionalProperties": false,
+      "required": ["primary", "on_primary", "primary_container", "on_primary_container", "secondary", "on_secondary", "secondary_container", "on_secondary_container", "tertiary", "on_tertiary", "tertiary_container", "on_tertiary_container", "error", "on_error", "error_container", "on_error_container", "surface", "on_surface", "on_surface_variant", "surface_container_low", "surface_container", "surface_container_high", "surface_container_highest", "outline", "outline_variant", "shadow", "scrim", "hover", "on_hover", "success", "on_success", "warning", "on_warning", "info", "on_info", "muted"],
+      "properties": {
+        "primary": { "$ref": "#/$defs/color" }, "on_primary": { "$ref": "#/$defs/color" }, "primary_container": { "$ref": "#/$defs/color" }, "on_primary_container": { "$ref": "#/$defs/color" },
+        "secondary": { "$ref": "#/$defs/color" }, "on_secondary": { "$ref": "#/$defs/color" }, "secondary_container": { "$ref": "#/$defs/color" }, "on_secondary_container": { "$ref": "#/$defs/color" },
+        "tertiary": { "$ref": "#/$defs/color" }, "on_tertiary": { "$ref": "#/$defs/color" }, "tertiary_container": { "$ref": "#/$defs/color" }, "on_tertiary_container": { "$ref": "#/$defs/color" },
+        "error": { "$ref": "#/$defs/color" }, "on_error": { "$ref": "#/$defs/color" }, "error_container": { "$ref": "#/$defs/color" }, "on_error_container": { "$ref": "#/$defs/color" },
+        "surface": { "$ref": "#/$defs/color" }, "on_surface": { "$ref": "#/$defs/color" }, "on_surface_variant": { "$ref": "#/$defs/color" },
+        "surface_container_low": { "$ref": "#/$defs/color" }, "surface_container": { "$ref": "#/$defs/color" }, "surface_container_high": { "$ref": "#/$defs/color" }, "surface_container_highest": { "$ref": "#/$defs/color" },
+        "outline": { "$ref": "#/$defs/color" }, "outline_variant": { "$ref": "#/$defs/color" }, "shadow": { "$ref": "#/$defs/color" }, "scrim": { "$ref": "#/$defs/color" }, "hover": { "$ref": "#/$defs/color" }, "on_hover": { "$ref": "#/$defs/color" },
+        "success": { "$ref": "#/$defs/color" }, "on_success": { "$ref": "#/$defs/color" }, "warning": { "$ref": "#/$defs/color" }, "on_warning": { "$ref": "#/$defs/color" }, "info": { "$ref": "#/$defs/color" }, "on_info": { "$ref": "#/$defs/color" }, "muted": { "$ref": "#/$defs/color" }
+      }
+    },
+    "opacity": {
+      "type": "object", "additionalProperties": false,
+      "required": ["panel", "floating_surface", "overlay", "shadow", "disabled_content"],
+      "properties": {
+        "panel": { "type": "number", "minimum": 0, "maximum": 1 },
+        "floating_surface": { "type": "number", "minimum": 0, "maximum": 1 },
+        "overlay": { "type": "number", "minimum": 0, "maximum": 1 },
+        "shadow": { "type": "number", "minimum": 0, "maximum": 1 },
+        "disabled_content": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    }
+  },
+  "$defs": { "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" } }
+}

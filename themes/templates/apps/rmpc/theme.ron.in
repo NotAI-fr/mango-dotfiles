@@ -1,0 +1,13 @@
+#![enable(implicit_some)]
+#![enable(unwrap_newtypes)]
+#![enable(unwrap_variant_newtypes)]
+(
+  background_color: "{{ palette.surface }}",
+  header_background_color: "{{ palette.surface_container }}",
+  modal_background_color: "{{ palette.surface_container_high }}",
+  text_color: "{{ palette.on_surface }}",
+  highlighted_item_style: (fg: "{{ palette.on_primary }}", bg: "{{ palette.primary }}", modifiers: "Bold"),
+  current_item_style: (fg: "{{ palette.on_secondary }}", bg: "{{ palette.secondary }}", modifiers: "Bold"),
+  borders_style: (fg: "{{ palette.outline_variant }}"),
+  highlight_border_style: (fg: "{{ palette.primary }}"),
+)

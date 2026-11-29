@@ -1,0 +1,13 @@
+{
+  // Shared module order and module settings are included from the installed
+  // XDG config directory. The renderer substitutes this with an absolute path.
+  "include": ["@WAYBAR_MODULES_CONFIG@"],
+
+  "name": "minimal",
+  "layer": "top",
+  "position": "top",
+  "height": 34,
+  "spacing": 6,
+  "fixed-center": true,
+  "exclusive": true
+}

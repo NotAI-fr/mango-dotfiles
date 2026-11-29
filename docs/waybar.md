@@ -1,0 +1,114 @@
+# Waybar desktop bar
+
+Waybar is an official Arch Extra application and a required application in
+both profiles. The local machine has `waybar 0.16.0-3` (`Waybar v0.16.0`),
+which meets the project minimum. The installed package includes man pages for
+`mango/workspaces`, `mango/layout`, `mango/window`, `mango/language`, and
+`mango/keymode`, as well as the MPD, Bluetooth, WirePlumber, temperature,
+clock, and tray modules used here. No packages were installed.
+
+## Files and layouts
+
+Maintained sources are under `config/waybar/`:
+
+- `config.jsonc.in` renders to `~/.config/waybar/config.jsonc` and is the
+  default **Minimal** layout.
+- `config.floating.jsonc.in` renders to
+  `~/.config/waybar/config.floating.jsonc` and is the **Floating** layout.
+- Both entry points include the same installed
+  `~/.config/waybar/modules.jsonc` using a rendered absolute path.
+- `modules.jsonc` owns the shared module ordering and all module settings.
+- `style.css` is shared by both layouts and imports the generated semantic
+  adapter at `~/.config/waybar/generated/colors.css`.
+
+Waybar's installed `waybar(5)` (also described by the [upstream manual](https://github.com/Alexays/Waybar/blob/master/man/waybar.5.scd.in))
+documents that `include` accepts a path or list, that an included object may
+contain any bar options, and that the including file takes precedence when an option is defined more than once. The templates
+therefore keep layout-specific geometry in the entry point and module order
+and definitions in the shared file. Rendering substitutes
+`@WAYBAR_MODULES_CONFIG@` with the target XDG config path encoded as a JSON
+string; profile destinations resolve to the same conventional XDG paths.
+
+Minimal is full width and 34 px high. Floating is 1560 px wide and 34 px high,
+with 180 px side margins and 8 px top margin for the specified 1920 px
+external display. Its single window surface is rounded; the module sections
+remain transparent and do not form separate pills. The `name` option marks
+the Floating window with a CSS class so the shared stylesheet can apply only
+the small layout-specific difference.
+
+Minimal has no output restriction, so Waybar creates one bar on every active
+output. The current Mango configuration disables `eDP-1` and keeps
+`HDMI-A-2` active; Floating explicitly sets `output: HDMI-A-2`.
+
+Mango starts exactly one default Waybar process using the installed-version
+parser-accepted `exec_once=waybar` setting. The [current Mango configuration
+guide](https://mangowm.github.io/docs/configuration/basics/) documents
+`exec_once`; the 0.19.5 parser rejects the hyphenated spelling. No Waybar
+systemd user service is enabled. To
+replace the running bar with Floating from a terminal inside the Mango
+session:
+
+```sh
+pkill -x waybar && waybar --config "${XDG_CONFIG_HOME:-$HOME/.config}/waybar/config.floating.jsonc"
+```
+
+To return to Minimal, stop the Floating instance and let normal Waybar config
+discovery select `config.jsonc`:
+
+```sh
+pkill -x waybar && waybar
+```
+
+Only run one of those commands at a time. The Mango autostart remains Minimal
+on the next session.
+
+## Modules
+
+Left: Mango workspaces and the current Mango layout. The workspace module has
+`current-only: false` and `hide-empty: false`, so all five persistent Mango
+tags remain available, including empty tags; `on-click: activate` uses the
+module's documented action to dispatch `view,<index>`.
+
+Center: Waybar's native MPD module connects directly to `127.0.0.1:6600`,
+matching the existing rmpc endpoint inspected read-only. No password or music
+library settings are copied into Waybar. Its 2-second playing update avoids
+rapid metadata polling. This uses the existing MPD instance directly and does
+not add MPRIS.
+
+Right: native Bluetooth, WirePlumber volume, temperature, clock/calendar, and
+system tray. Temperature uses Waybar automatic discovery; no machine-specific
+sensor path is set. Clock and temperature poll at 60 and 10 seconds.
+
+Weather, a power menu, and extras menu are intentionally not represented by
+placeholder modules. They need separate integration work to choose and verify
+appropriate data sources and actions. Existing project utilities remain
+separate from this bar implementation.
+
+## Theme adapter
+
+The maintained Waybar adapter is
+`themes/templates/apps/waybar/colors.css.in`. It consumes the shared
+canonical roles (`surface`, `on_surface`, `on_surface_variant`,
+`outline_variant`, `hover`, `on_hover`, and `surface_container`) plus separate
+opacity values for floating surface, active indicator, and disabled text. It
+keeps the canonical `#RRGGBB` inputs opaque and derives translucent GTK CSS
+colors as `rgba(r, g, b, a)`. The template is the one Waybar adapter for Monochrome,
+Catppuccin, Gruvbox, and Matugen's Material You palette.
+
+The shared palette validator and renderer are documented in
+[`theme-system.md`](theme-system.md). Generated CSS is created at runtime in
+the application config directory and is never stored in Git.
+
+## Validation status
+
+The current checks parse both JSONC sources, substitute each profile's
+absolute module path, resolve includes, check module names and ordering,
+validate the five-workspace visibility/click contract, check package version
+and manifest destinations, inspect the shared theme adapter, and run the
+installed Mango parser against both configuration chains. Waybar has no
+non-graphical configuration-check command in its packaged interface, so this
+task does not start a Waybar window to test rendering.
+
+A Mango graphical session is still needed to confirm the final bar geometry,
+GTK CSS import behavior, Bluetooth/WirePlumber/sensor availability, MPD
+connection, and click interaction.

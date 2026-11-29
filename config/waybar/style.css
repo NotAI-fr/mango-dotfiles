@@ -1,0 +1,94 @@
+@import "generated/colors.css";
+
+* {
+  border: none;
+  border-radius: 0;
+  font-family: "JetBrainsMono Nerd Font";
+  font-size: 12px;
+  min-height: 0;
+}
+
+window#waybar {
+  color: @on_surface;
+  background-color: @surface;
+}
+
+window#waybar.floating {
+  background-color: @floating_surface;
+  border: 1px solid @outline_variant;
+  border-radius: 18px;
+}
+
+.modules-left,
+.modules-center,
+.modules-right {
+  padding: 0 8px;
+  background-color: transparent;
+}
+
+#workspaces button {
+  color: @on_surface_variant;
+  background-color: transparent;
+  padding: 0 7px;
+  margin: 4px 2px;
+  border-radius: 7px;
+}
+
+#workspaces button.active {
+  color: @on_surface;
+  background-color: @active_indicator;
+}
+
+#workspaces button.empty {
+  color: @disabled_content;
+}
+
+#workspaces button.urgent {
+  color: @on_surface;
+  background-color: @outline_variant;
+}
+
+#workspaces button:hover {
+  color: @on_hover;
+  background-color: @hover;
+}
+
+#layout,
+#mpd,
+#bluetooth,
+#wireplumber,
+#temperature,
+#clock,
+#tray {
+  padding: 0 8px;
+}
+
+#layout,
+#bluetooth,
+#wireplumber,
+#temperature {
+  color: @on_surface_variant;
+}
+
+#layout,
+#mpd,
+#bluetooth {
+  border-left: 1px solid @outline_variant;
+  margin: 8px 0;
+}
+
+#bluetooth:hover,
+#wireplumber:hover {
+  background-color: @hover;
+  border-radius: 7px;
+}
+
+#mpd {
+  color: @on_surface;
+}
+
+tooltip {
+  color: @on_surface;
+  background-color: @surface_container;
+  border: 1px solid @outline_variant;
+}
