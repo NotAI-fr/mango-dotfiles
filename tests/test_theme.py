@@ -11,6 +11,8 @@ from pathlib import Path
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import lib.deploy_state as deploy_state  # noqa: E402
+import lib.theme as theme  # noqa: E402
 from lib.theme import (  # noqa: E402
     COLOR_ROLES, OPACITY_ROLES, ThemeError, apply_outputs, generated_outputs,
     load_palette, matugen_palette, render_template, serialize_palette,
@@ -123,9 +125,9 @@ class SharedRendererTests(unittest.TestCase):
             self.assertFalse(target.exists())
             apply_outputs({target: data}, index)
             record = json.loads(index.read_text())
-            self.assertEqual(record[str(target)]["sha256"], hashlib.sha256(data).hexdigest())
+            self.assertEqual(record["files"][str(target)]["sha256"], hashlib.sha256(data).hexdigest())
             apply_outputs({target: b"second\n"}, index)
-            second_record = json.loads(index.read_text())[str(target)]
+            second_record = json.loads(index.read_text())["files"][str(target)]
             tx_root = index.parent / "transactions" / second_record["transaction"]
             transaction = json.loads((tx_root / "transaction.json").read_text())
             self.assertEqual((tx_root / "000.backup").read_bytes(), data)
@@ -136,6 +138,33 @@ class SharedRendererTests(unittest.TestCase):
             with self.assertRaisesRegex(ThemeError, "user-modified"):
                 apply_outputs({target: b"third\n"}, index)
             self.assertEqual(target.read_bytes(), b"user change\n")
+
+    def test_theme_ownership_uses_shared_helpers_and_record_envelope(self):
+        for name in ("atomic_write", "load_ownership", "checked_state_path"):
+            with self.subTest(name=name):
+                self.assertIs(getattr(theme, name), getattr(deploy_state, name))
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            roots = {"xdg_state": root / "state"}
+            self.assertEqual(theme.theme_ownership_location(roots), root / "state/mango-dotfiles/theme/ownership.json")
+            target = root / "config/app/colors"
+            index = theme.theme_ownership_location(roots)
+            apply_outputs({target: b"owned\n"}, index)
+            record = json.loads(index.read_text())
+            self.assertEqual(record["version"], 1)
+            self.assertEqual(set(record["files"]), {str(target)})
+            index.write_text(json.dumps({str(target): {"sha256": "0" * 64}}))
+            with self.assertRaisesRegex(ThemeError, "cannot read theme ownership record"):
+                apply_outputs({target: b"second\n"}, index)
+            self.assertEqual(target.read_bytes(), b"owned\n")
+
+    def test_theme_ownership_rejects_symlinked_state_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state_root = Path(temp) / "state"
+            (state_root / "real").mkdir(parents=True)
+            (state_root / "mango-dotfiles").symlink_to(state_root / "real")
+            with self.assertRaisesRegex(ThemeError, "symlink state path"):
+                theme.theme_ownership_location({"xdg_state": state_root})
 
     def test_unowned_and_symlink_paths_are_rejected(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -150,6 +179,11 @@ class SharedRendererTests(unittest.TestCase):
             link.symlink_to(existing)
             with self.assertRaisesRegex(ThemeError, "symlink"):
                 apply_outputs({link: b"replace"}, index)
+            dangling = root / "state/dangling.json"
+            dangling.parent.mkdir(parents=True)
+            dangling.symlink_to(root / "state/missing.json")
+            with self.assertRaisesRegex(ThemeError, "refusing symlink ownership record"):
+                apply_outputs({root / "app/new": b"new"}, dangling)
 
     def test_material_you_requires_image_and_matugen(self):
         with tempfile.TemporaryDirectory() as temp:

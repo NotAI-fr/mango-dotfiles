@@ -7,12 +7,13 @@ import os
 import re
 import shutil
 import subprocess
-import tempfile
 import tomllib
 import uuid
 from pathlib import Path
 
 import yaml
+
+from .deploy_state import DeployError, atomic_write, checked_state_path, load_ownership
 
 ROOT = Path(__file__).resolve().parents[2]
 THEMES = {"monochrome": "Monochrome", "catppuccin": "Catppuccin", "gruvbox": "Gruvbox", "material_you": "Material You"}
@@ -21,6 +22,7 @@ OPACITY_ROLES = ("panel", "floating_surface", "overlay", "shadow", "disabled_con
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-z_]+)\.([a-z_]+)\s*\}\}")
 MIN_MATUGEN = (4, 2, 0)
+THEME_OWNERSHIP_URI = "xdg_state://mango-dotfiles/theme/ownership.json"
 
 
 class ThemeError(ValueError):
@@ -199,21 +201,11 @@ def resolve_destination(uri: str, roots: dict[str, Path]) -> Path:
     return path
 
 
-def atomic_write(path: Path, data: bytes, mode: int = 0o644) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.is_symlink():
-        raise ThemeError(f"refusing to replace symlink: {path}")
-    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+def theme_ownership_location(roots: dict[str, Path]) -> Path:
     try:
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.chmod(temp_name, mode)
-        os.replace(temp_name, path)
-    finally:
-        if os.path.exists(temp_name):
-            os.unlink(temp_name)
+        return checked_state_path(THEME_OWNERSHIP_URI, roots)
+    except DeployError as exc:
+        raise ThemeError(str(exc)) from exc
 
 
 def matugen_version(binary="matugen") -> tuple[int, int, int]:
@@ -268,24 +260,20 @@ def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path
     outputs[palette_target] = serialize_palette(palette).encode()
     state_target = resolve_destination("xdg_state://mango-dotfiles/theme/selection.json", roots)
     outputs[state_target] = serialize_selection(palette["theme"], wallpaper_ref).encode()
-    return outputs, resolve_destination("xdg_state://mango-dotfiles/theme/ownership.json", roots)
+    return outputs, theme_ownership_location(roots)
 
 
 def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, dry_run=False) -> list[Path]:
-    prior = {}
-    prior_index_bytes = None
     if ownership_path.is_symlink():
         raise ThemeError(f"refusing symlink ownership record: {ownership_path}")
-    if ownership_path.exists():
-        try:
-            prior_index_bytes = ownership_path.read_bytes()
-            prior = json.loads(prior_index_bytes)
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ThemeError(f"cannot read theme ownership record: {exc}") from exc
+    try:
+        prior, prior_index_bytes, _ = load_ownership(ownership_path)
+    except DeployError as exc:
+        raise ThemeError(f"cannot read theme ownership record: {exc}") from exc
     for path, content in outputs.items():
         if path.is_symlink():
             raise ThemeError(f"refusing symlink destination: {path}")
-        old = prior.get(str(path))
+        old = prior["files"].get(str(path))
         if path.exists():
             if old is None:
                 raise ThemeError(f"refusing to overwrite unowned file: {path}")
@@ -308,7 +296,7 @@ def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, dry_run=Fals
         "backups": [],
         "written": [],
     }
-    new_index = dict(prior)
+    new_index = json.loads(json.dumps(prior))
     try:
         for index, (path, content) in enumerate(outputs.items()):
             if path.exists():
@@ -318,7 +306,7 @@ def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, dry_run=Fals
             private_state = path.name in {"current-palette.toml", "selection.json", "ownership.json"}
             atomic_write(path, content, 0o600 if private_state else 0o644)
             transaction["written"].append(str(path))
-            new_index[str(path)] = {"sha256": hashlib.sha256(content).hexdigest(), "transaction": tx_root.name}
+            new_index["files"][str(path)] = {"sha256": hashlib.sha256(content).hexdigest(), "transaction": tx_root.name}
         atomic_write(tx_root / "transaction.json", json.dumps(transaction, indent=2).encode(), 0o600)
         atomic_write(ownership_path, json.dumps(new_index, sort_keys=True, indent=2).encode(), 0o600)
     except Exception:
