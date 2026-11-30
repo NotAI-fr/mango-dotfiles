@@ -114,13 +114,17 @@ zero status for some parser errors, so diagnostics are inspected as well.
 
 ## Deployment prototype
 
-`scripts/mango-deploy.py` reads only entries in deployment group
-`mango_configuration`. It resolves XDG roots from environment variables for
-read-only planning; mutating actions require `--root` under the system
-temporary directory and refuse roots inside the home directory. It copies
-maintained files, renders the launch include from manifest values, and renders
-Rofi/Kitty entrypoint placeholders to resolved XDG config paths. It records
-SHA-256 hashes and installer ownership, refuses changed/unowned destinations
+`scripts/mango-deploy.py` reads entries in the `mango_configuration` and
+`waybar_configuration` deployment groups. The theme-owned generated Waybar
+colours are not in either installer group; placeholder planning accepts them
+only when the theme manifest marks them ready. It resolves XDG roots from
+environment variables for read-only planning; mutating actions require
+`--root` under the system temporary directory and refuse roots inside the home
+directory. It copies maintained files, renders the launch include from
+manifest values, renders Rofi/Kitty/Waybar entrypoint placeholders to resolved
+XDG config paths (JSON-string escaped for Waybar), and selects profile-specific
+Waybar destinations. It records SHA-256 hashes and installer ownership, refuses
+changed/unowned destinations
 unless explicit conflict replacement is requested, snapshots prior files and
 ownership per transaction, and supports transaction rollback. Theme colour
 snippets remain in the separate theme-index ownership record and transaction

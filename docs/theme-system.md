@@ -59,7 +59,7 @@ by the deployment architecture. Outputs are:
 | App | Generated destination |
 | --- | --- |
 | Mango | `~/.config/mango/generated/colors.conf` |
-| Waybar | `~/.config/waybar/generated/colors.css` |
+| Waybar | coexist `~/.config/waybar/mango/generated/colors.css`; standalone `~/.config/waybar/generated/colors.css` |
 | SwayNC | `~/.config/swaync/generated/colors.css` |
 | wlogout | `~/.config/wlogout/generated/colors.css` |
 | Rofi | coexist `~/.config/rofi/mango-generated/colors.rasi`; standalone `~/.config/rofi/generated/colors.rasi` |

@@ -69,8 +69,8 @@ erase pre-existing data.
 
 | App | Standalone destination/discovery | Coexist behavior |
 | --- | --- | --- |
-| MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders Rofi/Kitty commands for the selected profile. |
-| Waybar | `~/.config/waybar/config.jsonc`, module file(s), CSS. | Same XDG directory. A rendered entry-point config includes a home-resolved absolute path to the shared copied module definitions. |
+| MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders the selected profile's Waybar autostart plus Rofi/Kitty commands. |
+| Waybar | `~/.config/waybar/config.jsonc`, module file(s), CSS. | `~/.config/waybar/mango/` with explicit `--config` and `--style`; ordinary user Waybar files are untouched. Each rendered entry point includes the home-resolved absolute path to the copied module definitions. |
 | SwayNC | `~/.config/swaync/config.json`, `style.css`; package-default activation. | Optional/deferred package and configuration. Dunst is the only coexist provider; do not run SwayNC on the shared user bus until switching tests pass. |
 | wlogout | `~/.config/wlogout/` explicit files. | Same XDG directory; no known collision with the existing i3 stack. |
 | Luciole | `~/.config/luciole/config.toml`, generated palette `colors.toml`; app-written `settings.toml` remains app-owned. | Same XDG directory. Copy only `config.toml` and generated palette if clear ownership is established; preserve `settings.toml`, state, bookmarks, and data. |
@@ -90,14 +90,32 @@ switching, and package behavior still require acceptance tests.
 Waybar supports a top-level `include`, but the shared module file must not rely
 on resolving a relative include from the entry-point's directory. The source
 entry points are templates. Rendering replaces `@WAYBAR_MODULES_CONFIG@` with
-the target user's absolute path, JSON-string encoded. Minimal renders to
-`~/.config/waybar/config.jsonc`; Floating renders to
-`~/.config/waybar/config.floating.jsonc`. Both include the one maintained
-shared module file at `~/.config/waybar/modules.jsonc` in both profiles.
+the target user's absolute path, JSON-string encoded (including escaping of
+quotes, backslashes, and control characters). The module path is selected per
+profile: coexist uses `~/.config/waybar/mango/modules.jsonc`; standalone uses
+`~/.config/waybar/modules.jsonc`.
+
+Coexist deliberately uses a named subtree, because an ordinary user Waybar
+configuration is a genuine collision and must remain untouched:
+`~/.config/waybar/mango/config.jsonc`,
+`~/.config/waybar/mango/config.floating.jsonc`,
+`~/.config/waybar/mango/modules.jsonc`, and
+`~/.config/waybar/mango/style.css`. Standalone uses the conventional four
+paths directly under `~/.config/waybar/`. The stylesheet keeps its relative
+`@import "generated/colors.css"`, so the theme renderer writes
+`waybar/mango/generated/colors.css` in coexist and
+`waybar/generated/colors.css` in standalone.
+
 Layout geometry stays in each entry point; module order and settings are
-shared. The installed Waybar 0.16.0 manual documents that the including file
-takes precedence over included values. Include resolution and JSONC syntax are
-statically checked; final GTK and bar behavior needs a graphical check.
+shared. Minimal is the default: the rendered `launch.conf` contains exactly
+one profile-selected `exec_once` command. Coexist starts
+`waybar --config .../waybar/mango/config.jsonc --style .../waybar/mango/style.css`;
+standalone starts plain `waybar` using the conventional paths. Floating is not
+started automatically and remains independently selectable with an explicit
+`--config`. The installed Waybar 0.16.0 manual documents that the including
+file takes precedence over included values. Include resolution, JSONC syntax,
+startup selection, and profile paths are statically checked; final GTK and bar
+behavior needs a graphical check.
 
 ## Notifications and session integration
 

@@ -15,12 +15,28 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 MINIMUM_VERSION = (0, 16, 0)
+WAYBAR_GROUP = "waybar_configuration"
 LAYOUTS = {
-    "minimal": ("config/waybar/config.jsonc.in", "xdg_config://waybar/config.jsonc"),
-    "floating": (
-        "config/waybar/config.floating.jsonc.in",
-        "xdg_config://waybar/config.floating.jsonc",
-    ),
+    "minimal": "config/waybar/config.jsonc.in",
+    "floating": "config/waybar/config.floating.jsonc.in",
+}
+# Coexist must not take over an ordinary user Waybar configuration. Its files
+# live under a dedicated mango/ directory and Mango launches them explicitly.
+PROFILE_DESTINATIONS = {
+    "coexist": {
+        "minimal": "xdg_config://waybar/mango/config.jsonc",
+        "floating": "xdg_config://waybar/mango/config.floating.jsonc",
+        "modules": "xdg_config://waybar/mango/modules.jsonc",
+        "style": "xdg_config://waybar/mango/style.css",
+        "colors": "xdg_config://waybar/mango/generated/colors.css",
+    },
+    "standalone": {
+        "minimal": "xdg_config://waybar/config.jsonc",
+        "floating": "xdg_config://waybar/config.floating.jsonc",
+        "modules": "xdg_config://waybar/modules.jsonc",
+        "style": "xdg_config://waybar/style.css",
+        "colors": "xdg_config://waybar/generated/colors.css",
+    },
 }
 MODULE_DOCS = {
     "mango/workspaces": "waybar-mango-workspaces.5.gz",
@@ -156,7 +172,9 @@ def render_layout(template: Path, modules_path: Path) -> dict:
         raise ValueError(f"{template.relative_to(REPO)} must contain exactly one module path token")
     # The token appears inside a quoted JSON value; preserve the existing
     # quotes and substitute only escaped string contents.
-    rendered = text.replace("@WAYBAR_MODULES_CONFIG@", json.dumps(str(modules_path))[1:-1])
+    rendered = text.replace(
+        "@WAYBAR_MODULES_CONFIG@", json.dumps(str(modules_path), ensure_ascii=False)[1:-1]
+    )
     return parse_jsonc(rendered)
 
 
@@ -180,14 +198,22 @@ def validate() -> list[str]:
         errors.append(f"Arch package version check failed: {exc}")
 
     entries = manifest_entries()
-    configs: dict[str, dict] = {}
     modules_source = REPO / "config/waybar/modules.jsonc"
     try:
         modules = parse_jsonc(modules_source.read_text())
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         return [f"shared module JSONC is invalid: {exc}"]
 
+    waybar_ids = {"waybar-entrypoint", "waybar-entrypoint-floating", "waybar-module-definitions", "waybar-style"}
+    grouped_ids = {
+        entry_id for entry_id, entry in entries.items()
+        if entry.get("deployment_group") == WAYBAR_GROUP
+    }
+    if grouped_ids != waybar_ids:
+        errors.append(f"Waybar deployment group must contain exactly {sorted(waybar_ids)}")
+
     for profile in ("coexist", "standalone"):
+        expected = PROFILE_DESTINATIONS[profile]
         seen_destinations: set[str] = set()
         for entry in entries.values():
             target = entry.get("profiles", {}).get(profile, {})
@@ -197,23 +223,58 @@ def validate() -> list[str]:
                     errors.append(f"{profile}: duplicate destination {destination}")
                 seen_destinations.add(destination)
 
+        for entry_id, label in (
+            ("waybar-entrypoint", "minimal"),
+            ("waybar-entrypoint-floating", "floating"),
+            ("waybar-module-definitions", "modules"),
+            ("waybar-style", "style"),
+        ):
+            entry = entries[entry_id]
+            target = entry.get("profiles", {}).get(profile, {})
+            if entry.get("deployment_group") != WAYBAR_GROUP:
+                errors.append(f"{profile}/{label}: missing Waybar deployment group")
+            if entry.get("ownership", {}).get("record") != "installer-index":
+                errors.append(f"{profile}/{label}: maintained Waybar file is not installer-owned")
+            if target.get("destination") != expected[label] or target.get("status") != "ready":
+                errors.append(f"{profile}/{label}: manifest destination/status mismatch")
+            if label in {"minimal", "floating"}:
+                placement = entry.get("render_placeholders", {}).get(
+                    "@WAYBAR_MODULES_CONFIG@"
+                )
+                mapping = placement.get(profile) if isinstance(placement, dict) else None
+                if (
+                    not isinstance(mapping, dict)
+                    or mapping.get("destination") != expected["modules"]
+                    or mapping.get("encoding") != "json-string"
+                ):
+                    errors.append(
+                        f"{profile}/{label}: module placeholder must resolve to "
+                        f"{expected['modules']} with JSON-string encoding"
+                    )
+
+        color_entry = entries["waybar-generated-colors"]
+        color_target = color_entry.get("profiles", {}).get(profile, {})
+        if color_entry.get("file_type") != "rendered":
+            errors.append(f"{profile}/colors: generated Waybar colors must be a rendered output")
+        if color_entry.get("ownership", {}).get("record") != "theme-index":
+            errors.append(f"{profile}/colors: generated Waybar colors are not theme-owned")
+        if color_entry.get("deployment_group") is not None:
+            errors.append(f"{profile}/colors: generated colors must not join an installer deployment group")
+        if color_target.get("destination") != expected["colors"] or color_target.get("status") != "ready":
+            errors.append(f"{profile}/colors: generated destination/status mismatch")
+
         try:
             with __import__("tempfile").TemporaryDirectory(prefix=f"waybar-{profile}-") as temporary:
                 config_home = Path(temporary) / "xdg-config"
-                modules_path = resolve_xdg_uri(
-                    entries["waybar-module-definitions"]["profiles"][profile]["destination"],
-                    config_home,
-                )
+                modules_path = resolve_xdg_uri(expected["modules"], config_home)
                 modules_path.parent.mkdir(parents=True)
                 modules_path.write_text(modules_source.read_text())
-                for layout, (source, destination) in LAYOUTS.items():
+                for layout, source in LAYOUTS.items():
                     entry_id = "waybar-entrypoint" if layout == "minimal" else "waybar-entrypoint-floating"
                     entry = entries[entry_id]
                     if entry["source"] != source:
                         errors.append(f"{profile}/{layout}: manifest source mismatch")
-                    target = entry["profiles"][profile]
-                    if target.get("destination") != destination or target.get("status") != "ready":
-                        errors.append(f"{profile}/{layout}: manifest destination/status mismatch")
+                    destination = expected[layout]
                     resolved = resolve_xdg_uri(destination, config_home)
                     rendered = render_layout(REPO / source, modules_path)
                     include = rendered.get("include")
@@ -231,7 +292,17 @@ def validate() -> list[str]:
                         errors.append("Floating must be 1560x34 with 8px top and 180px side margins")
                     if resolved.parent != modules_path.parent:
                         errors.append(f"{profile}/{layout}: destination did not resolve under XDG_CONFIG_HOME")
-                    configs[f"{profile}/{layout}"] = rendered
+
+                style_path = resolve_xdg_uri(expected["style"], config_home)
+                colors_path = resolve_xdg_uri(expected["colors"], config_home)
+                style = (REPO / "config/waybar/style.css").read_text()
+                imports = re.findall(r'@import\s+"([^"]+)"', style)
+                if imports != ["generated/colors.css"]:
+                    errors.append(f"{profile}: style must import exactly generated/colors.css")
+                elif style_path.parent / imports[0] != colors_path:
+                    errors.append(f"{profile}: stylesheet import does not resolve to the generated Waybar colors")
+                if style_path.parent != modules_path.parent:
+                    errors.append(f"{profile}: stylesheet and module definitions do not share the config directory")
         except (KeyError, OSError, ValueError, json.JSONDecodeError) as exc:
             errors.append(f"{profile} deployment chain failed: {exc}")
 
@@ -285,11 +356,27 @@ def validate() -> list[str]:
         errors.append("MPD metadata polling must use the intended 2000 millisecond interval")
 
     mango_config = (REPO / "config/mango/config.conf").read_text()
-    if mango_config.splitlines().count("exec_once=waybar") != 1:
-        errors.append("Mango must autostart exactly one Waybar instance")
+    if "exec_once=" in mango_config:
+        errors.append("Mango config entrypoint must not hard-code a profile-independent Waybar command")
+    if "source=./launch.conf" not in mango_config.splitlines():
+        errors.append("Mango config entrypoint must import the rendered launch include")
     if "waybar.service" in mango_config or "systemctl --user enable waybar" in mango_config:
         errors.append("do not enable a second Waybar systemd startup mechanism")
-    if parse_jsonc((REPO / LAYOUTS["floating"][0]).read_text()).get("output") != "HDMI-A-2":
+    launch_source = (REPO / "config/mango/launch.conf.in").read_text()
+    if launch_source.splitlines().count("exec_once=@WAYBAR_DISPATCH@") != 1:
+        errors.append("the launch template must declare exactly one profile-selected Waybar autostart")
+    launch = entries.get("mango-profile-launch-include", {})
+    for profile in ("coexist", "standalone"):
+        value = launch.get("profile_values", {}).get(profile, {}).get("waybar_dispatch")
+        expected_command = "waybar"
+        if profile == "coexist":
+            expected_command = (
+                f"waybar --config {PROFILE_DESTINATIONS[profile]['minimal']} "
+                f"--style {PROFILE_DESTINATIONS[profile]['style']}"
+            )
+        if value != expected_command:
+            errors.append(f"{profile}: Mango Waybar autostart must select the intended Minimal configuration")
+    if parse_jsonc((REPO / LAYOUTS["floating"]).read_text()).get("output") != "HDMI-A-2":
         errors.append("Floating layout must be restricted to HDMI-A-2")
 
     package_manifest = yaml.safe_load((REPO / "profiles/packages.yaml").read_text())

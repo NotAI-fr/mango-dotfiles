@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Temporary-root Mango file deployment prototype; never writes live XDG paths."""
+"""Temporary-root Mango and Waybar file deployment prototype; never writes live XDG paths."""
 
 from __future__ import annotations
 
@@ -29,6 +29,8 @@ from lib.deploy_state import (  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
 GROUP = "mango_configuration"
+WAYBAR_GROUP = "waybar_configuration"
+DEPLOYMENT_GROUPS = (GROUP, WAYBAR_GROUP)
 TOKEN_RE = re.compile(r"@([A-Z][A-Z0-9_]*)@")
 # One XDG reference grammar for launch-value substitution and planned-target checks.
 # Quotes and whitespace end a reference, so author-written quoting is preserved. The
@@ -36,7 +38,7 @@ TOKEN_RE = re.compile(r"@([A-Z][A-Z0-9_]*)@")
 XDG_REFERENCE_RE = re.compile(r"xdg_(?:config|data|state|cache)://[^\s'\"]*")
 # Rendered paths are inserted unquoted into Rofi, Kitty and Mango syntax; reject anything else.
 RENDERED_PATH_RE = re.compile(r"[A-Za-z0-9._/+-]+")
-TEMPLATE_ENCODINGS = {"rofi-path", "kitty-path", "kitty-include-line"}
+TEMPLATE_ENCODINGS = {"rofi-path", "kitty-path", "kitty-include-line", "json-string"}
 
 
 def sha256(data: bytes) -> str:
@@ -53,7 +55,7 @@ def checked_destination(
     manifest = manifest or load_manifest()
     root_id, relative = validate_uri(uri)
     if root_id != "xdg_config":
-        raise DeployError(f"Mango config prototype only deploys XDG config files: {uri}")
+        raise DeployError(f"deployment prototype only deploys XDG config files: {uri}")
     for protected in manifest.get("protected_destination_namespaces", []):
         _, protected_relative = validate_uri(protected)
         if relative == protected_relative or protected_relative in relative.parents:
@@ -130,10 +132,13 @@ def rendered_reference_fragment(
     return fragment
 
 
-def mango_entries(manifest: dict, profile: str) -> list[dict]:
-    entries = [e for e in manifest["entries"] if e.get("deployment_group") == GROUP]
+def deployment_entries(manifest: dict, profile: str) -> list[dict]:
+    entries = [e for e in manifest["entries"] if e.get("deployment_group") in DEPLOYMENT_GROUPS]
     if not entries:
-        raise DeployError(f"manifest has no {GROUP} entries")
+        raise DeployError(f"manifest has no {GROUP} or {WAYBAR_GROUP} entries")
+    for group in DEPLOYMENT_GROUPS:
+        if not any(e.get("deployment_group") == group for e in manifest["entries"]):
+            raise DeployError(f"manifest has no {group} entries")
     ids, sources, destinations = set(), set(), set()
     for entry in entries:
         required = {"id", "source", "file_type", "ownership", "expected_permissions", "user_mutable", "profiles"}
@@ -141,10 +146,10 @@ def mango_entries(manifest: dict, profile: str) -> list[dict]:
         if missing:
             raise DeployError(f"{entry.get('id', '<unknown>')}: missing fields {sorted(missing)}")
         if entry["id"] in ids:
-            raise DeployError(f"duplicate Mango entry id {entry['id']}")
+            raise DeployError(f"duplicate deployment entry id {entry['id']}")
         ids.add(entry["id"])
         if entry["source"] in sources:
-            raise DeployError(f"duplicate Mango source {entry['source']}")
+            raise DeployError(f"duplicate deployment source {entry['source']}")
         sources.add(entry["source"])
         if entry["ownership"].get("record") != "installer-index":
             raise DeployError(f"{entry['id']} is not owned by the installer index")
@@ -153,20 +158,32 @@ def mango_entries(manifest: dict, profile: str) -> list[dict]:
             raise DeployError(f"{entry['id']} is not ready for profile {profile}")
         uri = spec.get("destination")
         if uri in destinations:
-            raise DeployError(f"duplicate Mango destination in {profile}: {uri}")
+            raise DeployError(f"duplicate deployment destination in {profile}: {uri}")
         destinations.add(uri)
         validate_uri(uri)
     return entries
 
 
-def ready_destinations(manifest: dict, profile: str) -> set[str]:
-    destinations = set()
-    for entry in manifest["entries"]:
-        spec = entry.get("profiles", {}).get(profile, {})
-        destination = spec.get("destination")
-        if spec.get("status") == "ready" and destination:
-            destinations.add(destination)
-    return destinations
+def mango_entries(manifest: dict, profile: str) -> list[dict]:
+    """Backward-compatible alias for the selected deployment entries."""
+    return deployment_entries(manifest, profile)
+
+
+def placeholder_mapping(entry_id: str, token: str, spec: dict, profile: str) -> dict:
+    """Return a flat declaration or the declaration for one profile."""
+    if not isinstance(spec, dict):
+        raise DeployError(f"{entry_id}: invalid declaration for {token}")
+    if any(key in spec for key in ("literal", "destination", "encoding", "when_missing")):
+        return spec
+    mapping = spec.get(profile)
+    if not isinstance(mapping, dict):
+        raise DeployError(f"{entry_id}: no {token} value for profile {profile}")
+    return mapping
+
+
+def json_string_content(value: str) -> str:
+    """Encode content for a token that sits inside a JSON string literal."""
+    return json.dumps(value, ensure_ascii=False)[1:-1]
 
 
 def render_placeholder(entry_id: str, token: str, mapping: dict, roots: dict[str, Path], manifest: dict) -> str:
@@ -202,6 +219,8 @@ def render_placeholder(entry_id: str, token: str, mapping: dict, roots: dict[str
         if not destination.is_file():
             raise DeployError(f"{entry_id}: {token} include target is not a regular file: {uri}")
         return f"include {rendered_path(destination)}"
+    if encoding == "json-string":
+        return json_string_content(rendered_path(destination))
     return rendered_path(destination)
 
 
@@ -214,7 +233,7 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
     if entry["file_type"] == "maintained":
         return data
     if entry["file_type"] != "rendered":
-        raise DeployError(f"unsupported Mango file type: {entry['file_type']}")
+        raise DeployError(f"unsupported deployment file type: {entry['file_type']}")
     text = data.decode("utf-8")
     values = entry.get("profile_values", {}).get(profile)
     if values is not None:
@@ -243,11 +262,7 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
     if not isinstance(placeholders, dict):
         raise DeployError(f"invalid placeholder declarations for {entry['id']}")
     for token, spec in placeholders.items():
-        if not isinstance(spec, dict):
-            raise DeployError(f"{entry['id']}: invalid declaration for {token}")
-        mapping = spec.get(profile)
-        if mapping is None:
-            raise DeployError(f"{entry['id']}: no {token} value for profile {profile}")
+        mapping = placeholder_mapping(entry["id"], token, spec, profile)
         if token not in text:
             raise DeployError(f"{entry['id']}: placeholder {token} does not occur in its source")
         text = text.replace(token, render_placeholder(entry["id"], token, mapping, roots, manifest))
@@ -267,8 +282,20 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
 
 
 def render_plan(manifest: dict, profile: str, roots: dict[str, Path]) -> list[tuple[dict, str, Path, bytes]]:
-    entries = mango_entries(manifest, profile)
-    ready = ready_destinations(manifest, profile)
+    entries = deployment_entries(manifest, profile)
+    planned_installer = {
+        entry["profiles"][profile]["destination"] for entry in entries
+    }
+    # Placeholder paths may point at installer outputs or theme-owned generated
+    # files, but each reference must still be a ready output from one manager.
+    theme_ready = {
+        entry["profiles"][profile]["destination"]
+        for entry in manifest["entries"]
+        if entry.get("ownership", {}).get("record") == "theme-index"
+        and entry.get("profiles", {}).get(profile, {}).get("status") == "ready"
+        and entry.get("profiles", {}).get(profile, {}).get("destination")
+    }
+    reference_targets = planned_installer | theme_ready
     for entry in entries:
         values = entry.get("profile_values", {}).get(profile, {})
         if not isinstance(values, dict):
@@ -277,16 +304,21 @@ def render_plan(manifest: dict, profile: str, roots: dict[str, Path]) -> list[tu
         if not isinstance(placeholders, dict):
             raise DeployError(f"invalid placeholder declarations for {entry['id']}")
         for token, spec in placeholders.items():
-            if not isinstance(spec, dict):
-                raise DeployError(f"{entry['id']}: invalid declaration for {token}")
-            mapping = spec.get(profile)
-            if not isinstance(mapping, dict):
-                raise DeployError(f"{entry['id']}: no {token} value for profile {profile}")
+            mapping = placeholder_mapping(entry["id"], token, spec, profile)
+            if "literal" in mapping:
+                continue
             encoding = mapping.get("encoding")
             destination = mapping.get("destination")
-            if isinstance(encoding, str) and encoding in {"rofi-path", "kitty-path"}:
-                if not isinstance(destination, str) or destination not in ready:
-                    raise DeployError(f"{entry['id']} placeholder {token} references an undeclared or unready destination: {destination}")
+            if not isinstance(encoding, str):
+                raise DeployError(f"{entry['id']}: {token} encoding must be a string")
+            if encoding not in TEMPLATE_ENCODINGS:
+                raise DeployError(f"{entry['id']}: unsupported render placeholder encoding {encoding}")
+            if encoding in {"rofi-path", "kitty-path", "json-string"}:
+                if not isinstance(destination, str) or destination not in reference_targets:
+                    raise DeployError(
+                        f"{entry['id']} placeholder {token} references an undeclared or "
+                        f"unready destination: {destination}"
+                    )
     plan = []
     for entry in entries:
         spec = entry["profiles"][profile]

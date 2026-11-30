@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -35,13 +36,64 @@ class WaybarConfigurationTests(unittest.TestCase):
                 modules = validator.resolve_xdg_uri(
                     entries["waybar-module-definitions"]["profiles"][profile]["destination"], config_home
                 )
-                for layout, (source, destination) in validator.LAYOUTS.items():
+                for layout, source in validator.LAYOUTS.items():
+                    destination = validator.PROFILE_DESTINATIONS[profile][layout]
                     config = validator.render_layout(REPO / source, modules)
                     self.assertEqual(config["include"], [str(modules)])
                     self.assertTrue(Path(config["include"][0]).is_absolute())
                     resolved_destination = validator.resolve_xdg_uri(destination, config_home)
                     self.assertEqual(resolved_destination.parent, modules.parent)
                     self.assertEqual(config["name"], layout)
+                if profile == "coexist":
+                    self.assertTrue(
+                        validator.PROFILE_DESTINATIONS[profile]["minimal"].startswith(
+                            "xdg_config://waybar/mango/"
+                        )
+                    )
+                else:
+                    self.assertEqual(
+                        validator.PROFILE_DESTINATIONS[profile]["minimal"],
+                        "xdg_config://waybar/config.jsonc",
+                    )
+
+    def test_manifest_waybar_group_and_theme_ownership_are_separate(self):
+        entries = validator.manifest_entries()
+        maintained = (
+            "waybar-entrypoint",
+            "waybar-entrypoint-floating",
+            "waybar-module-definitions",
+            "waybar-style",
+        )
+        for entry_id in maintained:
+            entry = entries[entry_id]
+            self.assertEqual(entry["deployment_group"], validator.WAYBAR_GROUP)
+            self.assertEqual(entry["ownership"]["record"], "installer-index")
+        colors = entries["waybar-generated-colors"]
+        self.assertNotIn("deployment_group", colors)
+        self.assertEqual(colors["ownership"]["record"], "theme-index")
+        self.assertEqual(
+            colors["profiles"]["coexist"]["destination"],
+            "xdg_config://waybar/mango/generated/colors.css",
+        )
+        self.assertEqual(
+            colors["profiles"]["standalone"]["destination"],
+            "xdg_config://waybar/generated/colors.css",
+        )
+
+    def test_stylesheet_import_resolves_to_theme_colors_in_both_profiles(self):
+        source = (REPO / "config/waybar/style.css").read_text()
+        imports = re.findall(r'@import\s+"([^"]+)"', source)
+        self.assertEqual(imports, ["generated/colors.css"])
+        with tempfile.TemporaryDirectory() as temporary:
+            config_home = Path(temporary)
+            for profile in ("coexist", "standalone"):
+                style = validator.resolve_xdg_uri(
+                    validator.PROFILE_DESTINATIONS[profile]["style"], config_home
+                )
+                colors = validator.resolve_xdg_uri(
+                    validator.PROFILE_DESTINATIONS[profile]["colors"], config_home
+                )
+                self.assertEqual(style.parent / imports[0], colors)
 
     def test_shared_modules_use_native_mango_and_arch_modules(self):
         modules = validator.parse_jsonc((REPO / "config/waybar/modules.jsonc").read_text())
@@ -86,10 +138,23 @@ class WaybarConfigurationTests(unittest.TestCase):
 
     def test_minimal_is_default_and_waybar_has_one_mango_autostart(self):
         config = (REPO / "config/mango/config.conf").read_text().splitlines()
-        self.assertEqual(config.count("exec_once=waybar"), 1)
-        self.assertNotIn("exec=waybar", config)
+        self.assertNotIn("exec_once=waybar", config)
+        self.assertIn("source=./launch.conf", config)
+        self.assertFalse(any(line.startswith("exec_once=") for line in config))
         self.assertNotIn("waybar.service", "\n".join(config))
-        minimal_source = REPO / validator.LAYOUTS["minimal"][0]
+        launch_source = (REPO / "config/mango/launch.conf.in").read_text()
+        self.assertEqual(launch_source.splitlines().count("exec_once=@WAYBAR_DISPATCH@"), 1)
+        entries = validator.manifest_entries()
+        launch = entries["mango-profile-launch-include"]
+        self.assertEqual(
+            launch["profile_values"]["standalone"]["waybar_dispatch"], "waybar"
+        )
+        self.assertEqual(
+            launch["profile_values"]["coexist"]["waybar_dispatch"],
+            "waybar --config xdg_config://waybar/mango/config.jsonc "
+            "--style xdg_config://waybar/mango/style.css",
+        )
+        minimal_source = REPO / validator.LAYOUTS["minimal"]
         minimal = validator.parse_jsonc(
             minimal_source.read_text().replace(
                 "@WAYBAR_MODULES_CONFIG@", json.dumps("/tmp/config/waybar/modules.jsonc")[1:-1]
@@ -98,7 +163,7 @@ class WaybarConfigurationTests(unittest.TestCase):
         self.assertNotIn("width", minimal)
         self.assertEqual(minimal["height"], 34)
         floating = validator.parse_jsonc(
-            (REPO / validator.LAYOUTS["floating"][0]).read_text().replace(
+            (REPO / validator.LAYOUTS["floating"]).read_text().replace(
                 "@WAYBAR_MODULES_CONFIG@", json.dumps("/tmp/config/waybar/modules.jsonc")[1:-1]
             )
         )

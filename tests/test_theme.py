@@ -143,7 +143,12 @@ class SharedRendererTests(unittest.TestCase):
             env = {"HOME": str(root / "home"), "XDG_CONFIG_HOME": str(root / "cfg"), "XDG_DATA_HOME": str(root / "data"), "XDG_STATE_HOME": str(root / "state"), "XDG_CACHE_HOME": str(root / "cache")}
             for profile in ("coexist", "standalone"):
                 outputs, _, _, _ = generated_outputs(load_palette(ROOT / "themes/palettes/monochrome.toml"), profile, env)
-                self.assertIn(root / "cfg/waybar/generated/colors.css", outputs)
+                waybar_colors = (
+                    root / "cfg/waybar/mango/generated/colors.css"
+                    if profile == "coexist"
+                    else root / "cfg/waybar/generated/colors.css"
+                )
+                self.assertIn(waybar_colors, outputs)
                 self.assertIn(root / "cfg/mango/generated/colors.conf", outputs)
                 self.assertIn(root / "cfg/luciole/colors.toml", outputs)
                 rofi = next(path for path in outputs if path.name == "colors.rasi")

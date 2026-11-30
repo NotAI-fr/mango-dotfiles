@@ -102,9 +102,11 @@ entries:
     render_policy: one-maintained-launch-template-with-profile-selected-command-values
     profile_values:
       coexist:
+        waybar_dispatch: "waybar --config xdg_config://waybar/mango/config.jsonc --style xdg_config://waybar/mango/style.css"
         rofi_dispatch: "spawn_shell,exec rofi -config xdg_config://rofi/mango.rasi -show drun"
         kitty_dispatch: "spawn_shell,exec kitty --config xdg_config://kitty/mango.conf"
       standalone:
+        waybar_dispatch: "waybar"
         rofi_dispatch: "spawn,rofi -show drun"
         kitty_dispatch: "spawn,kitty"
     profiles:
@@ -122,50 +124,60 @@ entries:
       coexist: { destination: xdg_config://mango/generated/colors.conf, status: ready }
       standalone: { destination: xdg_config://mango/generated/colors.conf, status: ready }
 
+  # Coexist writes a named subtree so an ordinary ~/.config/waybar setup is
+  # never overwritten; Mango selects these files with explicit --config/--style.
   - id: waybar-entrypoint
     source: config/waybar/config.jsonc.in
     file_type: rendered
+    deployment_group: waybar_configuration
     ownership: { manager: mango-dotfiles, record: installer-index }
     expected_permissions: "0644"
     user_mutable: false
-    render_inputs: [xdg_config://waybar/modules.jsonc]
+    render_inputs: [selected-profile]
     render_placeholders:
-      "@WAYBAR_MODULES_CONFIG@": { destination: xdg_config://waybar/modules.jsonc, encoding: json-string }
+      "@WAYBAR_MODULES_CONFIG@":
+        coexist: { destination: xdg_config://waybar/mango/modules.jsonc, encoding: json-string }
+        standalone: { destination: xdg_config://waybar/modules.jsonc, encoding: json-string }
     profiles:
-      coexist: { destination: xdg_config://waybar/config.jsonc, status: ready }
+      coexist: { destination: xdg_config://waybar/mango/config.jsonc, status: ready }
       standalone: { destination: xdg_config://waybar/config.jsonc, status: ready }
 
   - id: waybar-entrypoint-floating
     source: config/waybar/config.floating.jsonc.in
     file_type: rendered
+    deployment_group: waybar_configuration
     ownership: { manager: mango-dotfiles, record: installer-index }
     expected_permissions: "0644"
     user_mutable: false
-    render_inputs: [xdg_config://waybar/modules.jsonc]
+    render_inputs: [selected-profile]
     render_placeholders:
-      "@WAYBAR_MODULES_CONFIG@": { destination: xdg_config://waybar/modules.jsonc, encoding: json-string }
+      "@WAYBAR_MODULES_CONFIG@":
+        coexist: { destination: xdg_config://waybar/mango/modules.jsonc, encoding: json-string }
+        standalone: { destination: xdg_config://waybar/modules.jsonc, encoding: json-string }
     profiles:
-      coexist: { destination: xdg_config://waybar/config.floating.jsonc, status: ready }
+      coexist: { destination: xdg_config://waybar/mango/config.floating.jsonc, status: ready }
       standalone: { destination: xdg_config://waybar/config.floating.jsonc, status: ready }
 
   - id: waybar-module-definitions
     source: config/waybar/modules.jsonc
     file_type: maintained
+    deployment_group: waybar_configuration
     ownership: { manager: mango-dotfiles, record: installer-index }
     expected_permissions: "0644"
     user_mutable: true
     profiles:
-      coexist: { destination: xdg_config://waybar/modules.jsonc, status: ready }
+      coexist: { destination: xdg_config://waybar/mango/modules.jsonc, status: ready }
       standalone: { destination: xdg_config://waybar/modules.jsonc, status: ready }
 
   - id: waybar-style
     source: config/waybar/style.css
     file_type: maintained
+    deployment_group: waybar_configuration
     ownership: { manager: mango-dotfiles, record: installer-index }
     expected_permissions: "0644"
     user_mutable: true
     profiles:
-      coexist: { destination: xdg_config://waybar/style.css, status: ready }
+      coexist: { destination: xdg_config://waybar/mango/style.css, status: ready }
       standalone: { destination: xdg_config://waybar/style.css, status: ready }
 
   - id: waybar-generated-colors
@@ -176,7 +188,7 @@ entries:
     user_mutable: false
     render_inputs: [xdg_state://mango-dotfiles/theme/current-palette.toml]
     profiles:
-      coexist: { destination: xdg_config://waybar/generated/colors.css, status: ready }
+      coexist: { destination: xdg_config://waybar/mango/generated/colors.css, status: ready }
       standalone: { destination: xdg_config://waybar/generated/colors.css, status: ready }
 
   - id: swaync-config

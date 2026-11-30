@@ -25,13 +25,15 @@ files.
 
 ## D004 — Coexist uses normal app paths where there is no collision
 
-Mango, Waybar, SwayNC, wlogout, and Luciole use their usual XDG paths in both
-profiles. Rofi and Kitty use named alternate files only where their i3
-configuration genuinely conflicts. One maintained Mango launch template is
-rendered into a profile include: coexist selects those named files, standalone
-uses plain commands and normal discovery. Coexist does not deploy rmpc config;
-its existing MPD connection, library, state, settings, and working theme remain
-the user's. Use rmpc's explicit `--theme` only to test a separate theme file.
+Mango, SwayNC, wlogout, and Luciole use their usual XDG paths in both profiles.
+Rofi, Kitty, and Waybar use named alternate files only where their existing i3
+or ordinary user configuration genuinely conflicts. Waybar's coexist files live
+under `waybar/mango/` and are launched with explicit `--config`/`--style`;
+standalone uses the conventional `waybar/` paths. One maintained Mango launch
+template is rendered into a profile include: coexist selects those named files,
+standalone uses plain commands and normal discovery. Coexist does not deploy
+rmpc config; its existing MPD connection, library, state, settings, and working
+theme remain the user's. Use rmpc's explicit `--theme` only to test a separate theme file.
 Do not alter global `XDG_CONFIG_HOME` or add wrappers.
 
 ## D005 — Coexist keeps Dunst until switching is proven

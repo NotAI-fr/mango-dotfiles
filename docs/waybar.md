@@ -11,15 +11,26 @@ clock, and tray modules used here. No packages were installed.
 
 Maintained sources are under `config/waybar/`:
 
-- `config.jsonc.in` renders to `~/.config/waybar/config.jsonc` and is the
+- `config.jsonc.in` renders to the profile's `config.jsonc` and is the
   default **Minimal** layout.
-- `config.floating.jsonc.in` renders to
-  `~/.config/waybar/config.floating.jsonc` and is the **Floating** layout.
-- Both entry points include the same installed
-  `~/.config/waybar/modules.jsonc` using a rendered absolute path.
+- `config.floating.jsonc.in` renders to the profile's
+  `config.floating.jsonc` and is the **Floating** layout.
+- Both entry points include the profile's installed `modules.jsonc` using a
+  rendered absolute path.
 - `modules.jsonc` owns the shared module ordering and all module settings.
 - `style.css` is shared by both layouts and imports the generated semantic
-  adapter at `~/.config/waybar/generated/colors.css`.
+  adapter through its relative `generated/colors.css`.
+
+Coexist uses a named subtree so an ordinary user Waybar configuration is never
+overwritten:
+
+| File | Coexist | Standalone |
+| --- | --- | --- |
+| Minimal | `~/.config/waybar/mango/config.jsonc` | `~/.config/waybar/config.jsonc` |
+| Floating | `~/.config/waybar/mango/config.floating.jsonc` | `~/.config/waybar/config.floating.jsonc` |
+| Modules | `~/.config/waybar/mango/modules.jsonc` | `~/.config/waybar/modules.jsonc` |
+| Stylesheet | `~/.config/waybar/mango/style.css` | `~/.config/waybar/style.css` |
+| Generated colours | `~/.config/waybar/mango/generated/colors.css` | `~/.config/waybar/generated/colors.css` |
 
 Waybar's installed `waybar(5)` (also described by the [upstream manual](https://github.com/Alexays/Waybar/blob/master/man/waybar.5.scd.in))
 documents that `include` accepts a path or list, that an included object may
@@ -27,7 +38,9 @@ contain any bar options, and that the including file takes precedence when an op
 therefore keep layout-specific geometry in the entry point and module order
 and definitions in the shared file. Rendering substitutes
 `@WAYBAR_MODULES_CONFIG@` with the target XDG config path encoded as a JSON
-string; profile destinations resolve to the same conventional XDG paths.
+string, including escaping of quotes, backslashes, and control characters.
+The deployer rejects a missing or unsupported profile mapping before writing
+anything.
 
 Minimal is full width and 34 px high. Floating is 1560 px wide and 34 px high,
 with 180 px side margins and 8 px top margin for the specified 1920 px
@@ -40,27 +53,37 @@ Minimal has no output restriction, so Waybar creates one bar on every active
 output. The current Mango configuration disables `eDP-1` and keeps
 `HDMI-A-2` active; Floating explicitly sets `output: HDMI-A-2`.
 
-Mango starts exactly one default Waybar process using the installed-version
-parser-accepted `exec_once=waybar` setting. The [current Mango configuration
+Mango starts exactly one default Waybar process from the rendered
+`launch.conf`. The maintained `config.conf` contains no hard-coded
+`exec_once=waybar`; the launch template contains exactly one
+`exec_once=@WAYBAR_DISPATCH@`. The [current Mango configuration
 guide](https://mangowm.github.io/docs/configuration/basics/) documents
 `exec_once`; the 0.19.5 parser rejects the hyphenated spelling. No Waybar
-systemd user service is enabled. To
-replace the running bar with Floating from a terminal inside the Mango
-session:
+systemd user service is enabled.
+
+Coexist starts:
 
 ```sh
+waybar --config "${XDG_CONFIG_HOME:-$HOME/.config}/waybar/mango/config.jsonc" \
+       --style "${XDG_CONFIG_HOME:-$HOME/.config}/waybar/mango/style.css"
+```
+
+Standalone starts plain `waybar`, using conventional discovery. To replace
+the running bar with Floating from a terminal inside the Mango session:
+
+```sh
+# coexist
+pkill -x waybar && waybar --config "${XDG_CONFIG_HOME:-$HOME/.config}/waybar/mango/config.floating.jsonc" \
+  --style "${XDG_CONFIG_HOME:-$HOME/.config}/waybar/mango/style.css"
+
+# standalone
 pkill -x waybar && waybar --config "${XDG_CONFIG_HOME:-$HOME/.config}/waybar/config.floating.jsonc"
 ```
 
-To return to Minimal, stop the Floating instance and let normal Waybar config
-discovery select `config.jsonc`:
-
-```sh
-pkill -x waybar && waybar
-```
-
-Only run one of those commands at a time. The Mango autostart remains Minimal
-on the next session.
+To return to Minimal, restart the profile's normal startup command shown
+above, or end and restart the Mango session. Only run one Waybar command at a
+time. The Mango autostart remains Minimal on the next session; Floating is
+never selected automatically.
 
 ## Modules
 
@@ -102,12 +125,15 @@ the application config directory and is never stored in Git.
 ## Validation status
 
 The current checks parse both JSONC sources, substitute each profile's
-absolute module path, resolve includes, check module names and ordering,
-validate the five-workspace visibility/click contract, check package version
-and manifest destinations, inspect the shared theme adapter, and run the
-installed Mango parser against both configuration chains. Waybar has no
-non-graphical configuration-check command in its packaged interface, so this
-task does not start a Waybar window to test rendering.
+absolute module path, resolve includes and the stylesheet import, verify JSON
+string escaping, check module names and ordering, validate the five-workspace
+visibility/click contract, check package version and profile-specific manifest
+destinations, confirm theme ownership of generated colours, inspect the shared
+theme adapter, verify the rendered Mango startup command, and run the installed
+Mango parser against both configuration chains. Deployment tests also apply
+both profiles to temporary XDG roots and verify rollback independence. Waybar
+has no non-graphical configuration-check command in its packaged interface, so
+this task does not start a Waybar window to test rendering.
 
 A Mango graphical session is still needed to confirm the final bar geometry,
 GTK CSS import behavior, Bluetooth/WirePlumber/sensor availability, MPD

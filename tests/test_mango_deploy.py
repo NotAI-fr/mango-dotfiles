@@ -29,16 +29,19 @@ class MangoDeployPrototypeTests(unittest.TestCase):
         with mock.patch.object(deploy, "load_manifest", return_value=manifest):
             return deploy.apply_plan(profile, root)
 
-    def assert_apply_fails_without_writes(self, manifest: dict, root: Path, pattern: str) -> None:
+    def assert_apply_fails_without_writes(
+        self, manifest: dict, root: Path, pattern: str, profile: str = "coexist"
+    ) -> None:
         sentinel = root / "config/mango/config.conf"
         sentinel.parent.mkdir(parents=True)
         sentinel.write_text("preexisting user file\n")
         with self.assertRaisesRegex(deploy.DeployError, pattern):
-            self.apply_manifest(manifest, "coexist", root)
+            self.apply_manifest(manifest, profile, root)
         self.assertEqual(sentinel.read_text(), "preexisting user file\n")
         self.assertFalse((root / "state").exists())
         self.assertFalse((root / "config/rofi").exists())
         self.assertFalse((root / "config/kitty").exists())
+        self.assertFalse((root / "config/waybar").exists())
 
     def test_manifest_yaml_schema_and_profile_paths(self):
         manifest = deploy.load_manifest()
@@ -81,22 +84,205 @@ class MangoDeployPrototypeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mango-plan-") as tmp:
             root = Path(tmp) / "sandbox"
             plan = deploy.make_plan("coexist", root)
-            self.assertEqual(len(plan), 7)
+            self.assertEqual(len(plan), 11)
             self.assertEqual(
                 {entry["id"] for entry, _, _, _ in plan},
                 {
                     "mango-main-config", "mango-settings", "mango-layout",
                     "mango-keybinds", "mango-profile-launch-include",
+                    "waybar-entrypoint", "waybar-entrypoint-floating",
+                    "waybar-module-definitions", "waybar-style",
                     "rofi-entrypoint", "kitty-entrypoint",
                 },
             )
             self.assertFalse(root.exists())
+
+    def test_both_profiles_deploy_all_maintained_waybar_files(self):
+        expected = {
+            "coexist": {
+                "config.jsonc": "xdg_config://waybar/mango/config.jsonc",
+                "config.floating.jsonc": "xdg_config://waybar/mango/config.floating.jsonc",
+                "modules.jsonc": "xdg_config://waybar/mango/modules.jsonc",
+                "style.css": "xdg_config://waybar/mango/style.css",
+            },
+            "standalone": {
+                "config.jsonc": "xdg_config://waybar/config.jsonc",
+                "config.floating.jsonc": "xdg_config://waybar/config.floating.jsonc",
+                "modules.jsonc": "xdg_config://waybar/modules.jsonc",
+                "style.css": "xdg_config://waybar/style.css",
+            },
+        }
+        for profile, files in expected.items():
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory(
+                prefix=f"mango-waybar-files-{profile}-"
+            ) as tmp:
+                root = Path(tmp) / "sandbox"
+                deploy.apply_plan(profile, root)
+                ownership = json.loads(
+                    (root / "state/mango-dotfiles/installer/ownership.json").read_text()
+                )
+                self.assertEqual(len(ownership["files"]), 11)
+                base = root / "config/waybar" / ("mango" if profile == "coexist" else "")
+                for relative, uri in files.items():
+                    path = base / relative
+                    self.assertTrue(path.is_file(), path)
+                    self.assertIn(uri, ownership["files"])
+                self.assertNotIn(
+                    "xdg_config://waybar/mango/generated/colors.css" if profile == "coexist"
+                    else "xdg_config://waybar/generated/colors.css",
+                    ownership["files"],
+                )
+
+    def test_coexist_preserves_existing_waybar_configuration(self):
+        with tempfile.TemporaryDirectory(prefix="mango-waybar-coexist-user-") as tmp:
+            root = Path(tmp) / "sandbox"
+            user_files = {
+                "config.jsonc": '{ "name": "user" }\n',
+                "config.floating.jsonc": '{ "name": "user-floating" }\n',
+                "modules.jsonc": '{ "custom": true }\n',
+                "style.css": "window#waybar { color: red; }\n",
+                "generated/colors.css": "/* user colors */\n",
+            }
+            for relative, text in user_files.items():
+                target = root / "config/waybar" / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(text)
+            deploy.apply_plan("coexist", root)
+            for relative, text in user_files.items():
+                self.assertEqual((root / "config/waybar" / relative).read_text(), text)
+            for relative in ("config.jsonc", "config.floating.jsonc", "modules.jsonc", "style.css"):
+                self.assertTrue((root / "config/waybar/mango" / relative).is_file())
+            ownership = json.loads(
+                (root / "state/mango-dotfiles/installer/ownership.json").read_text()
+            )
+            self.assertNotIn("xdg_config://waybar/config.jsonc", ownership["files"])
+            self.assertNotIn("xdg_config://waybar/generated/colors.css", ownership["files"])
+
+    def test_standalone_uses_conventional_waybar_xdg_paths(self):
+        with tempfile.TemporaryDirectory(prefix="mango-waybar-standalone-") as tmp:
+            root = Path(tmp) / "sandbox"
+            deploy.apply_plan("standalone", root)
+            for relative in ("config.jsonc", "config.floating.jsonc", "modules.jsonc", "style.css"):
+                self.assertTrue((root / "config/waybar" / relative).is_file())
+            self.assertFalse((root / "config/waybar/mango").exists())
+
+    def test_json_string_rendering_escapes_quotes_backslashes_and_controls(self):
+        value = 'path with "quote" and \\ slash\nnewline\ttab'
+        encoded = deploy.json_string_content(value)
+        self.assertEqual(encoded, json.dumps(value, ensure_ascii=False)[1:-1])
+        self.assertEqual(json.loads(f'"{encoded}"'), value)
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory(
+                prefix=f"mango-json-string-{profile}-"
+            ) as tmp:
+                root = Path(tmp) / "sandbox"
+                deploy.apply_plan(profile, root)
+                config = (
+                    root / "config/waybar/mango/config.jsonc"
+                    if profile == "coexist"
+                    else root / "config/waybar/config.jsonc"
+                )
+                match = re.search(r'"include": \["(.*)"\]', config.read_text())
+                self.assertIsNotNone(match)
+                modules = (
+                    root / "config/waybar/mango/modules.jsonc"
+                    if profile == "coexist"
+                    else root / "config/waybar/modules.jsonc"
+                )
+                self.assertEqual(json.loads(f'"{match.group(1)}"'), str(modules))
+
+    def test_missing_unsupported_or_unplanned_waybar_placeholders_fail_before_writes(self):
+        def mutate_manifest(mutator):
+            manifest = self.manifest_copy()
+            entry = next(
+                item for item in manifest["entries"] if item["id"] == "waybar-entrypoint"
+            )
+            mutator(entry["render_placeholders"]["@WAYBAR_MODULES_CONFIG@"])
+            return manifest
+
+        cases = (
+            (
+                "missing standalone mapping",
+                lambda spec: spec.pop("standalone"),
+                "standalone",
+                "no @WAYBAR_MODULES_CONFIG@ value for profile standalone",
+            ),
+            (
+                "unsupported encoding",
+                lambda spec: spec["coexist"].update(encoding="bogus"),
+                "coexist",
+                "unsupported render placeholder encoding",
+            ),
+            (
+                "unplanned destination",
+                lambda spec: spec["coexist"].update(
+                    destination="xdg_config://waybar/unplanned/modules.jsonc"
+                ),
+                "coexist",
+                "undeclared or unready destination",
+            ),
+        )
+        for label, mutator, profile, pattern in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory(
+                prefix="mango-waybar-placeholder-"
+            ) as tmp:
+                self.assert_apply_fails_without_writes(
+                    mutate_manifest(mutator), Path(tmp) / "sandbox", pattern, profile=profile
+                )
+
+    def test_waybar_conflict_leaves_no_partial_files_or_ownership(self):
+        with tempfile.TemporaryDirectory(prefix="mango-waybar-conflict-") as tmp:
+            root = Path(tmp) / "sandbox"
+            sentinel = root / "config/waybar/mango/style.css"
+            sentinel.parent.mkdir(parents=True)
+            sentinel.write_text("user style\n")
+            with self.assertRaisesRegex(deploy.DeployError, "unowned destination conflict"):
+                deploy.apply_plan("coexist", root)
+            self.assertEqual(sentinel.read_text(), "user style\n")
+            self.assertFalse((root / "config/waybar/mango/config.jsonc").exists())
+            self.assertFalse((root / "state/mango-dotfiles/installer/ownership.json").exists())
+
+    def test_mango_startup_selects_minimal_waybar_for_both_profiles(self):
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory(
+                prefix=f"mango-waybar-start-{profile}-"
+            ) as tmp:
+                root = Path(tmp) / "sandbox"
+                deploy.apply_plan(profile, root)
+                launch = (root / "config/mango/launch.conf").read_text()
+                self.assertEqual(launch.count("exec_once="), 1)
+                self.assertNotIn("config.floating", launch)
+                floating = (
+                    root / "config/waybar/mango/config.floating.jsonc"
+                    if profile == "coexist"
+                    else root / "config/waybar/config.floating.jsonc"
+                )
+                self.assertTrue(floating.is_file())
+                if profile == "coexist":
+                    match = re.search(r"exec_once=waybar --config (\S+) --style (\S+)", launch)
+                    self.assertIsNotNone(match)
+                    config = Path(match.group(1))
+                    style = Path(match.group(2))
+                    self.assertEqual(config, root / "config/waybar/mango/config.jsonc")
+                    self.assertEqual(style, root / "config/waybar/mango/style.css")
+                else:
+                    self.assertIn("exec_once=waybar\n", launch)
+                    config = root / "config/waybar/config.jsonc"
+                self.assertIn('"name": "minimal"', config.read_text())
+                modules = (
+                    root / "config/waybar/mango/modules.jsonc"
+                    if profile == "coexist"
+                    else root / "config/waybar/modules.jsonc"
+                )
+                self.assertIn(str(modules), config.read_text())
 
     def test_profiles_render_launch_commands_differently(self):
         with tempfile.TemporaryDirectory(prefix="mango-render-") as tmp:
             root = Path(tmp) / "sandbox"
             deploy.apply_plan("coexist", root)
             coexist = (root / "config/mango/launch.conf").read_text()
+            self.assertIn("exec_once=waybar --config", coexist)
+            self.assertIn(str(root / "config/waybar/mango/config.jsonc"), coexist)
             self.assertIn("rofi -config", coexist)
             self.assertIn(str(root / "config/rofi/mango.rasi"), coexist)
             self.assertIn("kitty --config", coexist)
@@ -106,6 +292,7 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             root = Path(tmp) / "sandbox"
             deploy.apply_plan("standalone", root)
             standalone = (root / "config/mango/launch.conf").read_text()
+            self.assertIn("exec_once=waybar", standalone)
             self.assertIn("spawn,rofi -show drun", standalone)
             self.assertIn("spawn,kitty", standalone)
             self.assertNotIn("--config", standalone)
@@ -122,21 +309,29 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             rofi = (root / "config/rofi/mango.rasi").read_text()
             kitty = (root / "config/kitty/mango.conf").read_text()
             launch = (root / "config/mango/launch.conf").read_text()
+            waybar_config = (root / "config/waybar/mango/config.jsonc").read_text()
+            waybar_style = (root / "config/waybar/mango/style.css").read_text()
             self.assertIn(f'@import "{root}/config/rofi/mango-generated/colors.rasi"', rofi)
             self.assertIn(f"include {root}/config/kitty/kitty.conf", kitty)
             self.assertIn(f"include {root}/config/kitty/mango-generated/colors.conf", kitty)
-            for rendered in (rofi, kitty, launch):
+            for rendered in (rofi, kitty, launch, waybar_config, waybar_style):
                 self.assertNotRegex(rendered, r"@[A-Z][A-Z0-9_]*@")
                 self.assertNotIn("{{", rendered)
                 self.assertNotIn("xdg_config://", rendered)
             self.assertEqual((root / "config/rofi/config.rasi").read_text(), "/* user rofi */\n")
             self.assertEqual((root / "config/kitty/kitty.conf").read_text(), "# user kitty\nfont_size 11\n")
-            rofi_target = Path(re.search(r"-config (\S+)", launch).group(1))
-            kitty_target = Path(re.search(r"--config (\S+)", launch).group(1))
+            rofi_target = Path(re.search(r"rofi -config (\S+)", launch).group(1))
+            kitty_target = Path(re.search(r"kitty --config (\S+)", launch).group(1))
+            waybar_target = Path(re.search(r"exec_once=waybar --config (\S+)", launch).group(1))
+            waybar_style_target = Path(re.search(r"--style (\S+)", launch).group(1))
             self.assertEqual(rofi_target, root / "config/rofi/mango.rasi")
             self.assertEqual(kitty_target, root / "config/kitty/mango.conf")
+            self.assertEqual(waybar_target, root / "config/waybar/mango/config.jsonc")
+            self.assertEqual(waybar_style_target, root / "config/waybar/mango/style.css")
             self.assertTrue(rofi_target.is_file())
             self.assertTrue(kitty_target.is_file())
+            self.assertTrue(waybar_target.is_file())
+            self.assertTrue(waybar_style_target.is_file())
             ownership = json.loads((root / "state/mango-dotfiles/installer/ownership.json").read_text())
             self.assertNotIn("xdg_config://rofi/config.rasi", ownership["files"])
             self.assertNotIn("xdg_config://kitty/kitty.conf", ownership["files"])
@@ -287,15 +482,18 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                 theme.apply_outputs(outputs, ownership, transactions, uris=uris, theme=palette["theme"], profile=profile)
                 rofi_relative = "mango-generated/colors.rasi" if profile == "coexist" else "generated/colors.rasi"
                 kitty_relative = "mango-generated/colors.conf" if profile == "coexist" else "generated/colors.conf"
+                waybar_relative = "mango/generated/colors.css" if profile == "coexist" else "generated/colors.css"
                 rofi_colors = root / "config/rofi" / rofi_relative
                 kitty_colors = root / "config/kitty" / kitty_relative
-                for generated in (rofi_colors, kitty_colors):
+                waybar_colors = root / "config/waybar" / waybar_relative
+                for generated in (rofi_colors, kitty_colors, waybar_colors):
                     text = generated.read_text()
                     self.assertIn(palette["colors"]["surface"], text)
                     self.assertNotIn("{{", text)
                     self.assertNotIn("}}", text)
                 rofi_entry = (root / "config/rofi" / ("mango.rasi" if profile == "coexist" else "config.rasi")).read_text()
                 kitty_entry = (root / "config/kitty" / ("mango.conf" if profile == "coexist" else "kitty.conf")).read_text()
+                style = root / "config/waybar" / ("mango/style.css" if profile == "coexist" else "style.css")
                 imports = re.findall(r'@import "([^"]+)"', rofi_entry)
                 self.assertEqual(imports, [str(rofi_colors)])
                 includes = re.findall(r"^include (.+)$", kitty_entry, re.MULTILINE)
@@ -303,13 +501,19 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                 if profile == "coexist":
                     expected.insert(0, str(root / "config/kitty/kitty.conf"))
                 self.assertEqual(includes, expected)
-                for imported in imports + includes:
+                style_imports = re.findall(r'@import "([^"]+)"', style.read_text())
+                self.assertEqual(style_imports, ["generated/colors.css"])
+                self.assertEqual(style.parent / style_imports[0], waybar_colors)
+                for imported in imports + includes + [str(style.parent / style_imports[0])]:
                     self.assertTrue(Path(imported).is_file(), imported)
                 installer = json.loads((root / "state/mango-dotfiles/installer/ownership.json").read_text())
                 theme_record = json.loads((root / "state/mango-dotfiles/theme/ownership.json").read_text())
-                installer_uris = {f"xdg_config://rofi/{'mango.rasi' if profile == 'coexist' else 'config.rasi'}",
-                                  f"xdg_config://kitty/{'mango.conf' if profile == 'coexist' else 'kitty.conf'}"}
-                theme_paths = {str(rofi_colors), str(kitty_colors)}
+                installer_uris = {
+                    f"xdg_config://rofi/{'mango.rasi' if profile == 'coexist' else 'config.rasi'}",
+                    f"xdg_config://kitty/{'mango.conf' if profile == 'coexist' else 'kitty.conf'}",
+                    f"xdg_config://waybar/{'mango/style.css' if profile == 'coexist' else 'style.css'}",
+                }
+                theme_paths = {str(rofi_colors), str(kitty_colors), str(waybar_colors)}
                 self.assertTrue(installer_uris.issubset(installer["files"]))
                 self.assertTrue(theme_paths.issubset(theme_record["files"]))
                 self.assertTrue(installer_uris.isdisjoint(theme_record["files"]))
@@ -372,26 +576,43 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             )
 
     def test_unresolved_token_and_brace_templates_are_rejected_before_writes(self):
-        for source, pattern in (
-            ("config/waybar/config.jsonc.in", "unresolved rendered template tokens"),
-            ("themes/templates/apps/kitty/colors.conf.in", "colour placeholders"),
-        ):
-            with self.subTest(source=source), tempfile.TemporaryDirectory(prefix="mango-token-brace-") as tmp:
-                manifest = self.manifest_copy()
-                manifest["entries"].append({
-                    "id": "test-rendered-template",
-                    "source": source,
-                    "file_type": "rendered",
-                    "deployment_group": deploy.GROUP,
-                    "ownership": {"manager": "mango-dotfiles", "record": "installer-index"},
-                    "expected_permissions": "0644",
-                    "user_mutable": False,
-                    "profiles": {
-                        "coexist": {"destination": "xdg_config://test/rendered.conf", "status": "ready"},
-                        "standalone": {"destination": "xdg_config://test/rendered.conf", "status": "ready"},
-                    },
-                })
-                self.assert_apply_fails_without_writes(manifest, Path(tmp) / "sandbox", pattern)
+        with tempfile.TemporaryDirectory(prefix="mango-token-") as tmp:
+            manifest = self.manifest_copy()
+            manifest["entries"].append({
+                "id": "test-unresolved-token",
+                "source": "tests/fixtures/unresolved-token.in",
+                "file_type": "rendered",
+                "deployment_group": deploy.GROUP,
+                "ownership": {"manager": "mango-dotfiles", "record": "installer-index"},
+                "expected_permissions": "0644",
+                "user_mutable": False,
+                "profiles": {
+                    "coexist": {"destination": "xdg_config://test/unresolved.conf", "status": "ready"},
+                    "standalone": {"destination": "xdg_config://test/unresolved.conf", "status": "ready"},
+                },
+            })
+            self.assert_apply_fails_without_writes(
+                manifest, Path(tmp) / "sandbox", "unresolved rendered template tokens"
+            )
+
+        with tempfile.TemporaryDirectory(prefix="mango-brace-") as tmp:
+            manifest = self.manifest_copy()
+            manifest["entries"].append({
+                "id": "test-brace-template",
+                "source": "themes/templates/apps/kitty/colors.conf.in",
+                "file_type": "rendered",
+                "deployment_group": deploy.GROUP,
+                "ownership": {"manager": "mango-dotfiles", "record": "installer-index"},
+                "expected_permissions": "0644",
+                "user_mutable": False,
+                "profiles": {
+                    "coexist": {"destination": "xdg_config://test/brace.conf", "status": "ready"},
+                    "standalone": {"destination": "xdg_config://test/brace.conf", "status": "ready"},
+                },
+            })
+            self.assert_apply_fails_without_writes(
+                manifest, Path(tmp) / "sandbox", "colour placeholders"
+            )
 
     def test_rendered_placeholders_reject_traversal_and_protected_paths(self):
         for destination, pattern in (
@@ -588,14 +809,81 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             txid = deploy.apply_plan("standalone", root)
             self.assertTrue((root / "config/mango/config.conf").is_file())
             self.assertEqual(sum(p.is_file() for p in (root / "config/mango").rglob("*")), 5)
+            for path in (
+                root / "config/waybar/config.jsonc",
+                root / "config/waybar/config.floating.jsonc",
+                root / "config/waybar/modules.jsonc",
+                root / "config/waybar/style.css",
+            ):
+                self.assertTrue(path.is_file(), path)
             self.assertTrue((root / "config/rofi/config.rasi").is_file())
             self.assertTrue((root / "config/kitty/kitty.conf").is_file())
             ownership = json.loads((root / "state/mango-dotfiles/installer/ownership.json").read_text())
-            self.assertEqual(len(ownership["files"]), 7)
+            self.assertEqual(len(ownership["files"]), 11)
             self.assertNotIn("xdg_config://rofi/generated/colors.rasi", ownership["files"])
             self.assertNotIn("xdg_config://kitty/generated/colors.conf", ownership["files"])
+            self.assertNotIn("xdg_config://waybar/generated/colors.css", ownership["files"])
             self.assertTrue(all(item["transaction"] == txid for item in ownership["files"].values()))
             self.assertFalse(any(p.is_symlink() for p in (root / "config").rglob("*")))
+
+    def test_waybar_installer_and_theme_rollbacks_are_independent(self):
+        palette = theme.load_palette(REPO / "themes/palettes/monochrome.toml")
+        for order in ("installer-first", "theme-first"):
+            with self.subTest(order=order), tempfile.TemporaryDirectory(
+                prefix=f"mango-waybar-rollback-{order}-"
+            ) as tmp:
+                root = Path(tmp) / "sandbox"
+                deploy.apply_plan("coexist", root)
+                env = {
+                    "HOME": str(root / "home"),
+                    "XDG_CONFIG_HOME": str(root / "config"),
+                    "XDG_DATA_HOME": str(root / "data"),
+                    "XDG_STATE_HOME": str(root / "state"),
+                    "XDG_CACHE_HOME": str(root / "cache"),
+                }
+                outputs, theme_index, theme_transactions, uris = theme.generated_outputs(
+                    palette, "coexist", env
+                )
+                theme.apply_outputs(
+                    outputs,
+                    theme_index,
+                    theme_transactions,
+                    uris=uris,
+                    theme=palette["theme"],
+                    profile="coexist",
+                )
+                installer_index = root / "state/mango-dotfiles/installer/ownership.json"
+                installer = json.loads(installer_index.read_text())
+                installer_txid = next(iter(installer["files"].values()))["transaction"]
+                installer_txdir = (
+                    root / "state/mango-dotfiles/installer/transactions" / installer_txid
+                )
+                theme_record = json.loads(theme_index.read_text())
+                waybar_colors = root / "config/waybar/mango/generated/colors.css"
+                waybar_config = root / "config/waybar/mango/config.jsonc"
+                theme_txid = theme_record["files"][str(waybar_colors)]["transaction"]
+                self.assertTrue(waybar_config.is_file())
+                self.assertTrue(waybar_colors.is_file())
+
+                if order == "installer-first":
+                    deploy.restore_transaction(installer_txdir, deploy.root_map(root))
+                    self.assertFalse(waybar_config.exists())
+                    self.assertTrue(waybar_colors.is_file())
+                    self.assertTrue(theme_index.is_file())
+                    self.assertFalse(installer_index.exists())
+                    theme.rollback_transaction(theme_txid, env=env)
+                else:
+                    theme.rollback_transaction(theme_txid, env=env)
+                    self.assertFalse(waybar_colors.exists())
+                    self.assertTrue(waybar_config.is_file())
+                    self.assertTrue(installer_index.is_file())
+                    self.assertFalse(theme_index.exists())
+                    deploy.restore_transaction(installer_txdir, deploy.root_map(root))
+
+                self.assertFalse(waybar_colors.exists())
+                self.assertFalse(waybar_config.exists())
+                self.assertFalse(theme_index.exists())
+                self.assertFalse(installer_index.exists())
 
     def test_conflict_is_backed_up_then_exact_rollback_restores_it(self):
         with tempfile.TemporaryDirectory(prefix="mango-rollback-") as tmp:
@@ -617,6 +905,7 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             self.assertFalse((root / "config/mango/launch.conf").exists())
             self.assertFalse((root / "config/rofi/mango.rasi").exists())
             self.assertFalse((root / "config/kitty/mango.conf").exists())
+            self.assertFalse(any((root / "config/waybar/mango").glob("*")))
             self.assertFalse((root / "state/mango-dotfiles/installer/ownership.json").exists())
 
     def test_user_modification_is_detected_and_not_overwritten(self):
