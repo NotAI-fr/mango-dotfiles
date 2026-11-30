@@ -98,6 +98,38 @@ def launch_reference_fragment(value: str, reference: str) -> str:
     return (tail[: next_option.start()] if next_option else tail).strip()
 
 
+def rendered_reference_fragment(
+    text: str, reference: str, start: int | None = None
+) -> str:
+    """Return the complete malformed XDG reference from its rendered config line."""
+    if start is None:
+        start = text.find(reference)
+    if start < 0:
+        return reference
+    line_start = text.rfind("\n", 0, start) + 1
+    line_end = text.find("\n", start)
+    if line_end < 0:
+        line_end = len(text)
+    line = text[line_start:line_end]
+    offset = start - line_start
+    opening_quote = line[offset - 1] if offset and line[offset - 1] in "'\"" else ""
+    if opening_quote:
+        scan = offset + len(reference)
+        while True:
+            closing = line.find(opening_quote, scan)
+            if closing < 0:
+                break
+            following = line[closing + 1:closing + 2]
+            if following in {"", " ", "\t", ";", "#", ","}:
+                return line[offset:closing]
+            scan = closing + 1
+    fragment = line[offset:].strip()
+    fragment = re.split(r"\s+#", fragment, maxsplit=1)[0].rstrip()
+    if fragment.endswith(";"):
+        fragment = fragment[:-1].rstrip()
+    return fragment
+
+
 def mango_entries(manifest: dict, profile: str) -> list[dict]:
     entries = [e for e in manifest["entries"] if e.get("deployment_group") == GROUP]
     if not entries:
@@ -224,9 +256,10 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
         raise DeployError(f"unresolved rendered template tokens: {unresolved}")
     unresolved_reference = XDG_REFERENCE_RE.search(text)
     if unresolved_reference:
+        reference = unresolved_reference.group(0)
+        fragment = rendered_reference_fragment(text, reference, unresolved_reference.start())
         raise DeployError(
-            f"{entry['id']}: unresolved XDG destination reference in rendered output: "
-            f"{unresolved_reference.group(0)}"
+            f"{entry['id']}: unresolved XDG destination reference in rendered output: {fragment}"
         )
     if "{{" in text or "}}" in text:
         raise DeployError(f"{entry['id']}: colour placeholders must be rendered by the theme renderer")

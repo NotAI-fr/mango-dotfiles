@@ -240,6 +240,33 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                 else:
                     self.assertTrue(user_config.is_dir())
 
+    def test_coexist_kitty_include_rejects_symlinked_ancestor_before_writes(self):
+        with tempfile.TemporaryDirectory(prefix="mango-kitty-ancestor-") as tmp:
+            root = Path(tmp) / "sandbox"
+            actual = root / "config/actual-kitty"
+            actual.mkdir(parents=True)
+            (actual / "kitty.conf").write_text("# user kitty\nfont_size 11\n")
+            (root / "config/kitty").symlink_to(actual, target_is_directory=True)
+
+            mapping = {
+                "destination": "xdg_config://kitty/kitty.conf",
+                "encoding": "kitty-include-line",
+                "when_missing": "omit",
+            }
+            with self.assertRaisesRegex(deploy.DeployError, "symlink destination path"):
+                deploy.render_placeholder(
+                    "kitty-entrypoint",
+                    "@KITTY_BASE_INCLUDE@",
+                    mapping,
+                    deploy.root_map(root),
+                    deploy.load_manifest(),
+                )
+
+            self.assertFalse((root / "state").exists())
+            self.assertFalse((root / "config/rofi").exists())
+            self.assertFalse((actual / "mango.conf").exists())
+            self.assertEqual((actual / "kitty.conf").read_text(), "# user kitty\nfont_size 11\n")
+
     def test_shared_theme_renderer_resolves_app_colour_imports(self):
         palette = theme.load_palette(REPO / "themes/palettes/monochrome.toml")
         for profile in ("coexist", "standalone"):
@@ -493,25 +520,47 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                 manifest, Path(tmp) / "sandbox", "does not occur in its source"
             )
 
-    def test_unresolved_xdg_reference_in_rendered_output_is_rejected_before_writes(self):
-        manifest = self.manifest_copy()
-        manifest["entries"].append({
-            "id": "test-unresolved-xdg-reference",
-            "source": "tests/fixtures/unresolved-xdg-reference.in",
-            "file_type": "rendered",
-            "deployment_group": deploy.GROUP,
-            "ownership": {"manager": "mango-dotfiles", "record": "installer-index"},
-            "expected_permissions": "0644",
-            "user_mutable": False,
-            "profiles": {
-                "coexist": {"destination": "xdg_config://test/unresolved-xdg.conf", "status": "ready"},
-                "standalone": {"destination": "xdg_config://test/unresolved-xdg.conf", "status": "ready"},
-            },
-        })
-        with tempfile.TemporaryDirectory(prefix="mango-unresolved-xdg-") as tmp:
-            self.assert_apply_fails_without_writes(
-                manifest, Path(tmp) / "sandbox", "unresolved XDG destination reference in rendered output"
-            )
+    def test_unresolved_xdg_reference_diagnostics_are_complete_before_writes(self):
+        cases = (
+            ("tests/fixtures/unresolved-xdg-reference.in", "xdg_config://mango/leaked.conf"),
+            (
+                "tests/fixtures/unresolved-xdg-reference-whitespace.in",
+                "xdg_config://mango/my file.conf",
+            ),
+            (
+                "tests/fixtures/unresolved-xdg-reference-quoted.in",
+                "xdg_config://mango/my file.conf",
+            ),
+            (
+                "tests/fixtures/unresolved-xdg-reference-embedded-quote.in",
+                'xdg_config://mango/a"b.conf',
+            ),
+        )
+        for source, reference in cases:
+            with self.subTest(source=source), tempfile.TemporaryDirectory(
+                prefix="mango-unresolved-xdg-"
+            ) as tmp:
+                manifest = self.manifest_copy()
+                manifest["entries"].append({
+                    "id": "test-unresolved-xdg-reference",
+                    "source": source,
+                    "file_type": "rendered",
+                    "deployment_group": deploy.GROUP,
+                    "ownership": {"manager": "mango-dotfiles", "record": "installer-index"},
+                    "expected_permissions": "0644",
+                    "user_mutable": False,
+                    "profiles": {
+                        "coexist": {"destination": "xdg_config://test/unresolved-xdg.conf", "status": "ready"},
+                        "standalone": {"destination": "xdg_config://test/unresolved-xdg.conf", "status": "ready"},
+                    },
+                })
+                expected = (
+                    "test-unresolved-xdg-reference: unresolved XDG destination reference "
+                    f"in rendered output: {reference}"
+                )
+                self.assert_apply_fails_without_writes(
+                    manifest, Path(tmp) / "sandbox", "^" + re.escape(expected) + "$"
+                )
 
     def test_unsafe_launch_references_report_complete_offending_token_before_writes(self):
         for reference in (

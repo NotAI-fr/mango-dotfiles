@@ -1,0 +1,2 @@
+# Deliberately unresolved XDG reference with an embedded quote.
+include xdg_config://mango/a"b.conf
