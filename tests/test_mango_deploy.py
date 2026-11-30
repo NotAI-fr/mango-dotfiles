@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import yaml
 
@@ -21,6 +22,24 @@ import lib.theme as theme  # noqa: E402
 
 
 class MangoDeployPrototypeTests(unittest.TestCase):
+    def manifest_copy(self) -> dict:
+        return json.loads(json.dumps(deploy.load_manifest()))
+
+    def apply_manifest(self, manifest: dict, profile: str, root: Path) -> str:
+        with mock.patch.object(deploy, "load_manifest", return_value=manifest):
+            return deploy.apply_plan(profile, root)
+
+    def assert_apply_fails_without_writes(self, manifest: dict, root: Path, pattern: str) -> None:
+        sentinel = root / "config/mango/config.conf"
+        sentinel.parent.mkdir(parents=True)
+        sentinel.write_text("preexisting user file\n")
+        with self.assertRaisesRegex(deploy.DeployError, pattern):
+            self.apply_manifest(manifest, "coexist", root)
+        self.assertEqual(sentinel.read_text(), "preexisting user file\n")
+        self.assertFalse((root / "state").exists())
+        self.assertFalse((root / "config/rofi").exists())
+        self.assertFalse((root / "config/kitty").exists())
+
     def test_manifest_yaml_schema_and_profile_paths(self):
         manifest = deploy.load_manifest()
         packages = yaml.safe_load((REPO / "profiles/packages.yaml").read_text())
@@ -140,6 +159,25 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                 self.assertNotIn("{{", rendered)
                 self.assertNotIn("xdg_config://", rendered)
 
+    def test_coexist_kitty_include_is_omitted_then_added_on_redeploy(self):
+        with tempfile.TemporaryDirectory(prefix="mango-kitty-absent-") as tmp:
+            root = Path(tmp) / "sandbox"
+            entrypoint = root / "config/kitty/mango.conf"
+            deploy.apply_plan("coexist", root)
+            includes = re.findall(r"^include (.+)$", entrypoint.read_text(), re.MULTILINE)
+            self.assertEqual(includes, [str(root / "config/kitty/mango-generated/colors.conf")])
+            self.assertFalse((root / "config/kitty/kitty.conf").exists())
+
+            user_config = root / "config/kitty/kitty.conf"
+            user_config.write_text("# user kitty\nfont_size 11\n")
+            deploy.apply_plan("coexist", root)
+            includes = re.findall(r"^include (.+)$", entrypoint.read_text(), re.MULTILINE)
+            self.assertEqual(
+                includes,
+                [str(user_config), str(root / "config/kitty/mango-generated/colors.conf")],
+            )
+            self.assertEqual(user_config.read_text(), "# user kitty\nfont_size 11\n")
+
     def test_shared_theme_renderer_resolves_app_colour_imports(self):
         palette = theme.load_palette(REPO / "themes/palettes/monochrome.toml")
         for profile in ("coexist", "standalone"):
@@ -214,6 +252,175 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             colors["profiles"]["coexist"]["status"] = "source-pending"
             with self.assertRaisesRegex(deploy.DeployError, "undeclared or unready"):
                 deploy.render_plan(manifest, "coexist", roots)
+
+    def test_rendered_paths_reject_roots_with_spaces_or_quotes_before_writes(self):
+        for name in ("space root", "single'quote", 'double"quote'):
+            with self.subTest(name=name), tempfile.TemporaryDirectory(prefix="mango-unsafe-root-") as tmp:
+                root = Path(tmp) / name
+                self.assert_apply_fails_without_writes(
+                    self.manifest_copy(), root, "path cannot be inserted safely"
+                )
+
+    def test_undeclared_placeholder_is_rejected_before_writes(self):
+        manifest = self.manifest_copy()
+        kitty = next(entry for entry in manifest["entries"] if entry["id"] == "kitty-entrypoint")
+        del kitty["render_placeholders"]["@KITTY_BASE_INCLUDE@"]
+        with tempfile.TemporaryDirectory(prefix="mango-undeclared-placeholder-") as tmp:
+            self.assert_apply_fails_without_writes(
+                manifest, Path(tmp) / "sandbox", "unresolved rendered template tokens"
+            )
+
+    def test_declared_placeholder_missing_from_source_is_rejected_before_writes(self):
+        manifest = self.manifest_copy()
+        kitty = next(entry for entry in manifest["entries"] if entry["id"] == "kitty-entrypoint")
+        kitty["render_placeholders"]["@NOPE@"] = {
+            "coexist": {"literal": "unused"},
+            "standalone": {"literal": "unused"},
+        }
+        with tempfile.TemporaryDirectory(prefix="mango-missing-placeholder-") as tmp:
+            self.assert_apply_fails_without_writes(
+                manifest, Path(tmp) / "sandbox", "does not occur in its source"
+            )
+
+    def test_unresolved_token_and_brace_templates_are_rejected_before_writes(self):
+        for source, pattern in (
+            ("config/waybar/config.jsonc.in", "unresolved rendered template tokens"),
+            ("themes/templates/apps/kitty/colors.conf.in", "colour placeholders"),
+        ):
+            with self.subTest(source=source), tempfile.TemporaryDirectory(prefix="mango-token-brace-") as tmp:
+                manifest = self.manifest_copy()
+                manifest["entries"].append({
+                    "id": "test-rendered-template",
+                    "source": source,
+                    "file_type": "rendered",
+                    "deployment_group": deploy.GROUP,
+                    "ownership": {"manager": "mango-dotfiles", "record": "installer-index"},
+                    "expected_permissions": "0644",
+                    "user_mutable": False,
+                    "profiles": {
+                        "coexist": {"destination": "xdg_config://test/rendered.conf", "status": "ready"},
+                        "standalone": {"destination": "xdg_config://test/rendered.conf", "status": "ready"},
+                    },
+                })
+                self.assert_apply_fails_without_writes(manifest, Path(tmp) / "sandbox", pattern)
+
+    def test_rendered_placeholders_reject_traversal_and_protected_paths(self):
+        for destination, pattern in (
+            ("xdg_config://../escaped", "unsafe relative destination"),
+            ("xdg_config://i3/config", "protected configuration namespace"),
+        ):
+            with self.subTest(destination=destination), tempfile.TemporaryDirectory(prefix="mango-placeholder-path-") as tmp:
+                manifest = self.manifest_copy()
+                kitty = next(entry for entry in manifest["entries"] if entry["id"] == "kitty-entrypoint")
+                kitty["render_placeholders"]["@KITTY_BASE_INCLUDE@"]["coexist"] = {
+                    "destination": destination,
+                    "encoding": "kitty-include-line",
+                    "when_missing": "omit",
+                }
+                self.assert_apply_fails_without_writes(manifest, Path(tmp) / "sandbox", pattern)
+
+    def test_launch_values_reject_traversal_and_protected_paths(self):
+        for reference, pattern in (
+            ("xdg_config://../escaped", "unsafe relative destination"),
+            ("xdg_config://i3/config", "protected configuration namespace"),
+        ):
+            with self.subTest(reference=reference), tempfile.TemporaryDirectory(prefix="mango-launch-path-") as tmp:
+                manifest = self.manifest_copy()
+                launch = next(entry for entry in manifest["entries"] if entry["id"] == "mango-profile-launch-include")
+                launch["profile_values"]["coexist"]["rofi_dispatch"] = (
+                    f"spawn_shell,exec rofi -config {reference} -show drun"
+                )
+                self.assert_apply_fails_without_writes(manifest, Path(tmp) / "sandbox", pattern)
+
+    def test_symlinked_destination_ancestor_is_rejected_before_writes(self):
+        with tempfile.TemporaryDirectory(prefix="mango-symlink-ancestor-") as tmp:
+            root = Path(tmp) / "sandbox"
+            (root / "config").mkdir(parents=True)
+            actual = root / "config/actual-mango"
+            actual.mkdir()
+            (root / "config/mango").symlink_to(actual, target_is_directory=True)
+            with self.assertRaisesRegex(deploy.DeployError, "symlink destination path"):
+                deploy.apply_plan("coexist", root)
+            self.assertFalse((root / "state").exists())
+            self.assertFalse((root / "config/rofi").exists())
+            self.assertFalse((root / "config/kitty").exists())
+            self.assertEqual(list(actual.iterdir()), [])
+
+    def test_symlinked_destination_file_is_rejected_before_writes(self):
+        with tempfile.TemporaryDirectory(prefix="mango-symlink-file-") as tmp:
+            root = Path(tmp) / "sandbox"
+            target = root / "config/mango/config.conf"
+            target.parent.mkdir(parents=True)
+            actual = root / "config/actual-config.conf"
+            actual.write_text("keep\n")
+            target.symlink_to(actual)
+            with self.assertRaisesRegex(deploy.DeployError, "symlink destination path"):
+                deploy.apply_plan("coexist", root)
+            self.assertEqual(actual.read_text(), "keep\n")
+            self.assertFalse((root / "state").exists())
+            self.assertFalse((root / "config/rofi").exists())
+            self.assertFalse((root / "config/kitty").exists())
+
+    def test_unsupported_or_invalid_template_encodings_are_rejected_before_writes(self):
+        def run_case(label, mutate, pattern):
+            with self.subTest(case=label), tempfile.TemporaryDirectory(prefix="mango-encoding-") as tmp:
+                manifest = self.manifest_copy()
+                kitty = next(entry for entry in manifest["entries"] if entry["id"] == "kitty-entrypoint")
+                mutate(kitty["render_placeholders"])
+                self.assert_apply_fails_without_writes(manifest, Path(tmp) / "sandbox", pattern)
+
+        run_case(
+            "unsupported encoding",
+            lambda placeholders: placeholders["@KITTY_THEME_COLORS@"]["coexist"].update(encoding="bogus"),
+            "unsupported render placeholder encoding",
+        )
+        run_case(
+            "missing when_missing",
+            lambda placeholders: placeholders["@KITTY_BASE_INCLUDE@"]["coexist"].pop("when_missing"),
+            "requires when_missing: omit",
+        )
+        run_case(
+            "when_missing on path encoding",
+            lambda placeholders: placeholders["@KITTY_THEME_COLORS@"]["coexist"].update(when_missing="omit"),
+            "when_missing is only valid",
+        )
+
+    def test_quoted_launch_references_share_one_regex_and_preserve_quotes(self):
+        with tempfile.TemporaryDirectory(prefix="mango-quoted-launch-") as tmp:
+            root = Path(tmp) / "sandbox"
+            manifest = self.manifest_copy()
+            launch = next(entry for entry in manifest["entries"] if entry["id"] == "mango-profile-launch-include")
+            launch["profile_values"]["coexist"]["rofi_dispatch"] = (
+                'spawn_shell,exec rofi -config "xdg_config://rofi/mango.rasi" -show drun'
+            )
+            launch["profile_values"]["coexist"]["kitty_dispatch"] = (
+                "spawn_shell,exec kitty --config 'xdg_config://kitty/mango.conf'"
+            )
+            self.apply_manifest(manifest, "coexist", root)
+            rendered = (root / "config/mango/launch.conf").read_text()
+            self.assertIn(f'-config "{root}/config/rofi/mango.rasi"', rendered)
+            self.assertIn(f"--config '{root}/config/kitty/mango.conf'", rendered)
+            self.assertNotIn("xdg_config://", rendered)
+
+        self.assertEqual(
+            deploy.XDG_REFERENCE_RE.findall('"xdg_config://rofi/mango.rasi"'),
+            ["xdg_config://rofi/mango.rasi"],
+        )
+        self.assertEqual(
+            deploy.XDG_REFERENCE_RE.findall("'xdg_config://kitty/mango.conf'"),
+            ["xdg_config://kitty/mango.conf"],
+        )
+
+    def test_empty_xdg_reference_is_rejected_before_writes(self):
+        manifest = self.manifest_copy()
+        launch = next(entry for entry in manifest["entries"] if entry["id"] == "mango-profile-launch-include")
+        launch["profile_values"]["coexist"]["rofi_dispatch"] = (
+            "spawn_shell,exec rofi -config xdg_config:// -show drun"
+        )
+        with tempfile.TemporaryDirectory(prefix="mango-empty-reference-") as tmp:
+            self.assert_apply_fails_without_writes(
+                manifest, Path(tmp) / "sandbox", "invalid XDG destination URI"
+            )
 
     def test_apply_copies_only_declared_outputs_and_tracks_hashes(self):
         with tempfile.TemporaryDirectory(prefix="mango-apply-") as tmp:
