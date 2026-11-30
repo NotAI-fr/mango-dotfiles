@@ -34,19 +34,34 @@ Kitty, and other application formats.
 the complete static inputs. They are validated on every render. Catppuccin
 uses Mocha and Gruvbox uses the dark palette. Material You has no checked-in
 wallpaper-specific palette; Matugen creates one from a supplied image.
+The static accents were reconciled against `~/dotfiles`: Monochrome uses the
+old i3 focused text/border gray for primary and Kitty's original gray `color4`
+for secondary; Catppuccin uses the former focused border `#B4BEFE` and URL /
+ANSI blue `#89B4FA`; Gruvbox keeps its focused yellow `#FABD2F` and the former
+Rofi selection neutral `#A89984`. This keeps primary and secondary distinct
+instead of mapping both monochrome terminal ANSI families to white. Original
+status colors (including Monochrome's muted red and Gruvbox's green/yellow
+roles) are carried into the corresponding shared semantic roles where the
+old configs supplied a clear match.
 
 Matugen is an input adapter only. The Arch Extra manifest requires Matugen
 4.2.0 or later. The CLI passes `image <path> --mode dark --json hex
---old-json-output --source-color-index 0 -c themes/matugen.toml`. The explicit
-old JSON option addresses Matugen v4's changed default JSON format; the
-normalizer accepts only the selected `colors.dark` structure, requires its
-standard Material roles, normalizes hex values, derives the documented extra
-roles, then validates schema v1. `themes/matugen.toml` sets
-`[config.wallpaper].set = false`; applying colors never changes the wallpaper.
-Matugen is not installed on the development machine, so its actual 4.2.0 CLI
-and emitted role set still need a runtime acceptance check. The adapter's
-standard tests use deterministic v4 legacy-JSON fixtures and do not need the
-binary or a downloaded image.
+--old-json-output --source-color-index 0`. Matugen v4 changed the default JSON
+contract; `--old-json-output` selects the legacy `colors.dark` role map. The
+normalizer accepts known direct hex roles (and their documented
+`default.hex` form), requires the standard Material roles, and derives
+surface-container/hover and status roles using deterministic mappings before
+validating schema v1. It does not recursively guess colors from unknown nested
+fields. JSON output is used as input only; Matugen application templates are
+not configured and applying a theme does not set the wallpaper. Matugen v4
+removed the old `wallpaper.set` config option, so this project does not carry
+an obsolete Matugen config file.
+
+Matugen is not installed on the development machine. Its CLI invocation and
+role normalization are checked against the current upstream v4 documentation,
+and the shared adapter is exercised with deterministic fixtures, but a real
+image-to-JSON run remains a runtime acceptance check. The fixture exercises
+the same canonical validation and four-app renderer used for static themes.
 
 ## One application renderer
 
@@ -166,7 +181,7 @@ move, which conflicts with the installed official module documentation.
 
 ## Primary references
 
-- [Matugen README and CLI overview](https://github.com/InioX/Matugen), [Matugen v4 release notes](https://github.com/InioX/matugen/releases), and [Arch Extra package](https://archlinux.org/packages/extra/x86_64/matugen/).
+- [Matugen JSON and image CLI documentation](https://github.com/InioX/matugen/wiki/Usage), [Matugen v4 release notes](https://github.com/InioX/matugen/releases), and [Arch Extra package](https://archlinux.org/packages/extra/x86_64/matugen/).
 - [Luciole palette template](https://github.com/noctalia-dev/noctalia/blob/main/assets/templates/luciole/colors.toml) and [Luciole configuration docs](https://docs.noctalia.dev/luciole/configuration/).
 - [Rofi configuration manual](https://github.com/davatorium/rofi/blob/next/CONFIG.md) and [Rofi theme manual](https://davatorium.github.io/rofi/current/rofi-theme.5/).
 - [Kitty configuration manual](https://sw.kovidgoyal.net/kitty/conf.html).

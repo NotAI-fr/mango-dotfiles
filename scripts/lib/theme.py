@@ -81,16 +81,37 @@ def css_rgba(color: str, alpha: float) -> str:
     return f"rgba({red}, {green}, {blue}, {alpha:.2f})"
 
 
+def rasi_rgba(color: str, alpha: float) -> str:
+    """RASI accepts #RRGGBBAA; keep generated Rofi colours alpha-aware."""
+    return f"{color.upper()}{alpha_hex(alpha)}"
+
+
 def render_template(source: str, palette: dict) -> str:
     validate_palette(palette)
     context = {"palette": palette["colors"], "opacity": palette["opacity"]}
     context["mango"] = {key: "0x" + color_hex(val) + "FF" for key, val in palette["colors"].items()}
     context["mango"]["drop_color"] = "0x" + color_hex(palette["colors"]["shadow"]) + alpha_hex(palette["opacity"]["shadow"])
+    panel_opacity = palette["opacity"]["panel"]
+    selection_opacity = panel_opacity * 0.38
     context["css"] = {
+        "panel_surface": css_rgba(palette["colors"]["surface"], panel_opacity),
         "floating_surface": css_rgba(palette["colors"]["surface"], palette["opacity"]["floating_surface"]),
-        "active_indicator": css_rgba(palette["colors"]["outline_variant"], palette["opacity"]["panel"]),
+        # The active workspace keeps the accent hue but stays a quiet fill; the
+        # stylesheet adds a crisp accent underline for legibility.
+        "active_indicator": css_rgba(palette["colors"]["primary"], panel_opacity * 0.28),
+        "divider": css_rgba(palette["colors"]["outline_variant"], panel_opacity * 0.38),
         "disabled_content": css_rgba(palette["colors"]["on_surface_variant"], palette["opacity"]["disabled_content"]),
         "overlay": css_rgba(palette["colors"]["hover"], palette["opacity"]["overlay"]),
+    }
+    context["rasi"] = {
+        # Old Rofi used a translucent window, alternate row and selection.
+        # Derive every alpha from the canonical panel value so themes remain
+        # distinguishable without a second per-application palette.
+        "background": rasi_rgba(palette["colors"]["surface"], panel_opacity),
+        "background_alt": rasi_rgba(palette["colors"]["surface_container_high"], panel_opacity * 0.72),
+        "selected": rasi_rgba(palette["colors"]["secondary"], selection_opacity),
+        "active": rasi_rgba(palette["colors"]["success"], selection_opacity),
+        "urgent": rasi_rgba(palette["colors"]["error"], selection_opacity),
     }
 
     def substitute(match: re.Match) -> str:
@@ -120,23 +141,24 @@ def matugen_palette(raw: str | bytes) -> dict:
         base = document["colors"]["dark"]
     except (TypeError, KeyError) as exc:
         raise ThemeError("Matugen JSON must contain colors.dark from --old-json-output") from exc
+    if not isinstance(base, dict):
+        raise ThemeError("Matugen colors.dark must be an object")
+    # Matugen's selected legacy JSON has direct role-to-hex values. Also accept
+    # its documented template-style { default: { hex: ... } } values so an
+    # output-format change cannot silently turn into a guessed role mapping.
     flat: dict[str, str] = {}
-
-    def walk(obj):
-        if isinstance(obj, dict):
-            for key, value in obj.items():
-                if isinstance(value, str) and COLOR_RE.fullmatch(value):
-                    flat[key.lower().replace("_", "")] = value.upper()
-                    continue
-                if isinstance(value, dict):
-                    candidate = value.get("default", value)
-                    if isinstance(candidate, dict):
-                        hex_value = candidate.get("hex")
-                        if isinstance(hex_value, str) and COLOR_RE.fullmatch(hex_value):
-                            flat[key.lower().replace("_", "")] = hex_value.upper()
-                    walk(value)
-    walk(base)
-    aliases = {"primarycontainer": "primarycontainer", "onsurfacevariant": "onsurfacevariant", "outlinevariant": "outlinevariant", "onprimary": "onprimary", "onsecondary": "onsecondary", "ontertiary": "ontertiary", "onerror": "onerror", "onprimarycontainer": "onprimarycontainer", "onsecondarycontainer": "onsecondarycontainer", "ontertiarycontainer": "ontertiarycontainer", "onerrorcontainer": "onerrorcontainer"}
+    for key, value in base.items():
+        normalized = key.lower().replace("_", "")
+        if isinstance(value, str) and COLOR_RE.fullmatch(value):
+            flat[normalized] = value.upper()
+        elif isinstance(value, dict):
+            candidate = value.get("default")
+            if isinstance(candidate, dict):
+                candidate = candidate.get("hex")
+            if isinstance(candidate, str) and COLOR_RE.fullmatch(candidate):
+                flat[normalized] = candidate.upper()
+            elif "default" in value:
+                raise ThemeError(f"Matugen dark role {key} has an invalid default hex value")
     def pick(role, *names):
         for name in names or (role,):
             if name.lower().replace("_", "") in flat:
@@ -146,7 +168,7 @@ def matugen_palette(raw: str | bytes) -> dict:
     for role in COLOR_ROLES:
         if role in {"success", "on_success", "warning", "on_warning", "info", "on_info", "muted"}:
             continue
-        aliases_for_role = aliases.get(role, role)
+        aliases_for_role = role
         try:
             colors[role] = pick(role, aliases_for_role)
         except ThemeError:
@@ -162,11 +184,11 @@ def matugen_palette(raw: str | bytes) -> dict:
             if role not in fallbacks:
                 raise
             colors[role] = pick(role, *fallbacks[role])
-    # Stable derived utility roles: colors inherit from Matugen's standard
-    # tertiary/secondary families because Matugen has no success/warning/info.
+    # Matugen does not provide these app-neutral semantic roles. Use a stable,
+    # documented mapping to its standard tonal families.
     colors.update({"success": colors["tertiary"], "on_success": colors["on_tertiary"], "warning": colors["secondary"], "on_warning": colors["on_secondary"], "info": colors["primary"], "on_info": colors["on_primary"], "muted": colors["on_surface_variant"]})
     return validate_palette({"schema_version": 1, "theme": "material_you", "colors": colors,
-                            "opacity": {"panel": .22, "floating_surface": .96, "overlay": .72, "shadow": .28, "disabled_content": .50}})
+                            "opacity": {"panel": .80, "floating_surface": .96, "overlay": .72, "shadow": .28, "disabled_content": .50}})
 
 
 def parse_destination_uri(uri: str) -> tuple[str, Path]:
@@ -303,11 +325,16 @@ def run_matugen(wallpaper: Path, binary="matugen") -> dict:
     if not wallpaper.is_file():
         raise ThemeError(f"Material You wallpaper is missing or not a file: {wallpaper}")
     matugen_version(binary)
-    cmd = [binary, "image", str(wallpaper), "--mode", "dark", "--json", "hex", "--old-json-output", "--source-color-index", "0", "-c", str(ROOT / "themes/matugen.toml")]
+    # Matugen v4 removed wallpaper.set. No config file is needed: JSON mode
+    # emits colors only, and the default source-color choice is made explicit.
+    cmd = [binary, "image", str(wallpaper), "--mode", "dark", "--json", "hex", "--old-json-output", "--source-color-index", "0"]
     try:
         result = subprocess.run(cmd, text=True, capture_output=True, check=True)
-    except (OSError, subprocess.CalledProcessError) as exc:
-        raise ThemeError(f"Matugen palette generation failed: {exc}") from exc
+    except OSError as exc:
+        raise ThemeError(f"cannot run Matugen executable {binary!r}: {exc}") from exc
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or "").strip()
+        raise ThemeError(f"Matugen palette generation failed (exit {exc.returncode}): {detail or 'no error details'}") from exc
     return matugen_palette(result.stdout)
 
 

@@ -54,6 +54,16 @@ def run_cli(*args: str, env: dict[str, str], cwd: Path = ROOT) -> subprocess.Com
 
 
 class CanonicalPaletteTests(unittest.TestCase):
+    def test_json_schema_matches_runtime_role_contract(self):
+        schema = json.loads((ROOT / "themes/palette.schema.json").read_text())
+        self.assertEqual(set(schema["properties"]["colors"]["required"]), set(COLOR_ROLES))
+        self.assertEqual(set(schema["properties"]["colors"]["properties"]), set(COLOR_ROLES))
+        self.assertEqual(
+            set(schema["properties"]["opacity"]["required"]), set(theme.OPACITY_ROLES),
+        )
+        self.assertIs(schema["additionalProperties"], False)
+        self.assertIs(schema["properties"]["colors"]["additionalProperties"], False)
+
     def test_each_static_palette_validates_and_round_trips(self):
         for slug in ("monochrome", "catppuccin", "gruvbox"):
             with self.subTest(slug=slug):
@@ -89,6 +99,35 @@ class CanonicalPaletteTests(unittest.TestCase):
         self.assertEqual(validate_palette(palette), palette)
         with self.assertRaisesRegex(ThemeError, "colors.dark"):
             matugen_palette('{"colors":{}}')
+
+    def test_material_you_rejects_bad_role_values_instead_of_guessing(self):
+        document = json.loads(sample_matugen_fixture())
+        document["colors"]["dark"]["primary"] = "blue"
+        with self.assertRaisesRegex(ThemeError, "missing role primary"):
+            matugen_palette(json.dumps(document))
+
+    def test_material_you_accepts_documented_default_hex_role_objects(self):
+        document = json.loads(sample_matugen_fixture())
+        document["colors"]["dark"] = {
+            key: {"default": {"hex": value}} for key, value in document["colors"]["dark"].items()
+        }
+        palette = matugen_palette(json.dumps(document))
+        self.assertEqual(palette["theme"], "material_you")
+        self.assertEqual(palette["colors"]["primary"], load_palette(ROOT / "themes/palettes/monochrome.toml")["colors"]["primary"])
+
+    def test_primary_accents_remain_distinct_and_match_original_focus_roles(self):
+        expected = {
+            "monochrome": ("#D3D3D3", "#888888", 0.75),
+            "catppuccin": ("#B4BEFE", "#89B4FA", 0.80),
+            "gruvbox": ("#FABD2F", "#A89984", 0.90),
+        }
+        for slug, (primary, secondary, panel_alpha) in expected.items():
+            with self.subTest(slug=slug):
+                palette = load_palette(ROOT / f"themes/palettes/{slug}.toml")
+                colors = palette["colors"]
+                self.assertEqual((colors["primary"], colors["secondary"]), (primary, secondary))
+                self.assertNotEqual(colors["primary"], colors["secondary"])
+                self.assertEqual(palette["opacity"]["panel"], panel_alpha)
 
 
 class ManifestOutputTests(unittest.TestCase):
@@ -148,6 +187,19 @@ class ManifestOutputTests(unittest.TestCase):
 
 
 class SharedRendererTests(unittest.TestCase):
+    def test_rofi_and_waybar_derivations_preserve_opacity_and_semantic_roles(self):
+        palette = load_palette(ROOT / "themes/palettes/monochrome.toml")
+        output = render_template((ROOT / "themes/templates/apps/rofi/colors.rasi.in").read_text(), palette)
+        self.assertIn("background: #1E1E1EBF", output)
+        self.assertIn("background-alt: #2020208A", output)
+        self.assertIn("selected: #88888849", output)
+        self.assertIn("active: #D8DDD549", output)
+        self.assertIn("urgent: #FF555549", output)
+        waybar = render_template((ROOT / "themes/templates/apps/waybar/colors.css.in").read_text(), palette)
+        self.assertIn("@define-color panel_surface rgba(30, 30, 30, 0.75)", waybar)
+        self.assertIn("@define-color active_indicator rgba(211, 211, 211, 0.21)", waybar)
+        self.assertIn("@define-color divider rgba(58, 58, 58, 0.29)", waybar)
+
     def test_every_app_template_renders_static_and_material_inputs(self):
         static = load_palette(ROOT / "themes/palettes/monochrome.toml")
         dynamic = matugen_palette(sample_matugen_fixture())
@@ -211,6 +263,77 @@ class ThemeApplicationTests(unittest.TestCase):
             self.assertEqual(selected.stat().st_mode & 0o777, 0o644)
             self.assert_no_theme_state(root, env)
 
+    def test_all_static_themes_render_every_integrated_app_for_both_profiles(self):
+        for slug in ("monochrome", "catppuccin", "gruvbox"):
+            palette = load_palette(ROOT / f"themes/palettes/{slug}.toml")
+            for profile in ("coexist", "standalone"):
+                with self.subTest(theme=slug, profile=profile), tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    paths, _ = theme.apply_theme(slug, profile, env=make_env(root))
+                    self.assertEqual(len(paths), 4)
+                    for path in paths:
+                        content = path.read_text()
+                        self.assertNotIn("{{", content)
+                        self.assertNotIn("}}", content)
+                        self.assertTrue(content.strip())
+                    kitty = next(path for path in paths if path.name == "colors.conf" and "kitty" in path.parts).read_text()
+                    self.assertIn("color4 " + palette["colors"]["secondary"], kitty)
+                    self.assertIn("color5 " + palette["colors"]["primary"], kitty)
+
+    def test_material_fixture_runs_through_shared_apply_pipeline(self):
+        palette = matugen_palette(sample_matugen_fixture())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            env = make_env(root)
+            wallpaper = root / "wallpaper.png"
+            wallpaper.write_bytes(b"fixture")
+            with mock.patch.object(theme, "run_matugen", return_value=palette) as run:
+                paths, selected = theme.apply_theme("material_you", "standalone", wallpaper, env=env)
+            run.assert_called_once_with(wallpaper)
+            self.assertEqual(len(paths), 4)
+            self.assertEqual(tomllib.loads(selected.read_text())["theme"], "material_you")
+            for path in paths:
+                self.assertTrue(path.read_text().strip())
+
+    def test_mango_and_waybar_parsers_accept_all_themes_and_profiles(self):
+        try:
+            import gi
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import Gtk
+        except (ImportError, ValueError) as exc:
+            self.skipTest(f"GTK 3 Python bindings unavailable for CSS parsing: {exc}")
+
+        for profile in ("coexist", "standalone"):
+            for slug in ("monochrome", "catppuccin", "gruvbox", "material_you"):
+                with self.subTest(profile=profile, theme=slug), tempfile.TemporaryDirectory() as temporary:
+                    root = Path(temporary)
+                    fallback = slug if slug != "material_you" else "monochrome"
+                    installed = subprocess.run(
+                        [sys.executable, str(ROOT / "scripts/install.py"), "--profile", profile,
+                         "--theme", fallback, "--root", str(root)],
+                        cwd=ROOT, text=True, capture_output=True,
+                    )
+                    self.assertEqual(installed.returncode, 0, installed.stderr or installed.stdout)
+                    env = make_env(root)
+                    if slug == "material_you":
+                        palette = matugen_palette(sample_matugen_fixture())
+                        outputs, uris = generated_outputs(palette, profile, env)
+                        apply_outputs(outputs, uris=uris, env=env)
+
+                    config_file = root / "config/mango/config.conf"
+                    parsed = subprocess.run(
+                        ["mango", "-c", str(config_file), "-p"], capture_output=True, text=True,
+                    )
+                    parser_output = parsed.stdout + parsed.stderr
+                    self.assertEqual(parsed.returncode, 0, parser_output)
+                    self.assertNotIn("[ERROR]", parser_output)
+
+                    colors = root / "config/waybar" / (
+                        "mango/generated/colors.css" if profile == "coexist" else "generated/colors.css"
+                    )
+                    provider = Gtk.CssProvider()
+                    provider.load_from_path(str(colors))
+
     def test_generated_outputs_have_app_formats_and_no_placeholders(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -228,7 +351,12 @@ class ThemeApplicationTests(unittest.TestCase):
                     waybar = (root / "config/waybar" / ("mango/generated/colors.css" if profile == "coexist" else "generated/colors.css")).read_text()
                     self.assertIn("@define-color surface " + palette["colors"]["surface"], waybar)
                     rofi = (root / "config/rofi" / ("mango-generated/colors.rasi" if profile == "coexist" else "generated/colors.rasi")).read_text()
-                    self.assertIn("background: " + palette["colors"]["surface"], rofi)
+                    expected_alpha = f"{round(palette['opacity']['panel'] * 255):02X}"
+                    self.assertIn("background: " + palette["colors"]["surface"].upper() + expected_alpha, rofi)
+                    self.assertIn("background-alt:", rofi)
+                    self.assertIn("selected: " + palette["colors"]["secondary"].upper(), rofi)
+                    self.assertIn("active: " + palette["colors"]["success"].upper(), rofi)
+                    self.assertIn("urgent: " + palette["colors"]["error"].upper(), rofi)
                     kitty = (root / "config/kitty" / ("mango-generated/colors.conf" if profile == "coexist" else "generated/colors.conf")).read_text()
                     self.assertIn("background " + palette["colors"]["surface"], kitty)
 
@@ -285,6 +413,36 @@ class ThemeApplicationTests(unittest.TestCase):
             with self.assertRaisesRegex(ThemeError, "only valid for material_you"):
                 theme.apply_theme("monochrome", "standalone", root / "wallpaper.png", env=env)
             self.assertFalse((root / "config").exists())
+
+    def test_missing_matugen_has_an_actionable_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            wallpaper = Path(temporary) / "wallpaper.png"
+            wallpaper.write_bytes(b"fixture")
+            with mock.patch.object(theme, "matugen_version", side_effect=ThemeError(
+                "Material You requires Matugen >= 4.2.0; install the official Arch Extra package"
+            )):
+                with self.assertRaisesRegex(ThemeError, "official Arch Extra package"):
+                    theme.run_matugen(wallpaper)
+
+    def test_matugen_invocation_uses_noninteractive_dark_json_mode(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            wallpaper = Path(temporary) / "wallpaper.png"
+            wallpaper.write_bytes(b"fixture")
+            result = subprocess.CompletedProcess(
+                args=["matugen"], returncode=0, stdout=sample_matugen_fixture(), stderr="",
+            )
+            with mock.patch.object(theme, "matugen_version", return_value=(4, 2, 0)), \
+                    mock.patch.object(theme.subprocess, "run", return_value=result) as invoke:
+                palette = theme.run_matugen(wallpaper)
+            args = invoke.call_args.args[0]
+            self.assertEqual(args[1:3], ["image", str(wallpaper.resolve())])
+            self.assertIn("--mode", args)
+            self.assertIn("dark", args)
+            self.assertIn("--json", args)
+            self.assertIn("--old-json-output", args)
+            self.assertIn("--source-color-index", args)
+            self.assertNotIn("-c", args)
+            self.assertEqual(palette["theme"], "material_you")
 
     def test_invalid_palette_and_template_fail_before_app_writes(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -156,8 +156,12 @@ Task 004 implements shared Waybar module definitions, Minimal and Floating
 layouts, the Mango-native workspace module, and its canonical palette adapter.
 Task 005 adds the strict palette schema, three static palettes, Matugen input
 normalization, shared app renderer, CLI, and generated output destinations.
-Local Matugen is not installed; its exact 4.2.0 output and app-specific formats
-remain runtime acceptance checks. Task 006C removes theme ownership,
+The theme renderer now restores distinct source-derived primary and secondary
+roles, maps Matugen's documented v4 legacy JSON into the same canonical
+palette, and renders Mango, Waybar, Rofi, and Kitty through one pipeline.
+Local Matugen is not installed; a real wallpaper-to-JSON invocation remains
+runtime acceptance work, while deterministic fixtures exercise the full
+canonical renderer. Task 006C removes theme ownership,
 transactions, rollback, and XDG state; theme selection now uses
 `~/.config/mango/theme.toml` and the runtime stays in this repository. Task
 006D replaces the remaining deployment framework with a one-time installer and
