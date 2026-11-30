@@ -36,18 +36,24 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
 - Deploy maintained files as managed file-level copies into real application
   config directories. Never use whole-directory symlinks.
 - Each managed-file entry declares source, destination by profile, type
-  (`maintained`, `rendered`, or `generated`), ownership, expected permissions,
-  and user mutability.
+  (`maintained`, `rendered`, or `generated`), expected permissions, and user
+  mutability. Theme outputs declare `theme_output: true` instead of an
+  ownership record.
 - Keep generated theme output out of Git and deploy it only to the specific
   app-owned file path that consumes it.
 - Preserve application-owned data and state, including Luciole `settings.toml`
   and existing MPD/rmpc configuration, server, library, and state in coexist.
 - Never deploy entire MPD directories; standalone may manage only explicitly
   listed MPD config files.
-- Detect destination edits by comparing hashes with the last deployed version.
-  Never silently overwrite a user-modified destination.
-- Keep unique per-run backup snapshots and a transaction index sufficient for
-  exact rollback. Never use broad `rsync --delete` against app directories.
+- Detect destination edits before writing. Never silently overwrite a
+  user-modified destination; stop and report the conflict.
+- Do not create persistent installer or theme ownership indexes, transaction
+  history, rollback archives, or installer backup folders. Git commits and
+  temporary untracked development backups are sufficient. Never use broad
+  `rsync --delete` against app directories.
+- Do not create a Mango Dotfiles XDG state directory. Normal application
+  configuration belongs in `$XDG_CONFIG_HOME`; generated app colors and the
+  active theme preference are ordinary config files.
 - Validate and reject all targets inside i3, Polybar, Picom, or Dunst
   configuration namespaces.
 
@@ -73,8 +79,13 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
   generates the canonical palette, not app-specific final files.
 - Canonical colors are opaque `#RRGGBB`; opacity is separate. Adapters convert
   colors to CSS, Mango `0xRRGGBBAA`, RASI, TOML, and other app formats.
-- Runtime theme and wallpaper selections live in XDG state. Wallpaper images
-  remain user-owned and are referenced, not copied.
+- The active theme and optional wallpaper reference live in the ordinary
+  `$XDG_CONFIG_HOME/mango/theme.toml` file. Wallpaper images remain user-owned
+  and are referenced, not copied.
+- Theme runtime code stays in this Git repository under `scripts/`; do not copy
+  it into `~/.local/share` or another install location. No canonical-palette
+  snapshot, selection JSON, ownership index, or transaction directory is kept
+  in `$XDG_STATE_HOME`.
 
 ## Packages and safety
 
@@ -86,8 +97,9 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
   explicit user approval.
 - Do not modify the live desktop, files outside this repository, or `~/dotfiles`
   unless the user explicitly authorizes a specific action.
-- Never overwrite existing files without a verified backup. Never remove user
-  data or application state.
+- Never overwrite existing files or remove user data/application state without
+  explicit authorization and a recoverable Git or temporary backup outside the
+  managed destination.
 
 ## Quality and workflow
 

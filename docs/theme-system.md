@@ -67,28 +67,43 @@ by the deployment architecture. Outputs are:
 | Kitty | coexist `~/.config/kitty/mango-generated/colors.conf`; standalone `~/.config/kitty/generated/colors.conf` |
 | rmpc | coexist `~/.config/rmpc/mango-generated/theme.ron`; standalone `~/.config/rmpc/themes/mango.ron` |
 
-The canonical current palette and selection record live under
-`$XDG_STATE_HOME/mango-dotfiles/theme/` (default
-`~/.local/state/mango-dotfiles/theme/`). Generated app outputs are written
-only to manifest-declared application paths, with atomic replacement,
-ownership hashes, refusal on unowned or user-modified files, and unique
-transaction snapshots. No generated file is written under the Git source
-tree. The renderer resolves XDG config/data/state/cache roots rather than
-embedding a home path. It does not overwrite Luciole `settings.toml`; Rofi and
-Kitty profile entrypoints import only the color snippet and retain distinct
-coexist behavior. In coexist, Kitty first includes its conventional user
-config only when that path resolves to a regular file at render time. A final
-symlink to a regular file is accepted, including a dotfiles target outside the
-XDG config root; dangling symlinks and directories are rejected during
-planning. An absent file is omitted, so creating `kitty.conf` later requires
-rerunning the deployer. Standalone starts from the conventional `kitty.conf`
-entrypoint. The installer renders and owns those entrypoints, while every
-`{{ palette.* }}` color placeholder stays in the shared theme renderer and its
-theme-index transactions. These imports and app parsers still need application-level
-runtime checks beyond static rendering and Rofi's configuration parser.
-The CLI depends on the official Arch `python-yaml` package to read the
-authoritative `profiles/deployment-map.yaml`; this avoids maintaining a second
-renderer destination list in code.
+The active theme preference is the ordinary file
+`~/.config/mango/theme.toml`, for example:
+
+```toml
+profile = "standalone"
+theme = "monochrome"
+```
+
+For Material You it also stores the resolved wallpaper path. There is no
+canonical-palette snapshot, selection JSON, ownership index, transaction
+history, or backup archive under `$XDG_STATE_HOME`. The theme runtime stays in
+this Git repository; it is not copied into `~/.local/share` or another install
+location.
+
+Generated app outputs are written only to manifest entries declared with
+`theme_output: true`, using atomic replacement and ordinary `0644` application
+config files. The theme renderer validates every destination before writing,
+rejects traversal, protected namespaces, symlinked destinations or ancestors,
+and never claims files in the installer ownership index. The selection file is
+written last, after every app color file has rendered successfully. Dry-run
+performs the same validation and rendering without creating anything. No
+generated file is written under the Git source tree. The renderer resolves XDG
+config/data/state/cache roots rather than embedding a home path. It does not
+overwrite Luciole `settings.toml`; Rofi and Kitty profile entrypoints import
+only the color snippet and retain distinct coexist behavior. In coexist, Kitty
+first includes its conventional user config only when that path resolves to a
+regular file at render time. A final symlink to a regular file is accepted,
+including a dotfiles target outside the XDG config root; dangling symlinks and
+directories are rejected during validation. An absent file is omitted, so
+creating `kitty.conf` later requires rerunning the deployer. Standalone starts
+from the conventional `kitty.conf` entrypoint. The installer renders those
+entrypoints, while every `{{ palette.* }}` color placeholder stays in the
+shared theme renderer. These imports and app parsers still need
+application-level runtime checks beyond static rendering and Rofi's
+configuration parser. The CLI depends on the official Arch `python-yaml`
+package to read the authoritative `profiles/deployment-map.yaml`; this avoids
+maintaining a second renderer destination list in code.
 
 Mango's `config.conf` optionally imports `generated/colors.conf` after its
 maintained static baseline with `source_optional`, so first-run development
@@ -102,33 +117,34 @@ versions before runtime deployment.
 
 ## CLI
 
-From the repository, or after installing the script on PATH:
+From the repository:
 
 ```sh
-mango-theme.py list
-mango-theme.py validate themes/palettes/monochrome.toml
-mango-theme.py apply --profile standalone --dry-run
-mango-theme.py apply monochrome --profile coexist --dry-run
-mango-theme.py apply catppuccin --profile standalone
-mango-theme.py apply material_you --wallpaper /path/to/wallpaper.png --profile standalone --dry-run
-mango-theme.py rollback 0123456789abcdef0123456789abcdef
+./scripts/mango-theme.py list
+./scripts/mango-theme.py validate themes/palettes/monochrome.toml
+./scripts/mango-theme.py apply --profile standalone --dry-run
+./scripts/mango-theme.py apply monochrome --profile coexist --dry-run
+./scripts/mango-theme.py apply catppuccin --profile standalone
+./scripts/mango-theme.py apply material_you --wallpaper /path/to/wallpaper.png --profile standalone --dry-run
 ```
 
-Omitting the theme selects the Monochrome default. Valid slugs are
-`monochrome`, `catppuccin`, `gruvbox`, and `material_you`.
-Static choices never invoke Matugen. Material You requires an existing image
-file and Matugen >= 4.2.0; failures are reported before output writes. Dry run
-prints the concrete XDG destinations without creating them. `apply` records
-the selected theme and, for Material You, the resolved wallpaper path in the
-XDG state tree. A future wallpaper picker and graphical theme controls can
-call this CLI; they are outside this task.
+When an installed command is provided, the same operations are available as
+`mango-theme list`, `mango-theme validate`, and `mango-theme apply`; this task
+does not install that command. Valid slugs are `monochrome`, `catppuccin`,
+`gruvbox`, and `material_you`.
 
-`rollback TRANSACTION-ID` restores the exact pre-transaction files,
-permissions, theme ownership record, and selected-theme state recorded by a
-committed theme application. It resolves the transaction root from the
-manifest's `theme-index`, needs no `--profile`, never invokes Matugen, and
-refuses a transaction that is not committed, has been superseded by a newer
-application, or whose generated outputs were modified after application.
+Omitting the theme selects the theme already recorded in
+`~/.config/mango/theme.toml`, or Monochrome when no selection exists. Omitting
+`--profile` uses the profile already recorded in that file; if neither exists,
+`--profile` is required. Static choices never invoke Matugen. Material You
+requires an existing image file and Matugen >= 4.2.0; when `--wallpaper` is
+omitted it reuses the wallpaper path in `theme.toml`. Failures are reported
+before any app output or selection write. Dry run prints the concrete XDG
+destinations without creating them. A successful apply rewrites generated app
+colors and then writes `theme.toml` last. There is no `rollback` subcommand:
+Git history and ordinary file backups are the recovery mechanism. A future
+wallpaper picker and graphical theme controls can call this CLI; they are
+outside this task.
 
 Matugen's current README documents its own templating engine and JSON export.
 This project deliberately uses only its JSON export as palette input; it does

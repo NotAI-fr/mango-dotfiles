@@ -191,9 +191,10 @@ unknown fields. Friendly roles such as background, foreground, accent and
 border are adapter aliases, not duplicate palette values. Matugen supplies
 standard dark Material roles; the normalizer deterministically derives the
 additional utility roles. Exact roles, static palette sources, application
-adapters, and XDG state/config output paths are maintained in
-[`theme-system.md`](theme-system.md). The renderer uses atomic writes and
-ownership hashes and refuses unowned or modified destinations.
+adapters, and generated application config paths are maintained in
+[`theme-system.md`](theme-system.md). The renderer uses atomic writes to
+ordinary config files; manifest entries opt in with `theme_output: true` and
+are never claimed by the installer ownership index.
 
 ### Mango launch include
 
@@ -222,9 +223,9 @@ user's `kitty.conf` only when it resolves to a regular file at render time; a
 final symlink to a regular file is accepted, while dangling symlinks and
 directories are rejected. Otherwise the include is omitted, and a later
 deployment adds it after the file is created. The entrypoints are
-installer-owned; the imported color snippets are theme-owned outputs. The
-prototype permits mutation only in a dedicated temporary root; it refuses
-live-home roots.
+installer-owned; the imported color snippets are separate, explicitly
+declared theme outputs and never installer-owned. The prototype permits
+mutation only in a dedicated temporary root; it refuses live-home roots.
 
 The project-validated baseline is Mango 0.19.5 or newer. The installed
 0.19.5 parser accepts both profile import chains with
@@ -233,9 +234,11 @@ tags. Runtime testing of workspace selection and window dragging remains a
 manual session check. `enteroverview` is the separate ordinary window overview
 and is not used for this requirement.
 
-Theme selection and wallpaper reference live in XDG state. Wallpaper images
-remain wherever the user stores them; the selection records a path/URI. Setting
-wallpaper and selecting a theme are separate actions.
+Theme selection and an optional wallpaper reference live in the ordinary
+`~/.config/mango/theme.toml` file. Wallpaper images remain wherever the user
+stores them; the selection records a path. Setting wallpaper and selecting a
+theme are separate actions. No canonical-palette snapshot, selection JSON,
+ownership index, or transaction history is stored in XDG state.
 
 ## Package architecture
 
@@ -273,22 +276,18 @@ The future installer consumes a profile, file map, and package catalog. Before
 deploying a managed copy it will:
 
 1. Validate source file presence/type, target containment, protected paths,
-   duplicate targets, permissions, and declared ownership.
-2. Compare destination hash with the recorded last-deployed hash. A destination
-   with an unowned file or changed hash is a user modification; stop and show a
-   conflict instead of silently replacing it.
-3. Create a unique per-run snapshot for every destination that will change.
-   Preserve content, mode, symlink identity (where pre-existing), and metadata
-   needed for exact restoration. Never overwrite without verified backup.
-4. Write a transaction index linking each backup to the exact pre-run
-   ownership index, previous hash, source hash, destination, and profile.
+   duplicate targets, permissions, and explicit output declarations.
+2. Detect destination changes before writing. A destination that differs from
+   the expected source or reviewed baseline is a user modification; stop and
+   show a conflict instead of silently replacing it.
+3. Never silently overwrite. If the user explicitly authorizes a replacement,
+   use a recoverable Git commit or a temporary untracked backup outside the
+   managed destination.
+4. Do not create persistent ownership indexes, transaction history, rollback
+   archives, or installer backup folders.
 5. Copy only explicit listed files. Never recurse into an app directory and
    never use broad `rsync --delete`.
-6. Atomically update the ownership index only after all file operations
-   succeed. Interrupted transactions remain recoverable and are not treated as
-   committed.
-7. Roll back an exact transaction by restoring snapshots and exact prior
-   ownership metadata. Never delete unrelated app state, user data, or packages.
+6. Never delete unrelated app state, user data, or packages.
 
 Protected roots are validated both as path components and resolved paths;
 destinations inside `i3`, `polybar`, `picom`, or `dunst` namespaces are rejected.
@@ -298,10 +297,12 @@ tokens, and resolved roots containing spaces, quotes, or other characters that
 cannot be inserted unquoted are rejected during planning before writes. The
 read-only coexist Kitty user include is the sole exception: a final symlink to a
 regular file is accepted, including a dotfiles target outside the XDG root;
-dangling symlinks, directories and symlinked ancestors are rejected. Ownership,
-transaction indexes, and backups live under
-`$XDG_STATE_HOME/mango-dotfiles/installer/`. This architecture does not
-implement installer operations.
+dangling symlinks, directories and symlinked ancestors are rejected. The
+current temporary-root deployer prototype still writes an installer-only index
+under `$XDG_STATE_HOME/mango-dotfiles/installer/` for its disposable test
+roots; Task 006D replaces that framework. Theme rendering creates no state
+directory and never uses that index. This architecture does not implement
+live installer operations.
 
 ## Scripts
 

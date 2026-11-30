@@ -71,8 +71,9 @@ sources and never written into Git directories.
 
 The `profiles/` directory is the only authority for deployment and package
 manifests. Every managed file records its source, per-profile destination,
-maintained/rendered/generated type, owner, expected permissions, and whether it
-is user-mutable.
+maintained/rendered/generated type, expected permissions, and whether it is
+user-mutable. Theme outputs use an explicit `theme_output: true` declaration
+and never a persistent ownership record.
 
 ## Palette contract
 
@@ -84,9 +85,12 @@ and Matugen-generated palettes both validate against the same contract.
 Matugen custom colors or a documented deterministic mapping supply roles not
 provided by Material You defaults.
 
-Store selected theme, canonical runtime palette, wallpaper reference,
-installer ownership, and backup indexes under XDG state. Keep wallpaper image
-files at user-owned locations and store only references.
+Store the active theme, profile, and optional wallpaper reference in the
+ordinary `~/.config/mango/theme.toml` file. Generated app colors are ordinary
+application config files. Do not keep a canonical-palette snapshot, selection
+JSON, installer/theme ownership index, transaction history, or backup folder
+under `$XDG_STATE_HOME`. Keep wallpaper images at user-owned locations and
+store only references. The theme runtime remains in this Git repository.
 
 ## Package policy
 
@@ -104,13 +108,13 @@ files at user-owned locations and store only references.
 
 - Parse/validate profile paths and enforce protected i3, Polybar, Picom, and
   Dunst namespaces.
-- Compare destination hash with last deployed hash; report local modifications
-  and do not overwrite silently.
-- Create unique transaction snapshots and a transaction index containing the
-  exact ownership state needed for rollback.
+- Detect destination changes before writing; report local modifications and do
+  not overwrite silently.
+- Do not create persistent installer or theme ownership indexes, transaction
+  history, rollback archives, or backup folders. Git commits and temporary,
+  untracked development backups are sufficient.
 - Deploy only explicitly listed files; no broad recursive deletion/sync.
-- Track ownership and support exact rollback; never remove app state, user data,
-  or packages automatically.
+- Never remove app state, user data, or packages automatically.
 - Provide plan/dry-run, dependency checks, conflict review, native validation,
   and post-deploy verification before destructive-capable operations exist.
 
@@ -147,7 +151,11 @@ layouts, the Mango-native workspace module, and its canonical palette adapter.
 Task 005 adds the strict palette schema, three static palettes, Matugen input
 normalization, shared app renderer, CLI, and generated output destinations.
 Local Matugen is not installed; its exact 4.2.0 output and app-specific formats
-remain runtime acceptance checks.
+remain runtime acceptance checks. Task 006C removes theme ownership,
+transactions, rollback, and XDG state; theme selection now uses
+`~/.config/mango/theme.toml` and the runtime stays in this repository. The
+remaining temporary-root deployer still retains an installer-only index until
+Task 006D replaces that framework; it must never claim theme outputs.
 
 Remaining milestones must verify portal priorities, notification-provider
 activation/switching, rmpc theme

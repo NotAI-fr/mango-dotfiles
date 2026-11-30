@@ -115,20 +115,22 @@ zero status for some parser errors, so diagnostics are inspected as well.
 ## Deployment prototype
 
 `scripts/mango-deploy.py` reads entries in the `mango_configuration` and
-`waybar_configuration` deployment groups. The theme-owned generated Waybar
-colours are not in either installer group; placeholder planning accepts them
-only when the theme manifest marks them ready. It resolves XDG roots from
-environment variables for read-only planning; mutating actions require
-`--root` under the system temporary directory and refuse roots inside the home
-directory. It copies maintained files, renders the launch include from
-manifest values, renders Rofi/Kitty/Waybar entrypoint placeholders to resolved
-XDG config paths (JSON-string escaped for Waybar), and selects profile-specific
-Waybar destinations. It records SHA-256 hashes and installer ownership, refuses
-changed/unowned destinations
-unless explicit conflict replacement is requested, snapshots prior files and
-ownership per transaction, and supports transaction rollback. Theme colour
-snippets remain in the separate theme-index ownership record and transaction
-root. Protected namespaces come from the manifest. Rendered placeholder and
+`waybar_configuration` deployment groups. Theme-generated outputs are not in
+either installer group; they use explicit `theme_output: true` declarations,
+and placeholder planning accepts them only when their manifest destination is
+ready. It resolves XDG roots from environment variables for read-only
+planning; mutating actions require `--root` under the system temporary
+directory and refuse roots inside the home directory. It copies maintained
+files, renders the launch include from manifest values, renders
+Rofi/Kitty/Waybar entrypoint placeholders to resolved XDG config paths
+(JSON-string escaped for Waybar), and selects profile-specific Waybar
+destinations. The transitional prototype records SHA-256 hashes and an
+installer-only ownership index, refuses changed/unowned destinations unless
+explicit conflict replacement is requested, snapshots prior files and
+ownership per installer transaction, and supports installer transaction
+rollback. Theme outputs have no ownership record or transaction root, and the
+theme CLI has no rollback command. Protected namespaces come from the manifest.
+Rendered placeholder and
 launch references share one URI grammar; traversal, protected destinations,
 symlinked managed destinations or ancestors, unsupported encodings, unresolved
 tokens, and roots that cannot be inserted unquoted are rejected while
@@ -148,8 +150,9 @@ python scripts/mango-deploy.py rollback --profile coexist --root "$test_root" --
 rm -rf "$test_root"
 ```
 
-The test suite creates its own temporary roots and exercises conflict backups,
-hash ownership, modified-file refusal, rollback, protected paths, rendered
+The test suite creates its own temporary roots and exercises installer conflict
+backups, hash ownership, modified-file refusal, installer rollback, protected
+paths, rendered
 placeholder and launch traversal, symlinked managed destinations and ancestors,
 unsafe roots containing spaces or quotes, Kitty user configs that are missing,
 regular files, valid symlinks, dangling symlinks or directories, profile values
@@ -172,8 +175,9 @@ keeping the i3 installation intact:
 2. Point `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME`, and
    `XDG_CACHE_HOME` at `$test_root` subdirectories, then run
    `mango-theme apply --profile coexist` so the generated Rofi/Kitty colour
-   imports resolve. The installer ownership and theme ownership remain
-   separate transactions.
+   imports resolve. The theme writes ordinary app config files and
+   `$test_root/config/mango/theme.toml`; it creates no theme ownership record,
+   transaction directory, or XDG state.
 3. Create a temporary per-user session descriptor at
    `~/.local/share/wayland-sessions/mango-dotfiles-test.desktop` with:
 
@@ -197,8 +201,9 @@ keeping the i3 installation intact:
    test selection and window dragging.
 6. Log out of Mango normally and select the existing i3 session at the display
    manager. After returning to i3, remove only the temporary session descriptor.
-   Before removing the temp directory, run the installer and theme rollback
-   commands with their saved transaction IDs. Then remove the temporary root.
+   Before removing the temp directory, optionally roll back the installer
+   transaction with its saved ID. Theme output needs no rollback; delete the
+   disposable temp root instead.
 
 The current sandbox cannot inspect the active user systemd/D-Bus session; its
 read-only `systemctl --user status mango-session.target` probe was denied by

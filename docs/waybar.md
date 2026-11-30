@@ -128,12 +128,14 @@ The current checks parse both JSONC sources, substitute each profile's
 absolute module path, resolve includes and the stylesheet import, verify JSON
 string escaping, check module names and ordering, validate the five-workspace
 visibility/click contract, check package version and profile-specific manifest
-destinations, confirm theme ownership of generated colours, inspect the shared
-theme adapter, verify the rendered Mango startup command, and run the installed
-Mango parser against both configuration chains. Deployment tests also apply
-both profiles to temporary XDG roots and verify rollback independence. Waybar
-has no non-graphical configuration-check command in its packaged interface, so
-this task does not start a Waybar window to test rendering.
+destinations, confirm generated colours are explicit theme outputs and stay out
+of installer ownership, inspect the shared theme adapter, verify the rendered
+Mango startup command, and run the installed Mango parser against both
+configuration chains. Deployment tests also apply both profiles to temporary
+XDG roots and verify theme outputs create no XDG state and never enter the
+installer index. Waybar has no non-graphical configuration-check command in its
+packaged interface, so this task does not start a Waybar window to test
+rendering.
 
 A Mango graphical session is still needed to confirm the final bar geometry,
 GTK CSS import behavior, Bluetooth/WirePlumber/sensor availability, MPD

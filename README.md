@@ -33,11 +33,14 @@ under `themes/`. Do not add speculative empty configuration files.
 
 Maintained sources are copied as explicitly listed files into real application
 config directories. Whole-directory symlinks are not used. Generated theme
-outputs remain outside Git and are copied only to their intended app config
-files. User edits are detected by hashes and are never silently overwritten.
-The full installer is not implemented. `scripts/mango-deploy.py` only permits
-mutating operations in a dedicated child of the system temporary directory.
-It does not install/remove packages, change services, or deploy to live paths.
+outputs remain outside Git and are written only to explicit app config
+`theme_output` destinations. The active theme preference is the ordinary
+`~/.config/mango/theme.toml`; there is no theme ownership index, transaction
+history, rollback archive, or XDG state directory. The installer prototype
+detects user edits by hashes and never silently overwrites them. The full
+installer is not implemented. `scripts/mango-deploy.py` only permits mutating
+operations in a dedicated child of the system temporary directory. It does not
+install/remove packages, change services, or deploy to live paths.
 
 See [the architecture](docs/architecture.md) and
 [the decisions log](docs/decisions.md).

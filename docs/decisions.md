@@ -59,8 +59,9 @@ Deployment destinations use `xdg_config://`, `xdg_data://`, `xdg_state://`, or
 `xdg_cache://` identifiers resolved from their standard environment variables
 and defaults. Uniqueness is checked after profile/provider selection. Portal
 FileChooser integration is a typed preference-merge operation, not a managed
-file with a fabricated repository source. One selected palette output owns the
-canonical runtime destination for either static or Matugen input.
+file with a fabricated repository source. Theme outputs are explicit
+`theme_output: true` entries, use `xdg_config://` destinations, and are not
+claimed by installer ownership or written to XDG state.
 
 ## D006 — One canonical palette and one app-template pipeline
 
@@ -73,11 +74,14 @@ them per app. Material You status roles are deterministically derived from
 standard Matugen roles where no built-in role exists; required standard roles
 remain strict validation requirements.
 
-## D007 — Runtime and generated state stay out of Git
+## D007 — Theme preferences are ordinary application config
 
-Selected palette and wallpaper reference belong under XDG state. Application
-theme outputs belong as explicit generated files inside the actual app config
-directories so native config discovery can read them. Wallpaper assets stay at
+The active theme, profile, and optional wallpaper reference belong in
+`~/.config/mango/theme.toml`. Application theme outputs are explicit generated
+files inside the actual app config directories so native config discovery can
+read them. The theme runtime and canonical palettes stay in this Git
+repository; no palette snapshot, selection JSON, ownership index, or
+transaction history is kept under XDG state. Wallpaper assets stay at
 user-owned locations. Never deploy whole MPD dirs or overwrite Luciole
 `settings.toml`.
 
@@ -98,13 +102,17 @@ time. Do not bootstrap helpers or build as root; review the PKGBUILD, build
 unprivileged, install only after explicit selection. Never uninstall packages
 automatically.
 
-## D010 — Hashes and transaction snapshots gate overwrite/rollback
+## D010 — No persistent deployment ownership or rollback state
 
-Compare each destination to the last deployed hash. User modifications stop
-deployment pending review. Backups are unique per run and transaction-indexed
-with exact pre-run ownership state. Rollback restores that transaction's exact
-files/index. Protected i3, Polybar, Picom, and Dunst namespaces are rejected;
-no recursive `rsync --delete`.
+Do not create persistent installer or theme ownership indexes, transaction
+history, rollback archives, or backup folders. Detect destination changes
+before writing and stop for user review; recovery uses Git commits or a
+temporary untracked backup outside the managed destination. Protected i3,
+Polybar, Picom, and Dunst namespaces are rejected; no recursive
+`rsync --delete`. Theme outputs use explicit `theme_output: true` declarations
+and are never claimed by the installer. The temporary-root deployer prototype
+retains an installer-only index until Task 006D replaces it; theme rendering
+never creates XDG state.
 
 ## D013 — Require a parser-validated native workspace overview
 
