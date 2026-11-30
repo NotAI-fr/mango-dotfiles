@@ -13,11 +13,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 MINIMUM_MANGO_VERSION = (0, 19, 5)
-SPEC = importlib.util.spec_from_file_location("mango_deploy", REPO / "scripts/mango-deploy.py")
-deploy = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(deploy)
-sys.path.insert(0, str(REPO / "scripts"))
-from lib.theme import load_palette, render_template  # noqa: E402
+SPEC = importlib.util.spec_from_file_location("mango_install", REPO / "scripts/install.py")
+install = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = install
+SPEC.loader.exec_module(install)
 
 
 def parser_check(config: Path) -> tuple[bool, str]:
@@ -77,15 +76,14 @@ def main() -> int:
         with tempfile.TemporaryDirectory(prefix=f"mango-{profile}-validate-") as temp:
             root = Path(temp) / "sandbox"
             try:
-                txid = deploy.apply_plan(profile, root)
+                install.install(profile, root=root, theme_name="monochrome")
                 config = root / "config/mango/config.conf"
-                valid, output = parser_check(config)
-                missing_optional_ok = valid
                 generated = root / "config/mango/generated/colors.conf"
-                generated.parent.mkdir(parents=True, exist_ok=True)
-                palette = load_palette(REPO / "themes/palettes/monochrome.toml")
-                generated.write_text(render_template((REPO / "themes/templates/apps/mango/colors.conf.in").read_text(), palette))
-                generated_valid, generated_output = parser_check(config)
+                if not generated.is_file():
+                    raise ValueError("installer did not create the generated Mango palette")
+                present_valid, present_output = parser_check(config)
+                generated.unlink()
+                absent_valid, absent_output = parser_check(config)
                 launch = (root / "config/mango/launch.conf").read_text()
                 if profile == "coexist":
                     launch_ok = "rofi -config" in launch and "kitty --config" in launch
@@ -94,13 +92,13 @@ def main() -> int:
                 else:
                     launch_ok = "spawn,rofi -show drun" in launch and "spawn,kitty" in launch
                     launch_ok &= "--config" not in launch and "-config" not in launch
-                if missing_optional_ok and generated_valid and launch_ok and binding_ok and settings_ok and controls_ok:
-                    print(f"PASS {profile}: import chain parses with generated palette absent and present, output rules, workspace and window controls, launch rendering (tx {txid})")
+                if present_valid and absent_valid and launch_ok and binding_ok and settings_ok and controls_ok:
+                    print(f"PASS {profile}: import chain parses with generated palette present and absent, output rules, workspace and window controls, launch rendering")
                 else:
                     failed = True
                     print(f"FAIL {profile}: parser or launch rendering")
-                    print(output + generated_output)
-            except (deploy.DeployError, OSError, ValueError) as exc:
+                    print(present_output + absent_output)
+            except (install.InstallError, OSError, ValueError) as exc:
                 failed = True
                 print(f"FAIL {profile}: {exc}")
 

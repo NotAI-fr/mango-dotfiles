@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import lib.deploy_state as deploy_state  # noqa: E402
+import lib.config as config  # noqa: E402
 import lib.theme as theme  # noqa: E402
 from lib.theme import (  # noqa: E402
     COLOR_ROLES, ThemeError, apply_outputs, generated_outputs, load_palette,
@@ -92,24 +92,27 @@ class CanonicalPaletteTests(unittest.TestCase):
 
 
 class ManifestOutputTests(unittest.TestCase):
-    def test_theme_outputs_are_explicit_and_have_no_ownership_record(self):
-        manifest = deploy_state.load_manifest()
-        self.assertEqual(set(manifest["schema"]["ownership_records"]), {"installer-index"})
+    def test_theme_outputs_are_explicit_and_only_for_integrated_apps(self):
+        manifest = config.load_manifest()
         self.assertEqual(manifest["theme_selection"], "xdg_config://mango/theme.toml")
         entries = theme.theme_output_entries(manifest)
-        self.assertEqual(len(entries), 8)
+        self.assertEqual(
+            {entry["id"] for entry in entries},
+            {"mango-generated-colors", "waybar-generated-colors",
+             "rofi-generated-colors", "kitty-generated-colors"},
+        )
         for entry in entries:
             self.assertIs(entry["theme_output"], True)
-            self.assertEqual(entry["ownership"], {"manager": theme.THEME_MANAGER})
+            self.assertNotIn("ownership", entry)
             self.assertNotIn("deployment_group", entry)
             for profile in ("coexist", "standalone"):
                 target = entry["profiles"][profile]
-                self.assertEqual(target["status"], "ready")
-                self.assertTrue(target["destination"].startswith("xdg_config://"))
-                self.assertNotIn("xdg_state", target["destination"])
-                self.assertNotIn("xdg_data", target["destination"])
+                self.assertIsInstance(target, str)
+                self.assertTrue(target.startswith("xdg_config://"))
+                self.assertNotIn("xdg_state", target)
+                self.assertNotIn("xdg_data", target)
 
-    def test_outputs_cover_both_profiles_and_every_app(self):
+    def test_outputs_cover_both_profiles_and_integrated_apps(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             env = make_env(root)
@@ -118,22 +121,14 @@ class ManifestOutputTests(unittest.TestCase):
                 "coexist": {
                     root / "config/mango/generated/colors.conf",
                     root / "config/waybar/mango/generated/colors.css",
-                    root / "config/swaync/generated/colors.css",
-                    root / "config/wlogout/generated/colors.css",
-                    root / "config/luciole/colors.toml",
                     root / "config/rofi/mango-generated/colors.rasi",
                     root / "config/kitty/mango-generated/colors.conf",
-                    root / "config/rmpc/mango-generated/theme.ron",
                 },
                 "standalone": {
                     root / "config/mango/generated/colors.conf",
                     root / "config/waybar/generated/colors.css",
-                    root / "config/swaync/generated/colors.css",
-                    root / "config/wlogout/generated/colors.css",
-                    root / "config/luciole/colors.toml",
                     root / "config/rofi/generated/colors.rasi",
                     root / "config/kitty/generated/colors.conf",
-                    root / "config/rmpc/themes/mango.ron",
                 },
             }
             for profile, destinations in expected.items():
@@ -144,18 +139,11 @@ class ManifestOutputTests(unittest.TestCase):
                     self.assertTrue(all(uri.startswith("xdg_config://") for uri in uris.values()))
                     self.assertFalse(any("xdg_state" in uri or "xdg_data" in uri for uri in uris.values()))
 
-    def test_theme_entries_cannot_join_installer_deployment_groups(self):
-        manifest = copy.deepcopy(deploy_state.load_manifest())
+    def test_theme_entries_reject_installer_framework_fields(self):
+        manifest = copy.deepcopy(config.load_manifest())
         entry = next(item for item in manifest["entries"] if item.get("theme_output") is True)
-        entry["deployment_group"] = "mango"
-        with self.assertRaisesRegex(ThemeError, "installer deployment groups"):
-            theme.theme_output_entries(manifest)
-
-    def test_theme_entries_cannot_claim_an_ownership_record(self):
-        manifest = copy.deepcopy(deploy_state.load_manifest())
-        entry = next(item for item in manifest["entries"] if item.get("theme_output") is True)
-        entry["ownership"]["record"] = "installer-index"
-        with self.assertRaisesRegex(ThemeError, "must not use an ownership record"):
+        entry["ownership"] = {"manager": "mango-dotfiles-theme-renderer"}
+        with self.assertRaisesRegex(ThemeError, "installer framework fields"):
             theme.theme_output_entries(manifest)
 
 
@@ -213,8 +201,8 @@ class ThemeApplicationTests(unittest.TestCase):
                 return original(path, data, mode)
             with mock.patch.object(theme, "atomic_write", side_effect=recording):
                 paths, selected = theme.apply_theme("monochrome", "coexist", env=env)
-            self.assertEqual(len(paths), 8)
-            self.assertEqual(len(calls), 9)
+            self.assertEqual(len(paths), 4)
+            self.assertEqual(len(calls), 5)
             self.assertEqual(calls[-1], selected)
             self.assertEqual(selected, root / "config/mango/theme.toml")
             self.assertEqual(tomllib.loads(selected.read_text()), {
@@ -264,7 +252,7 @@ class ThemeApplicationTests(unittest.TestCase):
             root = Path(temporary)
             env = make_env(root)
             paths, selected = theme.apply_theme("monochrome", "standalone", env=env, dry_run=True)
-            self.assertEqual(len(paths), 8)
+            self.assertEqual(len(paths), 4)
             self.assertEqual(selected, root / "config/mango/theme.toml")
             self.assertFalse((root / "config").exists())
             self.assertFalse(Path(env["XDG_STATE_HOME"]).exists())
@@ -279,12 +267,13 @@ class ThemeApplicationTests(unittest.TestCase):
             with mock.patch.object(theme, "run_matugen", return_value=palette) as run:
                 paths, selected = theme.apply_theme("material_you", "coexist", wallpaper, env=env)
             run.assert_called_once()
-            self.assertEqual(len(paths), 8)
+            self.assertEqual(len(paths), 4)
             self.assertEqual(load_selection(env), {
                 "profile": "coexist", "theme": "material_you",
                 "wallpaper": str(wallpaper.resolve()),
             })
-            self.assertIn(palette["colors"]["surface"], selected.read_text() + (root / "config/swaync/generated/colors.css").read_text())
+            generated = (root / "config/mango/generated/colors.conf").read_text()
+            self.assertIn("0x" + palette["colors"]["surface"][1:].upper() + "FF", generated)
             self.assert_no_theme_state(root, env)
 
     def test_material_you_requires_wallpaper_and_static_rejects_wallpaper(self):
@@ -305,7 +294,7 @@ class ThemeApplicationTests(unittest.TestCase):
             bad.write_text("[colors]\nprimary = '#fff'\n")
             with self.assertRaises(ThemeError):
                 load_palette(bad)
-            target = root / "config/swaync/generated/colors.css"
+            target = root / "config/kitty/mango-generated/colors.conf"
             target.parent.mkdir(parents=True)
             target.write_text("user colors\n")
             with mock.patch.object(theme, "render_template", side_effect=ThemeError("bad template")):
@@ -357,9 +346,9 @@ class PathSafetyTests(unittest.TestCase):
                     resolve_destination(uri, roots)
 
     def test_manifest_destination_traversal_is_rejected(self):
-        manifest = copy.deepcopy(deploy_state.load_manifest())
+        manifest = copy.deepcopy(config.load_manifest())
         entry = next(item for item in manifest["entries"] if item.get("theme_output") is True)
-        entry["profiles"]["standalone"]["destination"] = "xdg_config://../escape"
+        entry["profiles"]["standalone"] = "xdg_config://../escape"
         with tempfile.TemporaryDirectory() as temporary:
             env = make_env(Path(temporary))
             with self.assertRaisesRegex(ThemeError, "unsafe"):

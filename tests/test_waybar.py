@@ -34,7 +34,7 @@ class WaybarConfigurationTests(unittest.TestCase):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
                 config_home = Path(temporary) / "config-root"
                 modules = validator.resolve_xdg_uri(
-                    entries["waybar-module-definitions"]["profiles"][profile]["destination"], config_home
+                    entries["waybar-module-definitions"]["profiles"][profile], config_home
                 )
                 for layout, source in validator.LAYOUTS.items():
                     destination = validator.PROFILE_DESTINATIONS[profile][layout]
@@ -56,7 +56,7 @@ class WaybarConfigurationTests(unittest.TestCase):
                         "xdg_config://waybar/config.jsonc",
                     )
 
-    def test_manifest_waybar_group_and_theme_outputs_are_separate(self):
+    def test_manifest_waybar_entrypoints_and_theme_outputs_are_separate(self):
         entries = validator.manifest_entries()
         maintained = (
             "waybar-entrypoint",
@@ -66,18 +66,19 @@ class WaybarConfigurationTests(unittest.TestCase):
         )
         for entry_id in maintained:
             entry = entries[entry_id]
-            self.assertEqual(entry["deployment_group"], validator.WAYBAR_GROUP)
-            self.assertEqual(entry["ownership"]["record"], "installer-index")
+            self.assertNotIn("theme_output", entry)
+            self.assertNotIn("deployment_group", entry)
+            self.assertNotIn("ownership", entry)
         colors = entries["waybar-generated-colors"]
         self.assertNotIn("deployment_group", colors)
+        self.assertNotIn("ownership", colors)
         self.assertIs(colors["theme_output"], True)
-        self.assertEqual(colors["ownership"], {"manager": "mango-dotfiles-theme-renderer"})
         self.assertEqual(
-            colors["profiles"]["coexist"]["destination"],
+            colors["profiles"]["coexist"],
             "xdg_config://waybar/mango/generated/colors.css",
         )
         self.assertEqual(
-            colors["profiles"]["standalone"]["destination"],
+            colors["profiles"]["standalone"],
             "xdg_config://waybar/generated/colors.css",
         )
 
@@ -135,7 +136,10 @@ class WaybarConfigurationTests(unittest.TestCase):
         self.assertIn('@import "generated/colors.css";', (REPO / "config/waybar/style.css").read_text())
         manifest = validator.manifest_entries()["waybar-generated-colors"]
         self.assertEqual(manifest["file_type"], "rendered")
-        self.assertEqual(manifest["profiles"]["standalone"]["status"], "ready")
+        self.assertEqual(
+            manifest["profiles"]["standalone"],
+            "xdg_config://waybar/generated/colors.css",
+        )
 
     def test_minimal_is_default_and_waybar_has_one_mango_autostart(self):
         config = (REPO / "config/mango/config.conf").read_text().splitlines()

@@ -15,7 +15,12 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 MINIMUM_VERSION = (0, 16, 0)
-WAYBAR_GROUP = "waybar_configuration"
+WAYBAR_IDS = {
+    "waybar-entrypoint",
+    "waybar-entrypoint-floating",
+    "waybar-module-definitions",
+    "waybar-style",
+}
 LAYOUTS = {
     "minimal": "config/waybar/config.jsonc.in",
     "floating": "config/waybar/config.floating.jsonc.in",
@@ -204,21 +209,15 @@ def validate() -> list[str]:
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         return [f"shared module JSONC is invalid: {exc}"]
 
-    waybar_ids = {"waybar-entrypoint", "waybar-entrypoint-floating", "waybar-module-definitions", "waybar-style"}
-    grouped_ids = {
-        entry_id for entry_id, entry in entries.items()
-        if entry.get("deployment_group") == WAYBAR_GROUP
-    }
-    if grouped_ids != waybar_ids:
-        errors.append(f"Waybar deployment group must contain exactly {sorted(waybar_ids)}")
+    if not WAYBAR_IDS <= set(entries):
+        errors.append(f"Waybar manifest entries are missing: {sorted(WAYBAR_IDS - set(entries))}")
 
     for profile in ("coexist", "standalone"):
         expected = PROFILE_DESTINATIONS[profile]
         seen_destinations: set[str] = set()
         for entry in entries.values():
-            target = entry.get("profiles", {}).get(profile, {})
-            destination = target.get("destination")
-            if target.get("status") not in {"preserve-existing", "deferred-notification-provider-tests"} and destination:
+            destination = entry.get("profiles", {}).get(profile)
+            if isinstance(destination, str) and destination:
                 if destination in seen_destinations:
                     errors.append(f"{profile}: duplicate destination {destination}")
                 seen_destinations.add(destination)
@@ -229,14 +228,15 @@ def validate() -> list[str]:
             ("waybar-module-definitions", "modules"),
             ("waybar-style", "style"),
         ):
-            entry = entries[entry_id]
-            target = entry.get("profiles", {}).get(profile, {})
-            if entry.get("deployment_group") != WAYBAR_GROUP:
-                errors.append(f"{profile}/{label}: missing Waybar deployment group")
-            if entry.get("ownership", {}).get("record") != "installer-index":
-                errors.append(f"{profile}/{label}: maintained Waybar file is not installer-owned")
-            if target.get("destination") != expected[label] or target.get("status") != "ready":
-                errors.append(f"{profile}/{label}: manifest destination/status mismatch")
+            entry = entries.get(entry_id)
+            if not entry:
+                continue
+            target = entry.get("profiles", {}).get(profile)
+            if target != expected[label]:
+                errors.append(f"{profile}/{label}: manifest destination mismatch")
+            for obsolete in ("ownership", "deployment_group"):
+                if obsolete in entry:
+                    errors.append(f"{profile}/{label}: obsolete manifest field {obsolete}")
             if label in {"minimal", "floating"}:
                 placement = entry.get("render_placeholders", {}).get(
                     "@WAYBAR_MODULES_CONFIG@"
@@ -253,19 +253,16 @@ def validate() -> list[str]:
                     )
 
         color_entry = entries["waybar-generated-colors"]
-        color_target = color_entry.get("profiles", {}).get(profile, {})
+        color_target = color_entry.get("profiles", {}).get(profile)
         if color_entry.get("file_type") != "rendered":
             errors.append(f"{profile}/colors: generated Waybar colors must be a rendered output")
         if color_entry.get("theme_output") is not True:
             errors.append(f"{profile}/colors: generated Waybar colors are not explicitly theme outputs")
-        if color_entry.get("ownership", {}).get("manager") != "mango-dotfiles-theme-renderer":
-            errors.append(f"{profile}/colors: generated Waybar colors must use the theme renderer")
-        if color_entry.get("ownership", {}).get("record") is not None:
-            errors.append(f"{profile}/colors: generated colors must not use an ownership record")
-        if color_entry.get("deployment_group") is not None:
-            errors.append(f"{profile}/colors: generated colors must not join an installer deployment group")
-        if color_target.get("destination") != expected["colors"] or color_target.get("status") != "ready":
-            errors.append(f"{profile}/colors: generated destination/status mismatch")
+        for obsolete in ("ownership", "deployment_group"):
+            if obsolete in color_entry:
+                errors.append(f"{profile}/colors: obsolete manifest field {obsolete}")
+        if color_target != expected["colors"]:
+            errors.append(f"{profile}/colors: generated destination mismatch")
 
         try:
             with __import__("tempfile").TemporaryDirectory(prefix=f"waybar-{profile}-") as temporary:
@@ -405,11 +402,10 @@ def validate() -> list[str]:
     if not all(f"{{{{ css.{role} }}}}" in adapter for role in ("floating_surface", "active_indicator", "disabled_content")):
         errors.append("Waybar adapter must convert separate semantic opacity values to CSS rgba")
     color_entry = entries.get("waybar-generated-colors", {})
-    if color_entry.get("file_type") != "rendered" or any(
-        color_entry.get("profiles", {}).get(profile, {}).get("status") != "ready"
-        for profile in ("coexist", "standalone")
-    ):
-        errors.append("generated Waybar colors must be a ready renderer-owned output")
+    if color_entry.get("file_type") != "rendered" or color_entry.get("theme_output") is not True:
+        errors.append("generated Waybar colors must be a theme renderer output")
+    if any(key in color_entry for key in ("ownership", "deployment_group")):
+        errors.append("generated Waybar colors must not use installer framework fields")
     # Waybar 0.16.0 documents this as a muted Bluetooth sink option on
     # WirePlumber; it does not describe the Bluetooth controller module.
     if "format-bluetooth-muted" not in MODULE_OPTIONS["wireplumber"] or "format-bluetooth-muted" in MODULE_OPTIONS["bluetooth"]:

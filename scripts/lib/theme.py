@@ -2,13 +2,19 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import tomllib
 from pathlib import Path
 
-from .deploy_state import atomic_write, load_manifest
+from .config import (
+    ConfigError,
+    atomic_write,
+    checked_destination,
+    load_manifest,
+    validate_uri,
+    xdg_roots,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 THEMES = {"monochrome": "Monochrome", "catppuccin": "Catppuccin", "gruvbox": "Gruvbox", "material_you": "Material You"}
@@ -17,11 +23,11 @@ OPACITY_ROLES = ("panel", "floating_surface", "overlay", "shadow", "disabled_con
 COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-z_]+)\.([a-z_]+)\s*\}\}")
 MIN_MATUGEN = (4, 2, 0)
-THEME_MANAGER = "mango-dotfiles-theme-renderer"
 THEME_SELECTION_URI = "xdg_config://mango/theme.toml"
+PROTECTED_NAMESPACES = ("i3", "polybar", "picom", "dunst")
 
 
-class ThemeError(ValueError):
+class ThemeError(ConfigError):
     pass
 
 
@@ -163,42 +169,23 @@ def matugen_palette(raw: str | bytes) -> dict:
                             "opacity": {"panel": .22, "floating_surface": .96, "overlay": .72, "shadow": .28, "disabled_content": .50}})
 
 
-def xdg_roots(env=None) -> dict[str, Path]:
-    env = os.environ if env is None else env
-    home = Path(env.get("HOME", str(Path.home()))).expanduser().resolve()
-    return {"xdg_config": Path(env.get("XDG_CONFIG_HOME", home / ".config")).expanduser(),
-            "xdg_data": Path(env.get("XDG_DATA_HOME", home / ".local/share")).expanduser(),
-            "xdg_state": Path(env.get("XDG_STATE_HOME", home / ".local/state")).expanduser(),
-            "xdg_cache": Path(env.get("XDG_CACHE_HOME", home / ".cache")).expanduser()}
-
-
 def parse_destination_uri(uri: str) -> tuple[str, Path]:
     """Validate a canonical XDG destination URI; return its (root name, relative path)."""
-    match = re.fullmatch(r"(xdg_config|xdg_data|xdg_state|xdg_cache)://([^/].*)", uri)
-    if not match or ".." in Path(match.group(2)).parts:
-        raise ThemeError(f"unsafe or unsupported destination URI: {uri}")
-    relative = Path(match.group(2))
-    if match.group(1) == "xdg_config" and relative.parts[0] in {"i3", "polybar", "picom", "dunst"}:
+    try:
+        root_name, relative = validate_uri(uri)
+    except ConfigError as exc:
+        raise ThemeError(str(exc)) from exc
+    if root_name == "xdg_config" and relative.parts[0] in PROTECTED_NAMESPACES:
         raise ThemeError(f"destination is inside protected configuration namespace: {uri}")
-    return match.group(1), relative
+    return root_name, Path(*relative.parts)
 
 
 def resolve_destination(uri: str, roots: dict[str, Path]) -> Path:
-    root_name, relative = parse_destination_uri(uri)
-    root = roots[root_name].expanduser().resolve()
-    path = root / relative
-    if path.is_symlink():
-        raise ThemeError(f"refusing symlink destination: {path}")
-    cursor = path
-    while cursor != root and cursor != cursor.parent:
-        if cursor.is_symlink():
-            raise ThemeError(f"symlink destination path is not managed: {cursor}")
-        cursor = cursor.parent
-    if path.exists() and not path.is_file():
-        raise ThemeError(f"destination is not a regular file: {path}")
-    if path.parent.resolve() != root and root not in path.parent.resolve().parents:
-        raise ThemeError(f"destination escapes XDG root: {uri}")
-    return path
+    try:
+        parse_destination_uri(uri)
+        return checked_destination(uri, roots)
+    except ConfigError as exc:
+        raise ThemeError(str(exc)) from exc
 
 
 def _manifest(manifest: dict | None) -> dict:
@@ -226,13 +213,16 @@ def theme_output_entries(manifest: dict | None = None) -> list[dict]:
         ids.add(entry_id)
         if entry.get("file_type") != "rendered":
             raise ThemeError(f"{entry_id}: theme outputs must be rendered files")
-        if entry.get("deployment_group") is not None:
-            raise ThemeError(f"{entry_id}: theme outputs cannot join installer deployment groups")
-        ownership = entry.get("ownership")
-        if not isinstance(ownership, dict) or ownership.get("manager") != THEME_MANAGER:
-            raise ThemeError(f"{entry_id}: theme output must declare the theme renderer manager")
-        if ownership.get("record") is not None:
-            raise ThemeError(f"{entry_id}: theme outputs must not use an ownership record")
+        if "deployment_group" in entry or "ownership" in entry:
+            raise ThemeError(f"{entry_id}: theme outputs must not use installer framework fields")
+        if "render_inputs" in entry or "render_placeholders" in entry or "profile_values" in entry:
+            raise ThemeError(f"{entry_id}: theme outputs are rendered from canonical palettes only")
+        profiles = entry.get("profiles")
+        if not isinstance(profiles, dict) or set(profiles) != {"coexist", "standalone"}:
+            raise ThemeError(f"{entry_id}: theme outputs need coexist and standalone destinations")
+        for profile, target in profiles.items():
+            if not isinstance(target, str) or not target:
+                raise ThemeError(f"{entry_id}: no {profile} destination")
         source = entry.get("source")
         if not isinstance(source, str) or not source:
             raise ThemeError(f"{entry_id}: theme output source must be a repository-relative path")
@@ -331,12 +321,9 @@ def generated_outputs(palette: dict, profile: str, env=None, manifest: dict | No
     outputs: dict[Path, bytes] = {}
     uris: dict[Path, str] = {}
     for entry in theme_output_entries(manifest):
-        profile_data = entry.get("profiles", {}).get(profile, {})
-        if profile_data.get("status") != "ready":
-            continue
-        uri = profile_data.get("destination")
-        if not uri:
-            continue
+        uri = entry["profiles"].get(profile)
+        if not isinstance(uri, str) or not uri:
+            raise ThemeError(f"{entry['id']}: no {profile} destination")
         source = (ROOT / entry["source"]).resolve()
         try:
             source.relative_to(ROOT)
@@ -347,7 +334,10 @@ def generated_outputs(palette: dict, profile: str, env=None, manifest: dict | No
         target = resolve_destination(uri, roots)
         if target in outputs:
             raise ThemeError(f"duplicate renderer destination: {target}")
-        outputs[target] = render_template(source.read_text(encoding="utf-8"), palette).encode()
+        try:
+            outputs[target] = render_template(source.read_text(encoding="utf-8"), palette).encode()
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ThemeError(f"cannot render theme source {source}: {exc}") from exc
         uris[target] = uri
     if not outputs:
         raise ThemeError(f"manifest has no ready theme outputs for profile {profile}")
@@ -381,8 +371,8 @@ def apply_outputs(outputs: dict[Path, bytes], *, uris: dict[Path, str], env=None
     return written
 
 
-def apply_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=None, manifest: dict | None = None, dry_run=False) -> tuple[list[Path], Path]:
-    """Render, write, then update the ordinary theme preference file last."""
+def plan_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=None, manifest: dict | None = None) -> tuple[dict[Path, bytes], dict[Path, str], Path, bytes]:
+    """Render a complete theme application in memory, including the selection file."""
     if theme not in THEMES:
         raise ThemeError(f"unsupported theme: {theme}")
     if profile not in ("coexist", "standalone"):
@@ -400,10 +390,18 @@ def apply_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=
     if palette["theme"] != theme:
         raise ThemeError(f"palette theme {palette['theme']} does not match {theme}")
     outputs, uris = generated_outputs(palette, profile, env, manifest)
+    return outputs, uris, selected_file, selection_text(theme, profile, wallpaper).encode()
+
+
+def apply_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=None, manifest: dict | None = None, dry_run=False) -> tuple[list[Path], Path]:
+    """Render, write, then update the ordinary theme preference file last."""
+    outputs, uris, selected_file, selection = plan_theme(
+        theme, profile, wallpaper, env=env, manifest=manifest
+    )
     paths = apply_outputs(outputs, uris=uris, env=env, dry_run=dry_run)
     if not dry_run:
         try:
-            atomic_write(selected_file, selection_text(theme, profile, wallpaper).encode(), 0o644)
+            atomic_write(selected_file, selection, 0o644)
         except OSError as exc:
             raise ThemeError(f"cannot write theme selection {selected_file}: {exc}") from exc
     return paths, selected_file
