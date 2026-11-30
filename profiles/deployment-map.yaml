@@ -218,6 +218,118 @@ entries:
       coexist: xdg_config://mango/cli/night-light
       standalone: xdg_config://mango/cli/night-light
 
+  - id: mango-cli
+    source: scripts/mango
+    file_type: maintained
+    expected_permissions: "0755"
+    profiles:
+      coexist: xdg_config://mango/cli/mango
+      standalone: xdg_config://mango/cli/mango
+
+  - id: mango-cli-lib-init
+    source: scripts/lib/__init__.py
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/lib/__init__.py
+      standalone: xdg_config://mango/cli/lib/__init__.py
+
+  - id: mango-cli-config
+    source: scripts/lib/config.py
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/lib/config.py
+      standalone: xdg_config://mango/cli/lib/config.py
+
+  - id: mango-cli-theme
+    source: scripts/lib/theme.py
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/lib/theme.py
+      standalone: xdg_config://mango/cli/lib/theme.py
+
+  - id: mango-cli-theme-switcher
+    source: scripts/lib/theme_switcher.py
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/lib/theme_switcher.py
+      standalone: xdg_config://mango/cli/lib/theme_switcher.py
+
+  - id: mango-cli-manifest
+    source: profiles/deployment-map.yaml
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/profiles/deployment-map.yaml
+      standalone: xdg_config://mango/cli/profiles/deployment-map.yaml
+
+  - id: mango-cli-palette-monochrome
+    source: themes/palettes/monochrome.toml
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/palettes/monochrome.toml
+      standalone: xdg_config://mango/cli/themes/palettes/monochrome.toml
+
+  - id: mango-cli-palette-catppuccin
+    source: themes/palettes/catppuccin.toml
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/palettes/catppuccin.toml
+      standalone: xdg_config://mango/cli/themes/palettes/catppuccin.toml
+
+  - id: mango-cli-palette-gruvbox
+    source: themes/palettes/gruvbox.toml
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/palettes/gruvbox.toml
+      standalone: xdg_config://mango/cli/themes/palettes/gruvbox.toml
+
+  - id: mango-cli-template-mango
+    source: themes/templates/apps/mango/colors.conf.in
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/templates/apps/mango/colors.conf.in
+      standalone: xdg_config://mango/cli/themes/templates/apps/mango/colors.conf.in
+
+  - id: mango-cli-template-waybar
+    source: themes/templates/apps/waybar/colors.css.in
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/templates/apps/waybar/colors.css.in
+      standalone: xdg_config://mango/cli/themes/templates/apps/waybar/colors.css.in
+
+  - id: mango-cli-template-rofi
+    source: themes/templates/apps/rofi/colors.rasi.in
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/templates/apps/rofi/colors.rasi.in
+      standalone: xdg_config://mango/cli/themes/templates/apps/rofi/colors.rasi.in
+
+  - id: mango-cli-template-kitty
+    source: themes/templates/apps/kitty/colors.conf.in
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/templates/apps/kitty/colors.conf.in
+      standalone: xdg_config://mango/cli/themes/templates/apps/kitty/colors.conf.in
+
+  - id: mango-cli-template-swaync
+    source: themes/templates/apps/swaync/colors.css.in
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/templates/apps/swaync/colors.css.in
+      standalone: xdg_config://mango/cli/themes/templates/apps/swaync/colors.css.in
+
   - id: weather-tui
     source: scripts/weather-tui.sh
     file_type: maintained

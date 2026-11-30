@@ -29,15 +29,17 @@ soft 6 px row corners, and a restrained 1 px outer border with 10 px corners.
 Generated opaque semantic colors provide the text, accent, and border; Rofi's
 adapter derives translucent window, selection, active, and urgent colors from
 the canonical palette and opacity values. The same adapter is rendered for
-Monochrome, Catppuccin, Gruvbox, and Material You.
+Monochrome, Catppuccin, Gruvbox, and Material You. The installed
+`mango theme pick` reuses the same profile entry point in dmenu mode with
+case-insensitive matching, no custom value, and the current theme preselected.
 
 The older helper scripts remain in `~/dotfiles`; this project does not copy or
 rewrite them. Several are tied to i3, Polybar, Picom, Dunst, X11 clipboard,
 `feh`, or legacy theme files, so presenting them as Mango actions would either
 change the existing desktop or leave nonfunctional entries. They remain
 available to the old i3 setup in the coexist profile. Wayland-native wallpaper,
-clipboard, power, recording, and theme menus need their own verified Mango
-integrations before they are exposed here.
+clipboard, power, and recording integrations need their own verified Mango
+support before they are exposed here.
 
 ## Validation
 

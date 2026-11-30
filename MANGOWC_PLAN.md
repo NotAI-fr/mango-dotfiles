@@ -142,8 +142,10 @@ Current milestone: Task 006E, the live-configuration backup command. Mango
 sources live under `config/mango/`; Waybar sources live under `config/waybar/`;
 manifests remain authoritative in `profiles/`. Mango starts the Minimal Waybar
 once per session. Floating is an alternate entry point selected manually. The
-installer and theme renderer run directly from this repository; no files have
-been installed to live configuration paths.
+installer and developer theme renderer run directly from this repository; no
+files have been installed to live configuration paths during development. When
+the user runs the installer, the self-contained theme command is copied to
+`~/.config/mango/cli` as described in the theme guide.
 
 Task 002A verified Mango 0.19.5-1 (`mango 0.19.5(release)`); this is the
 minimum supported version. Task 003 adds exact-name output rules, core window
@@ -158,14 +160,16 @@ Task 005 adds the strict palette schema, three static palettes, Matugen input
 normalization, shared app renderer, CLI, and generated output destinations.
 The theme renderer now restores distinct source-derived primary and secondary
 roles, maps Matugen's documented v4 legacy JSON into the same canonical
-palette, and renders Mango, Waybar, Rofi, and Kitty through one pipeline.
+palette, and renders Mango, Waybar, Rofi, Kitty, and SwayNC through one
+pipeline.
 Local Matugen is not installed; a real wallpaper-to-JSON invocation remains
 runtime acceptance work, while deterministic fixtures exercise the full
 canonical renderer. Task 006C removes theme ownership,
 transactions, rollback, and XDG state; theme selection now uses
-`~/.config/mango/theme.toml` and the runtime stays in this repository. Task
-006D replaces the remaining deployment framework with a one-time installer and
-reduces theme output to Mango, Waybar, Rofi, and Kitty. There is no installer
+`~/.config/mango/theme.toml`. Task 006D replaces the remaining deployment
+framework with a one-time installer. The installed theme switcher copies its
+runtime into `~/.config/mango/cli`; theme output covers Mango, Waybar, Rofi,
+Kitty, and SwayNC. There is no installer
 state, ownership index, transaction, or rollback command. Task 006E adds the
 separate `scripts/backup` mirror for selected live configurations under
 `backups/live-config/.config/`; it is not part of installation and does not

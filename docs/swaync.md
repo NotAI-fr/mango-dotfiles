@@ -52,9 +52,11 @@ shell. The command strings therefore escape their inner quotes so an
 The helper itself quotes every variable expansion.
 
 The CSS imports the generated `generated/colors.css` adapter, so applying any
-of Monochrome, Catppuccin, Gruvbox, or Material You refreshes SwayNC through
-the existing canonical renderer. The maintained CSS defines layout and
-typography only; it does not hold a second palette.
+of Monochrome, Catppuccin, Gruvbox, or Material You regenerates SwayNC's colors
+through the existing canonical renderer. In standalone, a running SwayNC
+daemon is also sent `swaync-client --reload-css`; otherwise the new CSS is
+read on the next launch. The maintained CSS defines layout and typography only;
+it does not hold a second palette.
 
 CPU, memory, and temperature readings are intentionally not shown here.
 SwayNC's supported widget set has no live command-backed text widget: its

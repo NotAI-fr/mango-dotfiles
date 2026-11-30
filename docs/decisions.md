@@ -82,11 +82,13 @@ validation requirements.
 The active theme, profile, and optional wallpaper reference belong in
 `~/.config/mango/theme.toml`. Application theme outputs are explicit generated
 files inside the actual app config directories so native config discovery can
-read them. The theme runtime and canonical palettes stay in this Git
-repository; no palette snapshot, selection JSON, ownership index, or
-transaction history is kept under XDG state. Wallpaper assets stay at
-user-owned locations. Never deploy whole MPD dirs or overwrite Luciole
-`settings.toml`.
+read them. The user-facing theme command and its helper modules are installed
+as ordinary files under `~/.config/mango/cli`, with their sources kept in Git.
+The installed copy includes the manifest, palettes, and the five used templates
+so it can run without the checkout. No palette snapshot, selection JSON,
+ownership index, or transaction history is kept under XDG state. Wallpaper
+assets stay at user-owned locations. Never deploy whole MPD dirs or overwrite
+Luciole `settings.toml`.
 
 ## D008 — Retain Mango portal policy and merge FileChooser only
 
@@ -118,8 +120,9 @@ Git commits or a temporary untracked backup outside the managed destination.
 Protected i3, Polybar, Picom, and Dunst namespaces are rejected; the installer
 uses no recursive `rsync --delete`. Theme outputs use explicit
 `theme_output: true` declarations and are refreshed by the theme renderer,
-never treated as installer-owned files. No installer or theme state is written
-to XDG state.
+never treated as installer-owned files. Runtime command and asset copies are
+static installed files, not a management framework, ownership record, or
+rollback mechanism. No installer or theme state is written to XDG state.
 
 ## D013 — Require a parser-validated native workspace overview
 

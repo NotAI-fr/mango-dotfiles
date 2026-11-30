@@ -95,9 +95,11 @@ For Material You it also stores the resolved wallpaper path. There is no
 canonical-palette snapshot, selection JSON, ownership index, transaction
 history, or backup archive under `$XDG_STATE_HOME`. The one-time installer
 reads this selection before writing and preserves it unless `--theme` is given;
-it writes the selection last. The theme runtime stays in this Git repository;
-it is not copied into `~/.local/bin`, `~/.local/share`, or another install
-location.
+it writes the selection last. The theme runtime is installed as ordinary files
+under `$XDG_CONFIG_HOME/mango/cli`; it is not executed from the Git checkout,
+symlinked to it, or copied into `~/.local/bin`, `~/.local/share`, or another
+install location. The installed copy includes the manifest, static palettes,
+and the five used templates so it is self-contained.
 
 Generated app outputs are written only to manifest entries declared with
 `theme_output: true`, using atomic replacement and ordinary `0644` application
@@ -136,7 +138,78 @@ installed app versions before activation.
 
 ## CLI
 
-From the repository:
+The one-time installer copies the user-facing theme command and its
+self-contained runtime into `$XDG_CONFIG_HOME/mango/cli`:
+
+```text
+~/.config/mango/cli/mango
+~/.config/mango/cli/lib/{__init__,config,theme,theme_switcher}.py
+~/.config/mango/cli/profiles/deployment-map.yaml
+~/.config/mango/cli/themes/palettes/*.toml
+~/.config/mango/cli/themes/templates/apps/{mango,waybar,rofi,kitty,swaync}/*.in
+```
+
+These are ordinary installed files, not symlinks to the Git checkout and not
+files under `~/.local/bin` or `~/.local/share`. The source of each file remains
+under `scripts/`, `profiles/`, and `themes/` in Git. The runtime finds its
+root by locating `profiles/deployment-map.yaml` above `lib/`, so the installed
+copy reads the installed manifest, palettes, and templates. It never falls
+back to the checkout. The manifest copy is static runtime data, not installer
+or theme state; no database, selection JSON, or transaction directory is
+created.
+
+When `~/.config/mango/cli` is on `PATH`, the user commands are:
+
+```sh
+mango theme list
+mango theme set Monochrome
+mango theme set Catppuccin
+mango theme set Gruvbox
+mango theme set Material-You
+mango theme pick
+```
+
+Until the planned Fish `PATH` change lands, invoke the installed command
+directly:
+
+```sh
+~/.config/mango/cli/mango theme list
+```
+
+`mango theme set` accepts the displayed names and case-insensitive slug forms
+`monochrome`, `catppuccin`, `gruvbox`, and `material_you` (hyphens and
+underscores are equivalent). It reads the profile from
+`~/.config/mango/theme.toml`; a missing or invalid profile is an error instead
+of a guess. The existing renderer writes every declared application color file
+and then updates `theme.toml` last. Static choices never invoke Matugen.
+Material You reads the wallpaper path already stored in `theme.toml` and calls
+the existing Matugen adapter with that image; if no wallpaper is recorded, the
+image is missing, or Matugen is unavailable or older than 4.2.0, the command
+exits with a useful error and leaves the selection unchanged.
+
+`mango theme pick` starts Rofi with the profile entrypoint that Mango already
+uses: `rofi/mango.rasi` in coexist and `rofi/config.rasi` in standalone. It
+runs in dmenu mode with case-insensitive matching, no custom value, the current
+theme preselected, and a `Theme` prompt. Cancelling Rofi exits successfully
+without changing the selection.
+
+After a successful apply, refresh is best-effort and never changes the command
+result. Mango receives `mmsg dispatch reload_config`; Waybar receives
+`SIGUSR2` (only the named Mango Waybar in coexist, the running Waybar in
+standalone); SwayNC receives `swaync-client --reload-css` only in standalone
+and only when its daemon is running. Rofi and Kitty read their generated files
+on their next launch. Missing refresh tools or failed refreshes are ignored.
+
+The installed `mango` command shares its name with the MangoWC compositor
+executable. Session startup must continue to use the packaged compositor path;
+putting `~/.config/mango/cli` first on `PATH` makes interactive `mango theme`
+resolve to this CLI.
+
+### Developer CLI
+
+The repository also keeps `scripts/mango-theme.py` for development, validation,
+and dry runs. It runs directly from the checkout and is not the deployed
+command:
 
 ```sh
 ./scripts/mango-theme.py list
@@ -147,12 +220,7 @@ From the repository:
 ./scripts/mango-theme.py apply material_you --wallpaper /path/to/wallpaper.png --profile standalone --dry-run
 ```
 
-The theme runtime stays in the repository; it is not copied into `~/.local/bin`
-or `~/.local/share`. A user command or wrapper may point at this Git checkout
-later, but the one-time installer does not provide one. Valid slugs are
-`monochrome`, `catppuccin`, `gruvbox`, and `material_you`.
-
-Omitting the theme selects the theme already recorded in
+Omitting the theme from the developer CLI selects the theme already recorded in
 `~/.config/mango/theme.toml`, or Monochrome when no selection exists. Omitting
 `--profile` uses the profile already recorded in that file; if neither exists,
 `--profile` is required. Static choices never invoke Matugen. Material You
@@ -161,9 +229,7 @@ omitted it reuses the wallpaper path in `theme.toml`. Failures are reported
 before any app output or selection write. Dry run prints the concrete XDG
 destinations without creating them. A successful apply rewrites generated app
 colors and then writes `theme.toml` last. There is no `rollback` subcommand:
-Git history and ordinary file backups are the recovery mechanism. A future
-wallpaper picker and graphical theme controls can call this CLI; they are
-outside this task.
+Git history and ordinary file backups are the recovery mechanism.
 
 Matugen's current README documents its own templating engine and JSON export.
 This project deliberately uses only its JSON export as palette input; it does

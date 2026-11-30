@@ -46,6 +46,20 @@ COEXIST_TREE = {
     "swaync/style.css",
     "swaync/generated/colors.css",
     "mango/cli/night-light",
+    "mango/cli/mango",
+    "mango/cli/lib/__init__.py",
+    "mango/cli/lib/config.py",
+    "mango/cli/lib/theme.py",
+    "mango/cli/lib/theme_switcher.py",
+    "mango/cli/profiles/deployment-map.yaml",
+    "mango/cli/themes/palettes/monochrome.toml",
+    "mango/cli/themes/palettes/catppuccin.toml",
+    "mango/cli/themes/palettes/gruvbox.toml",
+    "mango/cli/themes/templates/apps/mango/colors.conf.in",
+    "mango/cli/themes/templates/apps/waybar/colors.css.in",
+    "mango/cli/themes/templates/apps/rofi/colors.rasi.in",
+    "mango/cli/themes/templates/apps/kitty/colors.conf.in",
+    "mango/cli/themes/templates/apps/swaync/colors.css.in",
     "mango/scripts/weather-tui.sh",
 }
 STANDALONE_TREE = {
@@ -70,6 +84,20 @@ STANDALONE_TREE = {
     "swaync/style.css",
     "swaync/generated/colors.css",
     "mango/cli/night-light",
+    "mango/cli/mango",
+    "mango/cli/lib/__init__.py",
+    "mango/cli/lib/config.py",
+    "mango/cli/lib/theme.py",
+    "mango/cli/lib/theme_switcher.py",
+    "mango/cli/profiles/deployment-map.yaml",
+    "mango/cli/themes/palettes/monochrome.toml",
+    "mango/cli/themes/palettes/catppuccin.toml",
+    "mango/cli/themes/palettes/gruvbox.toml",
+    "mango/cli/themes/templates/apps/mango/colors.conf.in",
+    "mango/cli/themes/templates/apps/waybar/colors.css.in",
+    "mango/cli/themes/templates/apps/rofi/colors.rasi.in",
+    "mango/cli/themes/templates/apps/kitty/colors.conf.in",
+    "mango/cli/themes/templates/apps/swaync/colors.css.in",
     "mango/scripts/weather-tui.sh",
 }
 
@@ -97,7 +125,7 @@ class ManifestTests(unittest.TestCase):
         for obsolete in ("ownership_records", "backup_root", "operations"):
             self.assertNotIn(obsolete, self.manifest)
         entries = self.manifest["entries"]
-        self.assertEqual(len(entries), 21)
+        self.assertEqual(len(entries), 35)
         expected_ids = {
             "mango-main-config", "mango-settings", "mango-layout", "mango-keybinds",
             "mango-profile-launch-include", "mango-generated-colors",
@@ -108,6 +136,13 @@ class ManifestTests(unittest.TestCase):
             "weather-tui",
             "swaync-config", "swaync-style", "swaync-generated-colors",
             "mango-night-light-helper",
+            "mango-cli", "mango-cli-lib-init", "mango-cli-config", "mango-cli-theme",
+            "mango-cli-theme-switcher", "mango-cli-manifest",
+            "mango-cli-palette-monochrome", "mango-cli-palette-catppuccin",
+            "mango-cli-palette-gruvbox",
+            "mango-cli-template-mango", "mango-cli-template-waybar",
+            "mango-cli-template-rofi", "mango-cli-template-kitty",
+            "mango-cli-template-swaync",
         }
         self.assertEqual({entry["id"] for entry in entries}, expected_ids)
         for entry in entries:

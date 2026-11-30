@@ -22,8 +22,9 @@ locations, and no packages or desktop services have been changed.
   points, and common CSS.
 - `themes/palettes/` and `themes/templates/apps/` — static canonical palettes
   and the single application adapter tree.
-- `scripts/` — the one-time installer, `backup` utility, validators, and
-  `mango-theme.py` renderer CLI.
+- `scripts/` — the one-time installer, `backup` utility, validators, the
+  installed `mango` command and runtime sources, and the developer
+  `mango-theme.py` CLI.
 - `tests/` — non-destructive checks using temporary roots.
 - `docs/` — architecture, decisions, and research/verification notes.
 - `AGENTS.md` — repository safety and workflow requirements.
@@ -64,6 +65,33 @@ transaction history, rollback command, installer-created backup folder, or
 XDG state directory.
 The installer does not install/remove packages, change services, or write to
 live paths during validation.
+
+## Theme switching
+
+The installer also copies the self-contained theme command to
+`~/.config/mango/cli`, including its helper modules, manifest, static palettes,
+and the five templates it uses. It does not execute from this Git checkout and
+does not use `~/.local/bin` or `~/.local/share`.
+
+Once `~/.config/mango/cli` is on `PATH`:
+
+```sh
+mango theme list
+mango theme set Monochrome
+mango theme set Catppuccin
+mango theme set Gruvbox
+mango theme set Material-You
+mango theme pick
+```
+
+Until the planned Fish `PATH` change, invoke the installed path directly:
+`~/.config/mango/cli/mango theme ...`. `theme set` uses the profile in
+`theme.toml`, renders every application color file, and updates the selection
+last. `theme pick` uses the profile's Mango Rofi configuration. Material You
+uses the wallpaper path already stored in `theme.toml` and reports an error if
+no wallpaper, the image, or Matugen is unavailable. The installed `mango`
+command shares its name with the MangoWC executable; keep session startup on the
+packaged compositor path.
 
 ## Live configuration backup
 

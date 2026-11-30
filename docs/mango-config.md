@@ -32,8 +32,8 @@ absent, the include is omitted instead of writing a placeholder or leaving a
 dangling reference; rerun the installer after creating `kitty.conf` to add the
 include. The Mango, Rofi, and Kitty `colors.*.in` snippets are outputs of the
 shared theme renderer. The installer renders them during its validation pass
-and writes them before the theme selection; `mango-theme apply` refreshes the
-same files later.
+and writes them before the theme selection; `mango theme set` refreshes the
+same files later from the installed runtime.
 
 Rendered paths are inserted into Rofi, Kitty, and Mango syntax without shell
 quoting. The installer therefore accepts only `[A-Za-z0-9._/+-]` in a rendered
@@ -134,8 +134,9 @@ python scripts/install.py --profile standalone --root /tmp/mango-test
 
 `--root` writes only under `<root>/config`, `<root>/data`, `<root>/state`, and
 `<root>/cache`; the current installer writes application config only, so
-state/data/cache remain absent. Installation order is installer entrypoints,
-then the four generated theme outputs, then `mango/theme.toml` last. Missing
+state/data/cache remain absent. Installation order is installer entrypoints
+(including the `mango/cli` runtime), then the five generated theme outputs,
+then `mango/theme.toml` last. Missing
 selection defaults to Monochrome; an existing selection is preserved unless
 `--theme` is supplied. Material You needs `--wallpaper` or a previously stored
 wallpaper path.
@@ -182,13 +183,18 @@ keeping the i3 installation intact:
    above. Inspect `$test_root/config/mango/config.conf`, `launch.conf`,
    `$test_root/config/rofi/mango.rasi`, and
    `$test_root/config/kitty/mango.conf`; do not copy them to `~/.config`.
-2. The installer already wrote the four generated colour files and
-   `$test_root/config/mango/theme.toml`. Optionally verify a theme refresh with
-   `XDG_CONFIG_HOME="$test_root/config" XDG_STATE_HOME="$test_root/state" \
+2. The installer already wrote the five generated colour files,
+   `$test_root/config/mango/theme.toml`, and the installed
+   `$test_root/config/mango/cli` runtime. Optionally verify a theme refresh
+   with:
+   ```sh
+   XDG_CONFIG_HOME="$test_root/config" XDG_STATE_HOME="$test_root/state" \
    XDG_DATA_HOME="$test_root/data" XDG_CACHE_HOME="$test_root/cache" \
-   python scripts/mango-theme.py apply --profile coexist`. The theme writes
-   ordinary app config files only and creates no ownership record,
-   transaction directory, or XDG state.
+   "$test_root/config/mango/cli/mango" theme set Catppuccin
+   ```
+   The theme writes ordinary app config files only and creates no ownership
+   record, transaction directory, or XDG state. It reads the profile from
+   `$test_root/config/mango/theme.toml`.
 3. Create a temporary per-user session descriptor at
    `~/.local/share/wayland-sessions/mango-dotfiles-test.desktop` with:
 

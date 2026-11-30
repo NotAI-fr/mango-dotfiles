@@ -97,10 +97,15 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
 - The active theme and optional wallpaper reference live in the ordinary
   `$XDG_CONFIG_HOME/mango/theme.toml` file. Wallpaper images remain user-owned
   and are referenced, not copied.
-- Theme runtime code stays in this Git repository under `scripts/`; do not copy
-  it into `~/.local/share` or another install location. No canonical-palette
-  snapshot, selection JSON, ownership index, or transaction directory is kept
-  in `$XDG_STATE_HOME`.
+- Runtime commands and helper modules are installed as ordinary files under
+  `$XDG_CONFIG_HOME/mango/cli`. Their version-controlled sources stay under
+  `scripts/` and the installer copies them, with the runtime manifest, palettes,
+  and the five used templates, into that tree. Never execute the installed
+  command from the Git checkout, never symlink it to the checkout, and never
+  install it into `~/.local/bin` or `~/.local/share`. The installed runtime is
+  self-contained and creates no persistent management state. No
+  canonical-palette snapshot, selection JSON, ownership index, or transaction
+  directory is kept in `$XDG_STATE_HOME`.
 
 ## Packages and safety
 

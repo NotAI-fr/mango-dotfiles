@@ -11,7 +11,7 @@ project-owned top-level directories are:
 | `profiles/` | Sole source of truth for profile definitions, the per-file installation map, and package catalog. |
 | `config/` | Maintained application configuration sources for Mango, Waybar, and profile-aware Rofi/Kitty entry points. |
 | `themes/` | Canonical palette schema and inputs, Matugen adapter settings, and the single application template tree. |
-| `scripts/` | One-time installer, app validators, `mango-theme.py`, and shared theme/config libraries. |
+| `scripts/` | One-time installer, app validators, developer `mango-theme.py`, installed runtime sources (`mango`, `lib/theme_switcher.py`), and shared theme/config libraries. |
 | `tests/` | Non-destructive checks, including disposable-root installation tests. |
 | `docs/` | Architecture, decisions, research sources, and verification records. |
 
@@ -181,9 +181,11 @@ after conflict review and backup.
 There is exactly one application template tree at `themes/templates/apps/`
 and one renderer in `scripts/lib/theme.py`. Static inputs and normalized
 Matugen output validate against `themes/palette.schema.json` before passing
-through the same renderer. The implementation and palette details are
-documented in [the canonical theme guide](theme-system.md). Generated files
-are rendered to explicit manifest destinations and never into Git.
+through the same renderer. `scripts/lib/theme_switcher.py` is the user-facing
+selection layer; it calls that renderer rather than duplicating any palette or
+app logic. The implementation and palette details are documented in
+[the canonical theme guide](theme-system.md). Generated files are rendered to
+explicit manifest destinations and never into Git.
 
 ### Canonical palette and output locations
 
@@ -238,8 +240,10 @@ and is not used for this requirement.
 Theme selection and an optional wallpaper reference live in the ordinary
 `~/.config/mango/theme.toml` file. Wallpaper images remain wherever the user
 stores them; the selection records a path. Setting wallpaper and selecting a
-theme are separate actions. No canonical-palette snapshot, selection JSON,
-ownership index, or transaction history is stored in XDG state.
+theme are separate actions: `mango theme set Material-You` uses the wallpaper
+path already in `theme.toml` and reports a clear error when none is recorded.
+No canonical-palette snapshot, selection JSON, ownership index, or transaction
+history is stored in XDG state.
 
 ## Package architecture
 
@@ -285,7 +289,7 @@ framework. It consumes a profile and the file map, then:
    conflict stops the whole install before a write; `--force` is the only way
    to overwrite declared installer targets. Generated theme files are
    intentionally refreshed rather than conflict-checked.
-4. Writes installer entrypoints, then refreshes the four generated theme
+4. Writes installer entrypoints, then refreshes the five generated theme
    outputs, then writes the ordinary theme selection file last.
 5. Creates no persistent ownership index, transaction history, rollback
    archive, backup folder, or Mango Dotfiles XDG state directory.
@@ -302,15 +306,22 @@ rejected before writes. The read-only coexist Kitty user include is the sole
 exception: a final symlink to a regular file is accepted, including a dotfiles
 target outside the XDG root; dangling symlinks, directories, and symlinked
 ancestors are rejected. Theme rendering uses the same config-only destination
-checks and writes only Mango, Waybar, Rofi, and Kitty outputs. Dry-run performs
-all checks and reports the plan without creating directories or files.
+checks and writes only Mango, Waybar, Rofi, Kitty, and SwayNC outputs. Dry-run
+performs all checks and reports the plan without creating directories or files.
 
 ## Scripts
 
-When implemented, user-facing wallpaper, recording, clipboard, and utility
-commands live under `scripts/` and share code through `scripts/lib/`. Scripts
-check their dependencies, accept explicit paths/options, and do not own app
-config. Keep the script set small and use native compositor/app functions first.
+User-facing commands are versioned under `scripts/` and share code through
+`scripts/lib/`. The installer copies the current Mango command, `lib/`,
+the manifest, palettes, and the five used templates into
+`$XDG_CONFIG_HOME/mango/cli`; the installed command resolves that tree, never
+the Git checkout. `scripts/mango theme list|set|pick` drives the existing
+renderer, with Material You reading the selected wallpaper and the best-effort
+reloads documented in the theme guide. The developer `mango-theme.py` remains
+checkout-only. Future wallpaper, recording, clipboard, and utility commands
+should follow the same installed-runtime pattern. Scripts check their
+dependencies, accept explicit paths/options, and do not own app config. Keep the
+script set small and use native compositor/app functions first.
 
 ## Current research and verification
 

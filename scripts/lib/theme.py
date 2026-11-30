@@ -8,6 +8,7 @@ import tomllib
 from pathlib import Path
 
 from .config import (
+    REPO,
     ConfigError,
     atomic_write,
     checked_destination,
@@ -16,7 +17,7 @@ from .config import (
     xdg_roots,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = REPO
 THEMES = {"monochrome": "Monochrome", "catppuccin": "Catppuccin", "gruvbox": "Gruvbox", "material_you": "Material You"}
 COLOR_ROLES = tuple("primary on_primary primary_container on_primary_container secondary on_secondary secondary_container on_secondary_container tertiary on_tertiary tertiary_container on_tertiary_container error on_error error_container on_error_container surface on_surface on_surface_variant surface_container_low surface_container surface_container_high surface_container_highest outline outline_variant shadow scrim hover on_hover success on_success warning on_warning info on_info muted".split())
 OPACITY_ROLES = ("panel", "floating_surface", "overlay", "shadow", "disabled_content")
@@ -355,7 +356,7 @@ def generated_outputs(palette: dict, profile: str, env=None, manifest: dict | No
         try:
             source.relative_to(ROOT)
         except ValueError as exc:
-            raise ThemeError(f"theme source escapes the repository: {entry['source']}") from exc
+            raise ThemeError(f"theme source escapes the installation root: {entry['source']}") from exc
         if not source.is_file():
             raise ThemeError(f"manifest renderer source is missing: {source}")
         target = resolve_destination(uri, roots)

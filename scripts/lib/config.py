@@ -1,4 +1,4 @@
-"""Minimal manifest, XDG path, and atomic-write helpers for the one-time installer."""
+"""Minimal manifest, XDG path, and atomic-write helpers for the installer and CLI."""
 from __future__ import annotations
 
 import os
@@ -10,7 +10,16 @@ from pathlib import Path, PurePosixPath
 import yaml
 
 
-REPO = Path(__file__).resolve().parents[2]
+def _installation_root() -> Path:
+    """Find the source root in Git or the installed ~/.config/mango/cli tree."""
+    module = Path(__file__).resolve()
+    for candidate in (module.parents[1], module.parents[2]):
+        if (candidate / "profiles" / "deployment-map.yaml").is_file():
+            return candidate
+    return module.parents[2]
+
+
+REPO = _installation_root()
 MANIFEST = REPO / "profiles" / "deployment-map.yaml"
 URI_RE = re.compile(r"^(xdg_config|xdg_data|xdg_state|xdg_cache)://(.+)$")
 
