@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,6 +16,8 @@ REPO = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("mango_deploy", REPO / "scripts/mango-deploy.py")
 deploy = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(deploy)
+sys.path.insert(0, str(REPO / "scripts"))
+import lib.theme as theme  # noqa: E402
 
 
 class MangoDeployPrototypeTests(unittest.TestCase):
@@ -59,7 +62,15 @@ class MangoDeployPrototypeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mango-plan-") as tmp:
             root = Path(tmp) / "sandbox"
             plan = deploy.make_plan("coexist", root)
-            self.assertEqual(len(plan), 5)
+            self.assertEqual(len(plan), 7)
+            self.assertEqual(
+                {entry["id"] for entry, _, _, _ in plan},
+                {
+                    "mango-main-config", "mango-settings", "mango-layout",
+                    "mango-keybinds", "mango-profile-launch-include",
+                    "rofi-entrypoint", "kitty-entrypoint",
+                },
+            )
             self.assertFalse(root.exists())
 
     def test_profiles_render_launch_commands_differently(self):
@@ -81,14 +92,141 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             self.assertNotIn("--config", standalone)
             self.assertNotIn("-config", standalone)
 
-    def test_apply_copies_only_declared_mango_files_and_tracks_hashes(self):
+    def test_app_entrypoints_render_profile_paths_and_preserve_user_configs(self):
+        with tempfile.TemporaryDirectory(prefix="mango-apps-coexist-") as tmp:
+            root = Path(tmp) / "sandbox"
+            (root / "config/rofi").mkdir(parents=True)
+            (root / "config/rofi/config.rasi").write_text("/* user rofi */\n")
+            (root / "config/kitty").mkdir(parents=True)
+            (root / "config/kitty/kitty.conf").write_text("# user kitty\nfont_size 11\n")
+            deploy.apply_plan("coexist", root)
+            rofi = (root / "config/rofi/mango.rasi").read_text()
+            kitty = (root / "config/kitty/mango.conf").read_text()
+            launch = (root / "config/mango/launch.conf").read_text()
+            self.assertIn(f'@import "{root}/config/rofi/mango-generated/colors.rasi"', rofi)
+            self.assertIn(f"include {root}/config/kitty/kitty.conf", kitty)
+            self.assertIn(f"include {root}/config/kitty/mango-generated/colors.conf", kitty)
+            for rendered in (rofi, kitty, launch):
+                self.assertNotRegex(rendered, r"@[A-Z][A-Z0-9_]*@")
+                self.assertNotIn("{{", rendered)
+                self.assertNotIn("xdg_config://", rendered)
+            self.assertEqual((root / "config/rofi/config.rasi").read_text(), "/* user rofi */\n")
+            self.assertEqual((root / "config/kitty/kitty.conf").read_text(), "# user kitty\nfont_size 11\n")
+            rofi_target = Path(re.search(r"-config (\S+)", launch).group(1))
+            kitty_target = Path(re.search(r"--config (\S+)", launch).group(1))
+            self.assertEqual(rofi_target, root / "config/rofi/mango.rasi")
+            self.assertEqual(kitty_target, root / "config/kitty/mango.conf")
+            self.assertTrue(rofi_target.is_file())
+            self.assertTrue(kitty_target.is_file())
+            ownership = json.loads((root / "state/mango-dotfiles/installer/ownership.json").read_text())
+            self.assertNotIn("xdg_config://rofi/config.rasi", ownership["files"])
+            self.assertNotIn("xdg_config://kitty/kitty.conf", ownership["files"])
+
+        with tempfile.TemporaryDirectory(prefix="mango-apps-standalone-") as tmp:
+            root = Path(tmp) / "sandbox"
+            deploy.apply_plan("standalone", root)
+            rofi = (root / "config/rofi/config.rasi").read_text()
+            kitty = (root / "config/kitty/kitty.conf").read_text()
+            launch = (root / "config/mango/launch.conf").read_text()
+            self.assertIn(f'@import "{root}/config/rofi/generated/colors.rasi"', rofi)
+            self.assertIn("# Fresh standalone config; color overrides follow.", kitty)
+            self.assertIn(f"include {root}/config/kitty/generated/colors.conf", kitty)
+            self.assertIn("spawn,rofi -show drun", launch)
+            self.assertIn("spawn,kitty", launch)
+            self.assertNotIn("-config", launch)
+            self.assertNotIn("--config", launch)
+            for rendered in (rofi, kitty, launch):
+                self.assertNotRegex(rendered, r"@[A-Z][A-Z0-9_]*@")
+                self.assertNotIn("{{", rendered)
+                self.assertNotIn("xdg_config://", rendered)
+
+    def test_shared_theme_renderer_resolves_app_colour_imports(self):
+        palette = theme.load_palette(REPO / "themes/palettes/monochrome.toml")
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory(prefix=f"mango-colors-{profile}-") as tmp:
+                root = Path(tmp) / "sandbox"
+                if profile == "coexist":
+                    (root / "config/kitty").mkdir(parents=True)
+                    (root / "config/kitty/kitty.conf").write_text("# user kitty\nfont_size 11\n")
+                deploy.apply_plan(profile, root)
+                env = {
+                    "HOME": str(root / "home"),
+                    "XDG_CONFIG_HOME": str(root / "config"),
+                    "XDG_DATA_HOME": str(root / "data"),
+                    "XDG_STATE_HOME": str(root / "state"),
+                    "XDG_CACHE_HOME": str(root / "cache"),
+                }
+                outputs, ownership, transactions, uris = theme.generated_outputs(palette, profile, env)
+                theme.apply_outputs(outputs, ownership, transactions, uris=uris, theme=palette["theme"], profile=profile)
+                rofi_relative = "mango-generated/colors.rasi" if profile == "coexist" else "generated/colors.rasi"
+                kitty_relative = "mango-generated/colors.conf" if profile == "coexist" else "generated/colors.conf"
+                rofi_colors = root / "config/rofi" / rofi_relative
+                kitty_colors = root / "config/kitty" / kitty_relative
+                for generated in (rofi_colors, kitty_colors):
+                    text = generated.read_text()
+                    self.assertIn(palette["colors"]["surface"], text)
+                    self.assertNotIn("{{", text)
+                    self.assertNotIn("}}", text)
+                rofi_entry = (root / "config/rofi" / ("mango.rasi" if profile == "coexist" else "config.rasi")).read_text()
+                kitty_entry = (root / "config/kitty" / ("mango.conf" if profile == "coexist" else "kitty.conf")).read_text()
+                imports = re.findall(r'@import "([^"]+)"', rofi_entry)
+                self.assertEqual(imports, [str(rofi_colors)])
+                includes = re.findall(r"^include (.+)$", kitty_entry, re.MULTILINE)
+                expected = [str(kitty_colors)]
+                if profile == "coexist":
+                    expected.insert(0, str(root / "config/kitty/kitty.conf"))
+                self.assertEqual(includes, expected)
+                for imported in imports + includes:
+                    self.assertTrue(Path(imported).is_file(), imported)
+                installer = json.loads((root / "state/mango-dotfiles/installer/ownership.json").read_text())
+                theme_record = json.loads((root / "state/mango-dotfiles/theme/ownership.json").read_text())
+                installer_uris = {f"xdg_config://rofi/{'mango.rasi' if profile == 'coexist' else 'config.rasi'}",
+                                  f"xdg_config://kitty/{'mango.conf' if profile == 'coexist' else 'kitty.conf'}"}
+                theme_paths = {str(rofi_colors), str(kitty_colors)}
+                self.assertTrue(installer_uris.issubset(installer["files"]))
+                self.assertTrue(theme_paths.issubset(theme_record["files"]))
+                self.assertTrue(installer_uris.isdisjoint(theme_record["files"]))
+                self.assertTrue(theme_paths.isdisjoint(installer["files"]))
+
+    def test_mango_deployment_rejects_unbacked_targets_and_theme_owned_entries(self):
+        with tempfile.TemporaryDirectory(prefix="mango-launch-targets-") as tmp:
+            roots = deploy.root_map(Path(tmp) / "sandbox")
+            manifest = json.loads(json.dumps(deploy.load_manifest()))
+            rofi = next(entry for entry in manifest["entries"] if entry["id"] == "rofi-entrypoint")
+            rofi.pop("deployment_group")
+            with self.assertRaisesRegex(deploy.DeployError, "does not create"):
+                deploy.render_plan(manifest, "coexist", roots)
+
+            manifest = json.loads(json.dumps(deploy.load_manifest()))
+            launch = next(entry for entry in manifest["entries"] if entry["id"] == "mango-profile-launch-include")
+            launch["profile_values"]["coexist"]["rofi_dispatch"] = "spawn_shell,exec rofi -config xdg_config://rofi/missing.rasi -show drun"
+            with self.assertRaisesRegex(deploy.DeployError, "does not create"):
+                deploy.render_plan(manifest, "coexist", roots)
+
+            manifest = json.loads(json.dumps(deploy.load_manifest()))
+            rofi = next(entry for entry in manifest["entries"] if entry["id"] == "rofi-entrypoint")
+            rofi["ownership"]["record"] = "theme-index"
+            with self.assertRaisesRegex(deploy.DeployError, "installer index"):
+                deploy.render_plan(manifest, "coexist", roots)
+
+            manifest = json.loads(json.dumps(deploy.load_manifest()))
+            colors = next(entry for entry in manifest["entries"] if entry["id"] == "rofi-generated-colors")
+            colors["profiles"]["coexist"]["status"] = "source-pending"
+            with self.assertRaisesRegex(deploy.DeployError, "undeclared or unready"):
+                deploy.render_plan(manifest, "coexist", roots)
+
+    def test_apply_copies_only_declared_outputs_and_tracks_hashes(self):
         with tempfile.TemporaryDirectory(prefix="mango-apply-") as tmp:
             root = Path(tmp) / "sandbox"
             txid = deploy.apply_plan("standalone", root)
             self.assertTrue((root / "config/mango/config.conf").is_file())
             self.assertEqual(sum(p.is_file() for p in (root / "config/mango").rglob("*")), 5)
+            self.assertTrue((root / "config/rofi/config.rasi").is_file())
+            self.assertTrue((root / "config/kitty/kitty.conf").is_file())
             ownership = json.loads((root / "state/mango-dotfiles/installer/ownership.json").read_text())
-            self.assertEqual(len(ownership["files"]), 5)
+            self.assertEqual(len(ownership["files"]), 7)
+            self.assertNotIn("xdg_config://rofi/generated/colors.rasi", ownership["files"])
+            self.assertNotIn("xdg_config://kitty/generated/colors.conf", ownership["files"])
             self.assertTrue(all(item["transaction"] == txid for item in ownership["files"].values()))
             self.assertFalse(any(p.is_symlink() for p in (root / "config").rglob("*")))
 
@@ -110,6 +248,8 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             deploy.restore_transaction(txdir, deploy.root_map(root))
             self.assertEqual(target.read_text(), "preexisting user file\n")
             self.assertFalse((root / "config/mango/launch.conf").exists())
+            self.assertFalse((root / "config/rofi/mango.rasi").exists())
+            self.assertFalse((root / "config/kitty/mango.conf").exists())
             self.assertFalse((root / "state/mango-dotfiles/installer/ownership.json").exists())
 
     def test_user_modification_is_detected_and_not_overwritten(self):

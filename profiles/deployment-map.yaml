@@ -269,6 +269,7 @@ entries:
   - id: rofi-entrypoint
     source: config/rofi/config.rasi.in
     file_type: rendered
+    deployment_group: mango_configuration
     ownership: { manager: mango-dotfiles, record: installer-index }
     expected_permissions: "0644"
     user_mutable: false
@@ -295,6 +296,7 @@ entries:
   - id: kitty-entrypoint
     source: config/kitty/kitty.conf.in
     file_type: rendered
+    deployment_group: mango_configuration
     ownership: { manager: mango-dotfiles, record: installer-index }
     expected_permissions: "0644"
     user_mutable: false

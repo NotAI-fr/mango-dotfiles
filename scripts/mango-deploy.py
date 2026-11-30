@@ -31,6 +31,7 @@ from lib.deploy_state import (  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 GROUP = "mango_configuration"
 TOKEN_RE = re.compile(r"@([A-Z][A-Z0-9_]*)@")
+URI_REFERENCE_RE = re.compile(r"xdg_(?:config|data|state|cache)://[^\s'\"]+")
 
 
 def sha256(data: bytes) -> str:
@@ -75,6 +76,8 @@ def mango_entries(manifest: dict, profile: str) -> list[dict]:
         if entry["source"] in sources:
             raise DeployError(f"duplicate Mango source {entry['source']}")
         sources.add(entry["source"])
+        if entry["ownership"].get("record") != "installer-index":
+            raise DeployError(f"{entry['id']} is not owned by the installer index")
         spec = entry["profiles"].get(profile)
         if not spec or spec.get("status") != "ready":
             raise DeployError(f"{entry['id']} is not ready for profile {profile}")
@@ -86,43 +89,118 @@ def mango_entries(manifest: dict, profile: str) -> list[dict]:
     return entries
 
 
-def render_entry(entry: dict, profile: str, roots: dict[str, Path]) -> bytes:
+def ready_destinations(manifest: dict, profile: str) -> set[str]:
+    destinations = set()
+    for entry in manifest["entries"]:
+        spec = entry.get("profiles", {}).get(profile, {})
+        destination = spec.get("destination")
+        if spec.get("status") == "ready" and destination:
+            destinations.add(destination)
+    return destinations
+
+
+def render_placeholder(entry_id: str, token: str, mapping: dict, roots: dict[str, Path], manifest: dict) -> str:
+    if not isinstance(mapping, dict):
+        raise DeployError(f"{entry_id}: {token} must map to a profile value")
+    if "literal" in mapping:
+        if set(mapping) != {"literal"} or not isinstance(mapping["literal"], str):
+            raise DeployError(f"{entry_id}: {token} literal must be a string and cannot declare an encoding")
+        return mapping["literal"]
+    if set(mapping) != {"destination", "encoding"}:
+        raise DeployError(f"{entry_id}: {token} must declare destination and encoding, or literal")
+    uri, encoding = mapping["destination"], mapping["encoding"]
+    if not isinstance(uri, str) or not isinstance(encoding, str):
+        raise DeployError(f"{entry_id}: {token} destination and encoding must be strings")
+    destination = checked_destination(uri, roots, manifest)
+    if encoding == "rofi-path":
+        return str(destination)
+    if encoding == "kitty-path":
+        return str(destination)
+    if encoding == "kitty-include-line":
+        return f"include {destination}"
+    raise DeployError(f"{entry_id}: unsupported render placeholder encoding {encoding}")
+
+
+def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: dict | None = None) -> bytes:
+    manifest = manifest or load_manifest()
     source = (REPO / entry["source"]).resolve()
     if not is_under(source, REPO.resolve()) or not source.is_file():
         raise DeployError(f"missing or unsafe source file: {entry['source']}")
     data = source.read_bytes()
     if entry["file_type"] == "maintained":
         return data
-    if entry["id"] != "mango-profile-launch-include":
-        raise DeployError(f"unsupported rendered Mango entry: {entry['id']}")
+    if entry["file_type"] != "rendered":
+        raise DeployError(f"unsupported Mango file type: {entry['file_type']}")
     text = data.decode("utf-8")
     values = entry.get("profile_values", {}).get(profile)
-    if not isinstance(values, dict):
-        raise DeployError(f"no launch values declared for profile {profile}")
-    for key, value in values.items():
-        if not isinstance(value, str):
-            raise DeployError(f"invalid rendered value {key}")
+    if values is not None:
+        if not isinstance(values, dict):
+            raise DeployError(f"invalid profile values for {entry['id']}")
+        for key, value in values.items():
+            if not isinstance(value, str):
+                raise DeployError(f"invalid rendered value {key}")
 
-        def replace_uri(match: re.Match[str]) -> str:
-            resolved = resolve_uri(match.group(0), roots)
-            return shlex.quote(str(resolved))
+            def replace_uri(match: re.Match[str]) -> str:
+                resolved = resolve_uri(match.group(0), roots)
+                return shlex.quote(str(resolved))
 
-        value = re.sub(r"xdg_(?:config|data|state|cache)://[^\s]+", replace_uri, value)
-        text = text.replace(f"@{key.upper()}@", value)
+            value = re.sub(r"xdg_(?:config|data|state|cache)://[^\s]+", replace_uri, value)
+            text = text.replace(f"@{key.upper()}@", value)
+    placeholders = entry.get("render_placeholders", {})
+    if not isinstance(placeholders, dict):
+        raise DeployError(f"invalid placeholder declarations for {entry['id']}")
+    for token, spec in placeholders.items():
+        if not isinstance(spec, dict):
+            raise DeployError(f"{entry['id']}: invalid declaration for {token}")
+        mapping = spec.get(profile)
+        if mapping is None:
+            raise DeployError(f"{entry['id']}: no {token} value for profile {profile}")
+        if token not in text:
+            raise DeployError(f"{entry['id']}: placeholder {token} does not occur in its source")
+        text = text.replace(token, render_placeholder(entry["id"], token, mapping, roots, manifest))
     unresolved = TOKEN_RE.findall(text)
     if unresolved:
-        raise DeployError(f"unresolved launch template tokens: {unresolved}")
+        raise DeployError(f"unresolved rendered template tokens: {unresolved}")
+    if "{{" in text or "}}" in text:
+        raise DeployError(f"{entry['id']}: colour placeholders must be rendered by the theme renderer")
     return text.encode("utf-8")
 
 
 def render_plan(manifest: dict, profile: str, roots: dict[str, Path]) -> list[tuple[dict, str, Path, bytes]]:
+    entries = mango_entries(manifest, profile)
+    ready = ready_destinations(manifest, profile)
+    for entry in entries:
+        values = entry.get("profile_values", {}).get(profile, {})
+        if not isinstance(values, dict):
+            raise DeployError(f"invalid profile values for {entry['id']}")
+        placeholders = entry.get("render_placeholders", {})
+        if not isinstance(placeholders, dict):
+            raise DeployError(f"invalid placeholder declarations for {entry['id']}")
+        for token, spec in placeholders.items():
+            if not isinstance(spec, dict):
+                raise DeployError(f"{entry['id']}: invalid declaration for {token}")
+            mapping = spec.get(profile)
+            if not isinstance(mapping, dict):
+                raise DeployError(f"{entry['id']}: no {token} value for profile {profile}")
+            encoding = mapping.get("encoding")
+            destination = mapping.get("destination")
+            if isinstance(encoding, str) and encoding in {"rofi-path", "kitty-path"}:
+                if not isinstance(destination, str) or destination not in ready:
+                    raise DeployError(f"{entry['id']} placeholder {token} references an undeclared or unready destination: {destination}")
     plan = []
-    for entry in mango_entries(manifest, profile):
+    for entry in entries:
         spec = entry["profiles"][profile]
         dest_uri = spec["destination"]
         dest = checked_destination(dest_uri, roots, manifest)
-        content = render_entry(entry, profile, roots)
+        content = render_entry(entry, profile, roots, manifest)
         plan.append((entry, dest_uri, dest, content))
+    planned = {uri for _, uri, _, _ in plan}
+    for entry in entries:
+        values = entry.get("profile_values", {}).get(profile, {})
+        for value in values.values():
+            for reference in URI_REFERENCE_RE.findall(value):
+                if reference not in planned:
+                    raise DeployError(f"{entry['id']} references a destination this deployment does not create: {reference}")
     return plan
 
 

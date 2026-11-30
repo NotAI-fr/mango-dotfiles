@@ -190,14 +190,18 @@ and command source remain shared. Mango documents source imports, optional
 imports, path forms, and variable sharing across imported files; parser-check
 the actual include chain before deployment.
 
-Task 002 implements maintained sources at `config/mango/config.conf`,
+The maintained Mango sources are `config/mango/config.conf`,
 `config/mango/config.d/{settings,layout,keybinds}.conf`, and
 `config/mango/launch.conf.in`. They map to `xdg_config://mango/` and are copied
 individually by the prototype. Both profiles use the same main config and
-components; only `launch.conf` is rendered from manifest profile values.
-Coexist renders explicit named Kitty/Rofi paths. Standalone renders plain
-`kitty` and `rofi` invocations. The prototype permits mutation only in a
-dedicated temporary root; it refuses live-home roots.
+components; `launch.conf` is rendered from manifest profile values, and the
+Rofi/Kitty entrypoint templates are rendered from manifest profile
+placeholders. Coexist deploys explicit named `rofi/mango.rasi` and
+`kitty/mango.conf` files and points its launch commands at them; standalone
+deploys the conventional `rofi/config.rasi` and `kitty/kitty.conf` and renders
+plain `rofi` and `kitty` invocations. The entrypoints are installer-owned;
+the imported color snippets are theme-owned outputs. The prototype permits
+mutation only in a dedicated temporary root; it refuses live-home roots.
 
 The project-validated baseline is Mango 0.19.5 or newer. The installed
 0.19.5 parser accepts both profile import chains with

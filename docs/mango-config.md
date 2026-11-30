@@ -1,4 +1,4 @@
-# First Mango configuration slice
+# Mango configuration and profile entrypoints
 
 ## Sources and profile output
 
@@ -14,12 +14,22 @@ The maintained files are:
 
 `profiles/deployment-map.yaml` is authoritative. Both profiles copy the four
 maintained files individually into `xdg_config://mango/`; the launch template is
-rendered into `xdg_config://mango/launch.conf`. Coexist command values specify
+rendered into `xdg_config://mango/launch.conf`. The same deployment group
+renders the profile-aware application entrypoints from
+`config/rofi/config.rasi.in` and `config/kitty/kitty.conf.in`:
+
+- coexist: `rofi/mango.rasi` and `kitty/mango.conf`;
+- standalone: `rofi/config.rasi` and `kitty/kitty.conf`.
+
+Coexist command values specify
 `rofi -config <resolved-XDG-config>/rofi/mango.rasi` and
 `kitty --config <resolved-XDG-config>/kitty/mango.conf`. Standalone uses plain
 `rofi -show drun` and `kitty`, leaving normal configuration discovery intact.
-The application files referenced by coexist launch commands are not part of
-this Mango-only slice and must exist before those bindings can be exercised.
+Coexist never writes `rofi/config.rasi` or `kitty/kitty.conf`; its Kitty
+entrypoint includes the existing user `kitty.conf` first and then the generated
+colour snippet. The Rofi and Kitty `colors.*.in` snippets are outputs of the
+shared theme renderer, applied by `mango-theme apply`, not by the Mango
+deployer.
 
 ## Core compositor settings
 
@@ -97,12 +107,14 @@ zero status for some parser errors, so diagnostics are inspected as well.
 `mango_configuration`. It resolves XDG roots from environment variables for
 read-only planning; mutating actions require `--root` under the system
 temporary directory and refuse roots inside the home directory. It copies
-files, renders the launch include from manifest values, records SHA-256 hashes
-and ownership, refuses changed/unowned destinations unless explicit conflict
-replacement is requested, snapshots prior files and ownership per transaction,
-and supports transaction rollback. Protected namespaces come from the
-manifest. It never deploys directory trees, deletes unrelated files, or uses
-`rsync --delete`.
+maintained files, renders the launch include from manifest values, and renders
+Rofi/Kitty entrypoint placeholders to resolved XDG config paths. It records
+SHA-256 hashes and installer ownership, refuses changed/unowned destinations
+unless explicit conflict replacement is requested, snapshots prior files and
+ownership per transaction, and supports transaction rollback. Theme colour
+snippets remain in the separate theme-index ownership record and transaction
+root. Protected namespaces come from the manifest. It never deploys directory
+trees, deletes unrelated files, or uses `rsync --delete`.
 
 Example disposable validation:
 
@@ -126,11 +138,14 @@ keeping the i3 installation intact:
 
 1. From the repository, create a temp root and apply the coexist profile as
    above. Save the printed transaction ID. Inspect
-   `$test_root/config/mango/config.conf` and `launch.conf`; do not copy them to
-   `~/.config`.
-2. Before testing Rofi or Kitty launch bindings, make sure the explicit named
-   app configs exist and are valid. This Mango-only milestone does not create
-   those application configs.
+   `$test_root/config/mango/config.conf`, `launch.conf`,
+   `$test_root/config/rofi/mango.rasi`, and
+   `$test_root/config/kitty/mango.conf`; do not copy them to `~/.config`.
+2. Point `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME`, and
+   `XDG_CACHE_HOME` at `$test_root` subdirectories, then run
+   `mango-theme apply --profile coexist` so the generated Rofi/Kitty colour
+   imports resolve. The installer ownership and theme ownership remain
+   separate transactions.
 3. Create a temporary per-user session descriptor at
    `~/.local/share/wayland-sessions/mango-dotfiles-test.desktop` with:
 
@@ -147,14 +162,15 @@ keeping the i3 installation intact:
 4. Save work and log out of i3 normally. At the display manager, choose
    “Mango Dotfiles Test” and log in. Do not launch a nested Mango compositor
    from i3 or start/stop shared user services to simulate a session.
-5. Test Super+1…5, Super+Shift+1…5, Super+Space, and Super+Enter (the last two
-   only after their application configs are ready). Confirm the five numbered
-   tags remain available when empty and dwindle is active. Super+Tab opens the native workspace overview; verify all five previews
-   remain visible while empty, and test selection and window dragging.
+5. Test Super+1…5, Super+Shift+1…5, Super+Space, and Super+Enter against the
+   rendered Rofi and Kitty entrypoints. Confirm the five numbered tags remain
+   available when empty and dwindle is active. Super+Tab opens the native
+   workspace overview; verify all five previews remain visible while empty, and
+   test selection and window dragging.
 6. Log out of Mango normally and select the existing i3 session at the display
-   manager. After returning to i3, remove only the temporary session descriptor
-   and return to i3. Before removing the temp directory, run the prototype rollback
-   command with the saved transaction ID. Then remove the temporary root.
+   manager. After returning to i3, remove only the temporary session descriptor.
+   Before removing the temp directory, run the installer and theme rollback
+   commands with their saved transaction IDs. Then remove the temporary root.
 
 The current sandbox cannot inspect the active user systemd/D-Bus session; its
 read-only `systemctl --user status mango-session.target` probe was denied by
