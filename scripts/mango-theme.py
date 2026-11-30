@@ -38,11 +38,11 @@ def main() -> int:
             if args.wallpaper:
                 parser.error("--wallpaper is only valid for material_you")
             palette = load_palette(ROOT / "themes/palettes" / f"{args.theme}.toml")
-        outputs, ownership, transactions = generated_outputs(
+        outputs, ownership, transactions, uris = generated_outputs(
             palette, args.profile,
             wallpaper_ref=args.wallpaper if args.theme == "material_you" else None,
         )
-        paths = apply_outputs(outputs, ownership, transactions, dry_run=args.dry_run)
+        paths = apply_outputs(outputs, ownership, transactions, uris=uris, theme=args.theme, profile=args.profile, dry_run=args.dry_run)
         for path in paths:
             print(("would write " if args.dry_run else "wrote ") + str(path))
         print(f"Theme {args.theme} rendered for {args.profile}" + (" (dry run)" if args.dry_run else ""))

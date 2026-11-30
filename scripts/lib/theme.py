@@ -185,14 +185,20 @@ def xdg_roots(env=None) -> dict[str, Path]:
             "xdg_cache": Path(env.get("XDG_CACHE_HOME", home / ".cache")).expanduser()}
 
 
-def resolve_destination(uri: str, roots: dict[str, Path]) -> Path:
+def parse_destination_uri(uri: str) -> tuple[str, Path]:
+    """Validate a canonical XDG destination URI; return its (root name, relative path)."""
     match = re.fullmatch(r"(xdg_config|xdg_data|xdg_state|xdg_cache)://([^/].*)", uri)
     if not match or ".." in Path(match.group(2)).parts:
         raise ThemeError(f"unsafe or unsupported destination URI: {uri}")
-    root = roots[match.group(1)].expanduser().resolve()
     relative = Path(match.group(2))
     if match.group(1) == "xdg_config" and relative.parts[0] in {"i3", "polybar", "picom", "dunst"}:
         raise ThemeError(f"destination is inside protected configuration namespace: {uri}")
+    return match.group(1), relative
+
+
+def resolve_destination(uri: str, roots: dict[str, Path]) -> Path:
+    root_name, relative = parse_destination_uri(uri)
+    root = roots[root_name].expanduser().resolve()
     path = root / relative
     if path.exists() and path.is_symlink():
         raise ThemeError(f"refusing symlink destination: {path}")
@@ -257,7 +263,7 @@ def run_matugen(wallpaper: Path, binary="matugen") -> dict:
     return matugen_palette(result.stdout)
 
 
-def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path | None = None, manifest: dict | None = None) -> tuple[dict[Path, bytes], Path, Path]:
+def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path | None = None, manifest: dict | None = None) -> tuple[dict[Path, bytes], Path, Path, dict[Path, str]]:
     if profile not in ("coexist", "standalone"):
         raise ThemeError("profile must be coexist or standalone")
     validate_palette(palette)
@@ -265,6 +271,7 @@ def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path
     roots = xdg_roots(env)
     ownership_path, transactions_root = theme_record_paths(roots, manifest)
     outputs = {}
+    uris = {}
     for entry in manifest["entries"]:
         ownership_spec = entry.get("ownership", {})
         if ownership_spec.get("manager") != THEME_MANAGER:
@@ -284,11 +291,16 @@ def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path
         if target in outputs:
             raise ThemeError(f"duplicate renderer destination: {target}")
         outputs[target] = render_template(source.read_text(encoding="utf-8"), palette).encode()
-    palette_target = resolve_destination("xdg_state://mango-dotfiles/theme/current-palette.toml", roots)
+        uris[target] = uri
+    palette_uri = "xdg_state://mango-dotfiles/theme/current-palette.toml"
+    palette_target = resolve_destination(palette_uri, roots)
     outputs[palette_target] = serialize_palette(palette).encode()
-    state_target = resolve_destination("xdg_state://mango-dotfiles/theme/selection.json", roots)
+    uris[palette_target] = palette_uri
+    state_uri = "xdg_state://mango-dotfiles/theme/selection.json"
+    state_target = resolve_destination(state_uri, roots)
     outputs[state_target] = serialize_selection(palette["theme"], wallpaper_ref).encode()
-    return outputs, ownership_path, transactions_root
+    uris[state_target] = state_uri
+    return outputs, ownership_path, transactions_root, uris
 
 
 TRANSACTION_VERSION = 1
@@ -306,7 +318,13 @@ def _transaction_bytes(transaction: dict) -> bytes:
     return json.dumps(transaction, indent=2).encode()
 
 
-def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions_root: Path, dry_run=False, theme=None, profile=None) -> list[Path]:
+def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions_root: Path, *, uris: dict[Path, str], theme: str, profile: str, dry_run=False) -> list[Path]:
+    if theme not in THEMES or profile not in ("coexist", "standalone"):
+        raise ThemeError("transaction requires a supported theme and profile")
+    if set(uris) != set(outputs):
+        raise ThemeError("destination URIs must match rendered outputs exactly")
+    for uri in uris.values():
+        parse_destination_uri(uri)
     if ownership_path.is_symlink():
         raise ThemeError(f"refusing symlink ownership record: {ownership_path}")
     try:
@@ -331,18 +349,20 @@ def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions
     if index_snapshot is not None:
         atomic_write(index_snapshot, prior_index_bytes, 0o600)
     destinations = []
+    modes = {}
     for index, (path, content) in enumerate(outputs.items()):
         existed = path.exists()
         private_state = path.name in {"current-palette.toml", "selection.json", "ownership.json"}
+        modes[path] = 0o600 if private_state else 0o644
         entry = {
-            "uri": path.as_uri(),
+            "uri": uris[path],
             "path": str(path),
             "existed": existed,
             "backup": f"{index:03d}.backup" if existed else None,
             "previous_sha256": None,
             "previous_mode": None,
             "deployed_sha256": _sha256(content),
-            "deployed_mode": _mode_text(0o600 if private_state else 0o644),
+            "deployed_mode": None,
         }
         if existed:
             entry["previous_sha256"] = _sha256(path.read_bytes())
@@ -373,10 +393,10 @@ def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions
                 shutil.copy2(entry["path"], backup)
                 backed_up.append((backup, entry["path"]))
         atomic_write(tx_root / "transaction.json", _transaction_bytes(transaction), 0o600)
-        for entry in destinations:
-            path = Path(entry["path"])
-            atomic_write(path, outputs[path], int(entry["deployed_mode"], 8))
+        for entry, (path, content) in zip(destinations, outputs.items()):
+            atomic_write(path, content, modes[path])
             written.append(entry["path"])
+            entry["deployed_mode"] = _mode_text(path.stat().st_mode)
         atomic_write(ownership_path, new_index_bytes, 0o600)
         transaction["status"] = "committed"
         transaction["committed_ownership_sha256"] = _sha256(new_index_bytes)
