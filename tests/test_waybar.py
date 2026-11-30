@@ -103,7 +103,8 @@ class WaybarConfigurationTests(unittest.TestCase):
         self.assertEqual(modules["modules-center"], ["mpd"])
         self.assertEqual(
             modules["modules-right"],
-            ["bluetooth", "wireplumber", "temperature", "clock", "tray"],
+            ["network", "bluetooth", "wireplumber", "cpu", "memory",
+             "temperature", "battery", "custom/weather", "clock", "tray"],
         )
         workspaces = modules["mango/workspaces"]
         self.assertFalse(workspaces["current-only"])
@@ -113,6 +114,26 @@ class WaybarConfigurationTests(unittest.TestCase):
         self.assertEqual(modules["mpd"]["server"], "127.0.0.1")
         self.assertEqual(modules["mpd"]["port"], 6600)
         self.assertNotIn("password", modules["mpd"])
+        self.assertEqual(modules["mpd"]["format-stopped"], "")
+        self.assertEqual(modules["mpd"]["format-disconnected"], "")
+        self.assertEqual(
+            modules["mpd"]["tooltip-format"],
+            "{artist}\n{albumArtist}\n{album} ({date})\n{title}\n{elapsedTime}/{totalTime}\n{uri}",
+        )
+        self.assertEqual(
+            modules["network"]["tooltip-format-wifi"],
+            "{essid}\n{signalStrength}% ({signalStrengthApp})\nIP {ipaddr}\nGateway {gwaddr}",
+        )
+        self.assertEqual(modules["bluetooth"]["tooltip-format-connected"], "{device_alias}")
+        for module in ("wireplumber", "cpu", "memory", "temperature", "battery", "custom/weather", "clock", "tray"):
+            self.assertIs(modules[module]["tooltip"], False, module)
+        self.assertIn("weather-tui.sh", modules["custom/weather"]["on-click"])
+        self.assertEqual(modules["custom/weather"]["exec"], "curl -s --max-time 10 'https://wttr.in/Crewe?format=%t'")
+        self.assertEqual(modules["mpd"]["on-scroll-up"], "mpc next")
+        self.assertEqual(modules["mpd"]["on-scroll-down"], "mpc prev")
+        self.assertEqual(modules["cpu"]["interval"], 10)
+        self.assertEqual(modules["memory"]["interval"], 30)
+        self.assertEqual(modules["battery"]["interval"], 60)
 
     def test_five_persistent_workspaces_back_the_native_workspace_module(self):
         layout = (REPO / "config/mango/config.d/layout.conf").read_text().splitlines()
@@ -128,11 +149,13 @@ class WaybarConfigurationTests(unittest.TestCase):
         adapter = (REPO / "themes/templates/apps/waybar/colors.css.in").read_text()
         for role in (
             "surface", "on_surface", "on_surface_variant", "outline_variant",
-            "hover", "on_hover", "surface_container",
+            "hover", "on_hover", "surface_container", "primary", "secondary",
+            "success", "error",
         ):
             self.assertIn(f"{{{{ palette.{role} }}}}", adapter)
-        for opacity in ("floating_surface", "active_indicator", "disabled_content"):
+        for opacity in ("panel_surface", "floating_surface", "active_indicator", "divider", "disabled_content"):
             self.assertIn(f"{{{{ css.{opacity} }}}}", adapter)
+        self.assertNotIn(":hover", (REPO / "config/waybar/style.css").read_text())
         self.assertIn('@import "generated/colors.css";', (REPO / "config/waybar/style.css").read_text())
         manifest = validator.manifest_entries()["waybar-generated-colors"]
         self.assertEqual(manifest["file_type"], "rendered")

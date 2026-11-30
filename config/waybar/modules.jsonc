@@ -1,65 +1,136 @@
 {
-  "modules-left": ["mango/workspaces", "mango/layout"],
-  "modules-center": ["mpd"],
-  "modules-right": ["bluetooth", "wireplumber", "temperature", "clock", "tray"],
-
+  "modules-left": [
+    "mango/workspaces",
+    "mango/layout"
+  ],
+  "modules-center": [
+    "mpd"
+  ],
+  "modules-right": [
+    "network",
+    "bluetooth",
+    "wireplumber",
+    "cpu",
+    "memory",
+    "temperature",
+    "battery",
+    "custom/weather",
+    "clock",
+    "tray"
+  ],
   "mango/workspaces": {
     "format": "{value}",
     "current-only": false,
     "hide-empty": false,
     "on-click": "activate"
   },
-
   "mango/layout": {
     "format": "{symbol}"
   },
-
   "mpd": {
     "server": "127.0.0.1",
     "port": 6600,
-    "format": "{artist} — {title}",
-    "format-paused": "Paused: {artist} — {title}",
-    "format-stopped": "MPD stopped",
-    "format-disconnected": "MPD unavailable",
-    "artist-len": 22,
-    "title-len": 32,
-    "max-length": 62,
+    "format": "󰐊 {artist} — {title}",
+    "format-paused": "󰏤 {artist} — {title}",
+    "format-stopped": "",
+    "format-disconnected": "",
+    "artist-len": 24,
+    "title-len": 36,
+    "max-length": 64,
     "interval": 5,
     "playing-interval": 2000,
-    "tooltip": true
+    "tooltip": true,
+    "tooltip-format": "{artist}\n{albumArtist}\n{album} ({date})\n{title}\n{elapsedTime}/{totalTime}\n{uri}",
+    "on-click": "mpc toggle",
+    "on-click-right": "kitty -e rmpc",
+    "on-scroll-up": "mpc next",
+    "on-scroll-down": "mpc prev"
   },
-
+  "network": {
+    "format-wifi": "󰤨",
+    "format-ethernet": "󰈀",
+    "format-linked": "󰈀",
+    "format-disconnected": "󰤭",
+    "format-disabled": "󰤭",
+    "tooltip": true,
+    "tooltip-format": "",
+    "tooltip-format-wifi": "{essid}\n{signalStrength}% ({signalStrengthApp})\nIP {ipaddr}\nGateway {gwaddr}",
+    "tooltip-format-ethernet": "",
+    "tooltip-format-disconnected": "",
+    "tooltip-format-disabled": "",
+    "on-click": "nm-connection-editor"
+  },
   "bluetooth": {
-    "format": " {status}",
-    "format-disabled": " off",
-    "format-off": " off",
-    "format-on": " on",
-    "format-connected": " {device_alias}",
-    "format-no-controller": ""
+    "format": "󰂯",
+    "format-disabled": "󰂲",
+    "format-off": "󰂲",
+    "format-on": "󰂯",
+    "format-connected": "󰂱",
+    "format-no-controller": "",
+    "tooltip": true,
+    "tooltip-format": "",
+    "tooltip-format-connected": "{device_alias}",
+    "tooltip-format-disabled": "",
+    "tooltip-format-off": "",
+    "tooltip-format-on": "",
+    "tooltip-format-no-controller": "",
+    "on-click": "blueman-manager"
   },
-
   "wireplumber": {
-    "format": " {volume}%",
-    "format-muted": " muted",
-    "format-bluetooth": " {volume}%",
-    "format-bluetooth-muted": " muted",
-    "tooltip": true
+    "format": "{icon} {volume}%",
+    "format-muted": "󰖁",
+    "format-bluetooth": "󰂯 {volume}%",
+    "format-bluetooth-muted": "󰂲",
+    "format-icons": [
+      "󰕿",
+      "󰖀",
+      "󰕾"
+    ],
+    "tooltip": false,
+    "on-click": "pavucontrol"
   },
-
-  "temperature": {
-    "format": "{temperatureC}°C",
+  "cpu": {
+    "format": "󰍛 {usage}%",
     "interval": 10,
-    "tooltip": true
+    "tooltip": false
   },
-
+  "memory": {
+    "format": "󰘚 {percentage}%",
+    "interval": 30,
+    "tooltip": false
+  },
+  "temperature": {
+    "format": "󰔏 {temperatureC}°C",
+    "format-warning": "󰸁 {temperatureC}°C",
+    "format-critical": "󰸁 {temperatureC}°C",
+    "critical-threshold": 80,
+    "interval": 10,
+    "tooltip": false
+  },
+  "battery": {
+    "format": "{icon} {capacity}%",
+    "format-icons": {
+      "default": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂"],
+      "charging": ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋"]
+    },
+    "interval": 60,
+    "tooltip": false
+  },
+  "custom/weather": {
+    "exec": "curl -s --max-time 10 'https://wttr.in/Crewe?format=%t'",
+    "interval": 900,
+    "format": " {}",
+    "tooltip": false,
+    "on-click": "sh -c 'kitty --class weather_tui -e \"$HOME/.config/mango/scripts/weather-tui.sh\"'"
+  },
   "clock": {
-    "format": "{:%a %d %b  %H:%M}",
-    "tooltip-format": "<tt><small>{calendar}</small></tt>",
-    "interval": 60
+    "format": "󰃭 {:%a %d %b  %H:%M}",
+    "interval": 60,
+    "tooltip": false
   },
-
   "tray": {
-    "icon-size": 14,
-    "spacing": 8
+    "icon-size": 15,
+    "spacing": 8,
+    "tooltip": false
   }
 }

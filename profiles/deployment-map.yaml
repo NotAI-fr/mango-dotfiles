@@ -173,6 +173,14 @@ entries:
       coexist: xdg_config://kitty/mango-generated/colors.conf
       standalone: xdg_config://kitty/generated/colors.conf
 
+  - id: weather-tui
+    source: scripts/weather-tui.sh
+    file_type: maintained
+    expected_permissions: "0755"
+    profiles:
+      coexist: xdg_config://mango/scripts/weather-tui.sh
+      standalone: xdg_config://mango/scripts/weather-tui.sh
+
 protected_destination_namespaces:
   - xdg_config://i3
   - xdg_config://polybar

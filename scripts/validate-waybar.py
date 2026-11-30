@@ -47,21 +47,31 @@ MODULE_DOCS = {
     "mango/workspaces": "waybar-mango-workspaces.5.gz",
     "mango/layout": "waybar-mango-layout.5.gz",
     "mpd": "waybar-mpd.5.gz",
+    "network": "waybar-network.5.gz",
     "bluetooth": "waybar-bluetooth.5.gz",
     "wireplumber": "waybar-wireplumber.5.gz",
+    "cpu": "waybar-cpu.5.gz",
+    "memory": "waybar-memory.5.gz",
+    "battery": "waybar-battery.5.gz",
     "temperature": "waybar-temperature.5.gz",
+    "custom/weather": "waybar-custom.5.gz",
     "clock": "waybar-clock.5.gz",
     "tray": "waybar-tray.5.gz",
 }
 MODULE_OPTIONS = {
     "mango/workspaces": ("format", "current-only", "hide-empty", "on-click"),
     "mango/layout": ("format",),
-    "mpd": ("format", "format-paused", "format-stopped", "format-disconnected", "artist-len", "title-len", "max-length", "interval", "playing-interval", "tooltip"),
-    "bluetooth": ("format", "format-disabled", "format-off", "format-on", "format-connected", "format-no-controller"),
-    "wireplumber": ("format", "format-muted", "format-bluetooth", "format-bluetooth-muted", "tooltip"),
-    "temperature": ("format", "interval", "tooltip"),
-    "clock": ("format", "tooltip-format", "interval"),
-    "tray": ("icon-size", "spacing"),
+    "mpd": ("format", "format-paused", "format-stopped", "format-disconnected", "artist-len", "title-len", "max-length", "interval", "playing-interval", "tooltip", "tooltip-format", "on-click", "on-click-right", "on-scroll-up", "on-scroll-down"),
+    "network": ("format-wifi", "format-ethernet", "format-linked", "format-disconnected", "format-disabled", "tooltip", "tooltip-format", "tooltip-format-wifi", "tooltip-format-ethernet", "tooltip-format-disconnected", "tooltip-format-disabled", "on-click"),
+    "bluetooth": ("format", "format-disabled", "format-off", "format-on", "format-connected", "format-no-controller", "tooltip", "tooltip-format", "tooltip-format-connected", "tooltip-format-disabled", "tooltip-format-off", "tooltip-format-on", "tooltip-format-no-controller", "on-click"),
+    "wireplumber": ("format", "format-muted", "format-bluetooth", "format-bluetooth-muted", "format-icons", "tooltip", "on-click"),
+    "cpu": ("format", "interval", "tooltip"),
+    "memory": ("format", "interval", "tooltip"),
+    "battery": ("format", "format-icons", "interval", "tooltip"),
+    "temperature": ("format", "format-warning", "format-critical", "critical-threshold", "interval", "tooltip"),
+    "custom/weather": ("exec", "interval", "format", "tooltip", "on-click"),
+    "clock": ("format", "interval", "tooltip"),
+    "tray": ("icon-size", "spacing", "tooltip"),
 }
 
 
@@ -309,7 +319,10 @@ def validate() -> list[str]:
 
     required_left = ["mango/workspaces", "mango/layout"]
     required_center = ["mpd"]
-    required_right = ["bluetooth", "wireplumber", "temperature", "clock", "tray"]
+    required_right = [
+        "network", "bluetooth", "wireplumber", "cpu", "memory",
+        "temperature", "battery", "custom/weather", "clock", "tray",
+    ]
     if modules.get("modules-left") != required_left:
         errors.append("shared left module order is incorrect")
     if modules.get("modules-center") != required_center:
@@ -322,7 +335,8 @@ def validate() -> list[str]:
             errors.append(f"installed Waybar module manual is missing: {manual}")
         else:
             content = gzip.open(man_path, "rt", errors="replace").read().replace("\\-", "-")
-            if name not in content:
+            doc_name = "custom" if name == "custom/weather" else name
+            if doc_name not in content:
                 errors.append(f"installed manual does not document expected module {name}")
             module_config = modules.get(name, {})
             for option in MODULE_OPTIONS.get(name, ()):
@@ -355,6 +369,48 @@ def validate() -> list[str]:
         errors.append("MPD must use the verified existing local endpoint without embedding a password")
     if mpd.get("playing-interval") != 2000:
         errors.append("MPD metadata polling must use the intended 2000 millisecond interval")
+    if mpd.get("format-stopped") != "" or mpd.get("format-disconnected") != "":
+        errors.append("MPD must hide when stopped or disconnected")
+
+    # Tooltip policy: only information that is not already visible may open a
+    # tooltip. Decorative clocks, tray icons, volume and temperature stay quiet.
+    tooltip_policy = {
+        "mpd": True, "network": True, "bluetooth": True,
+        "wireplumber": False, "cpu": False, "memory": False, "battery": False,
+        "temperature": False, "custom/weather": False,
+        "clock": False, "tray": False,
+    }
+    for name, expected in tooltip_policy.items():
+        if modules.get(name, {}).get("tooltip") is not expected:
+            errors.append(f"{name}: tooltip policy must be {expected}")
+    if modules.get("network", {}).get("tooltip-format-wifi") != "{essid}\n{signalStrength}% ({signalStrengthApp})\nIP {ipaddr}\nGateway {gwaddr}":
+        errors.append("network Wi-Fi tooltip must show SSID, signal, IP, and gateway details")
+    for option in ("tooltip-format", "tooltip-format-ethernet", "tooltip-format-disconnected", "tooltip-format-disabled"):
+        if modules.get("network", {}).get(option) != "":
+            errors.append(f"network {option} must stay empty")
+    if modules.get("bluetooth", {}).get("tooltip-format-connected") != "{device_alias}":
+        errors.append("Bluetooth tooltip must show only the connected device alias")
+    for option in ("tooltip-format", "tooltip-format-disabled", "tooltip-format-off", "tooltip-format-on", "tooltip-format-no-controller"):
+        if modules.get("bluetooth", {}).get(option) != "":
+            errors.append(f"bluetooth {option} must stay empty")
+    if modules.get("mpd", {}).get("tooltip-format") != "{artist}\n{albumArtist}\n{album} ({date})\n{title}\n{elapsedTime}/{totalTime}\n{uri}":
+        errors.append("MPD tooltip must expose the full track metadata")
+    if modules.get("mpd", {}).get("on-scroll-up") != "mpc next" or modules.get("mpd", {}).get("on-scroll-down") != "mpc prev":
+        errors.append("MPD scroll controls must select next and previous tracks")
+    if modules.get("mpd", {}).get("on-click") != "mpc toggle" or modules.get("mpd", {}).get("on-click-right") != "kitty -e rmpc":
+        errors.append("MPD click controls must toggle playback and open rmpc")
+    for name, interval in (("cpu", 10), ("memory", 30), ("battery", 60)):
+        if modules.get(name, {}).get("interval") != interval:
+            errors.append(f"{name}: expected a {interval} second polling interval")
+        if modules.get(name, {}).get("tooltip") is not False:
+            errors.append(f"{name}: tooltip must be disabled")
+    weather = modules.get("custom/weather", {})
+    if weather.get("exec") != "curl -s --max-time 10 'https://wttr.in/Crewe?format=%t'":
+        errors.append("weather must display the wttr.in Crewe temperature")
+    if "weather-tui.sh" not in weather.get("on-click", ""):
+        errors.append("weather click must open the installed weather TUI")
+    if "wthrr -f d,w" not in (REPO / "scripts/weather-tui.sh").read_text():
+        errors.append("weather TUI must preserve the wthrr daily/weekly view")
 
     mango_config = (REPO / "config/mango/config.conf").read_text()
     if "exec_once=" in mango_config:
@@ -395,12 +451,16 @@ def validate() -> list[str]:
     adapter = (REPO / "themes/templates/apps/waybar/colors.css.in").read_text()
     expected_roles = (
         "surface", "on_surface", "on_surface_variant", "outline_variant",
-        "hover", "on_hover", "surface_container",
+        "hover", "on_hover", "surface_container", "primary", "secondary",
+        "success", "error",
     )
     if not all(f"{{{{ palette.{role} }}}}" in adapter for role in expected_roles):
         errors.append("Waybar theme adapter is missing canonical semantic roles")
-    if not all(f"{{{{ css.{role} }}}}" in adapter for role in ("floating_surface", "active_indicator", "disabled_content")):
+    if not all(f"{{{{ css.{role} }}}}" in adapter for role in ("panel_surface", "floating_surface", "active_indicator", "divider", "disabled_content")):
         errors.append("Waybar adapter must convert separate semantic opacity values to CSS rgba")
+    if ":hover" in style:
+        errors.append("shared Waybar CSS must not add hover-only affordances")
+
     color_entry = entries.get("waybar-generated-colors", {})
     if color_entry.get("file_type") != "rendered" or color_entry.get("theme_output") is not True:
         errors.append("generated Waybar colors must be a theme renderer output")

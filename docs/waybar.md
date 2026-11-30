@@ -5,7 +5,7 @@ both profiles. The local machine has `waybar 0.16.0-3` (`Waybar v0.16.0`),
 which meets the project minimum. The installed package includes man pages for
 `mango/workspaces`, `mango/layout`, `mango/window`, `mango/language`, and
 `mango/keymode`, as well as the MPD, Bluetooth, WirePlumber, temperature,
-clock, and tray modules used here. No packages were installed.
+clock, tray, CPU, memory, and battery modules used here. No packages were installed.
 
 ## Files and layouts
 
@@ -94,18 +94,37 @@ module's documented action to dispatch `view,<index>`.
 
 Center: Waybar's native MPD module connects directly to `127.0.0.1:6600`,
 matching the existing rmpc endpoint inspected read-only. No password or music
-library settings are copied into Waybar. Its 2-second playing update avoids
-rapid metadata polling. This uses the existing MPD instance directly and does
-not add MPRIS.
+library settings are copied into Waybar. MPD hides when stopped or
+disconnected, refreshes playing metadata every 2 seconds, toggles playback on
+left-click, opens rmpc on right-click, and selects next/previous tracks on
+scroll up/down. Its tooltip contains artist, album artist, album, date, full
+title, elapsed/total time, and URI so truncated bar text can be inspected.
+This uses the existing MPD instance directly and does not add MPRIS.
 
-Right: native Bluetooth, WirePlumber volume, temperature, clock/calendar, and
-system tray. Temperature uses Waybar automatic discovery; no machine-specific
-sensor path is set. Clock and temperature poll at 60 and 10 seconds.
+Right: native Network, Bluetooth, WirePlumber volume, CPU, memory,
+temperature, battery, weather, clock/calendar, and system tray. The network
+tooltip is enabled only for Wi-Fi and shows the SSID, signal strength, IP, and
+gateway. Bluetooth tooltip is enabled only for a connected device and shows
+its name. All other module tooltips are disabled. Temperature uses Waybar
+automatic discovery; no machine-specific sensor path is set. CPU, memory,
+battery, temperature and clock poll at 10, 30, 60, 10 and 60 seconds
+respectively.
 
-Weather, a power menu, and extras menu are intentionally not represented by
-placeholder modules. They need separate integration work to choose and verify
-appropriate data sources and actions. Existing project utilities remain
-separate from this bar implementation.
+Weather displays the Crewe temperature from `wttr.in/Crewe?format=%t` every
+15 minutes. Clicking it launches Kitty with the installed `weather-tui.sh`
+companion, which runs the existing `wthrr -f d,w` view. The helper is
+deployed as an explicitly managed Mango utility file. A power menu and extras
+menu remain future integrations; no placeholder actions are shown.
+
+## Visual design
+
+The styling follows the old Polybar's JetBrains Mono Nerd Font, compact icon
+language, clear module groups, restrained separators, and consistent padding.
+Minimal is a full-width 34 px bar. Floating is a 1560 by 34 px single rounded
+surface, centered at 1920 by 1080 with an 8 px top margin. Both use the same
+module order and CSS; Floating changes only the bar surface and geometry, so
+its left, center, and right sections do not become separate pills. Styling
+stays dark and low contrast, with no animations or hover-only decoration.
 
 ## Theme adapter
 

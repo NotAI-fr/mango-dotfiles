@@ -7,7 +7,7 @@
   "layer": "top",
   "position": "top",
   "height": 34,
-  "spacing": 6,
+  "spacing": 4,
   "fixed-center": true,
   "exclusive": true
 }
