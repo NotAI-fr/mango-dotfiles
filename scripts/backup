@@ -1,0 +1,257 @@
+#!/usr/bin/env bash
+# Copy selected live application configurations into backups/live-config/.
+set -euo pipefail
+
+SCRIPT_PATH="$(realpath -- "${BASH_SOURCE[0]}")"
+SCRIPT_DIR="$(dirname -- "$SCRIPT_PATH")"
+DEFAULT_REPO="$(realpath -- "$SCRIPT_DIR/..")"
+REPO_INPUT="${MANGO_DOTFILES_REPO:-$DEFAULT_REPO}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-${HOME:?HOME is not set}/.config}"
+DRY_RUN=0
+NO_PULL=0
+
+# Keep this an explicit allowlist. Do not replace it with all of ~/.config.
+APPS=(
+  mango
+  waybar
+  kitty
+  rofi
+  mpd
+  rmpc
+  swaync
+  dunst
+  picom
+  wlogout
+  fastfetch
+  mpv
+  colorschemes
+)
+
+COMMON_EXCLUDES=(
+  '*.sock'
+  '*.socket'
+  '*.pid'
+  '*.log'
+  '*.lock'
+  '*.tmp'
+  '*.swp'
+  '*~'
+  '.DS_Store'
+  '.git/'
+  '__pycache__/'
+  '*.pyc'
+  'cache/'
+  'Cache/'
+  'logs/'
+)
+
+usage() {
+  cat <<'EOF'
+Usage: backup [OPTIONS]
+
+Copy selected live application configs into the current repository at
+backups/live-config/.config/. Missing source directories are skipped; the
+snapshot is never deleted for a missing source.
+
+Options:
+  --repo PATH         repository root (default: auto-discovered from this script,
+                      or MANGO_DOTFILES_REPO)
+  --config-home PATH  source config root (default: XDG_CONFIG_HOME or ~/.config)
+  --dry-run           show what rsync would do without changing files
+  --no-pull           skip the optional fast-forward git pull
+  -h, --help          show this help
+
+The script never commits or pushes. Review and commit the snapshot yourself.
+EOF
+}
+
+die() {
+  printf 'backup: error: %s\n' "$*" >&2
+  exit 1
+}
+
+warn() {
+  printf 'backup: warning: %s\n' "$*" >&2
+}
+
+while (($#)); do
+  case "$1" in
+    --dry-run)
+      DRY_RUN=1
+      ;;
+    --no-pull)
+      NO_PULL=1
+      ;;
+    --repo)
+      (($# >= 2)) || { usage >&2; exit 2; }
+      REPO_INPUT="$2"
+      shift
+      ;;
+    --repo=*)
+      REPO_INPUT="${1#*=}"
+      ;;
+    --config-home)
+      (($# >= 2)) || { usage >&2; exit 2; }
+      CONFIG_HOME="$2"
+      shift
+      ;;
+    --config-home=*)
+      CONFIG_HOME="${1#*=}"
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      printf 'backup: error: unknown option: %s\n' "$1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+command -v rsync >/dev/null 2>&1 || die 'rsync is required but was not found in PATH'
+command -v git >/dev/null 2>&1 || die 'git is required but was not found in PATH'
+
+REPO="$(git -C "$REPO_INPUT" rev-parse --show-toplevel 2>/dev/null)" || die "not a Git repository: $REPO_INPUT"
+REPO="$(realpath -- "$REPO")" || die "cannot resolve repository: $REPO"
+[[ -d "$REPO" ]] || die "repository is not a directory: $REPO"
+
+BACKUP_ROOT="$REPO/backups/live-config"
+DEST_ROOT="$BACKUP_ROOT/.config"
+
+maybe_pull() {
+  if ((DRY_RUN)); then
+    printf 'Dry run: skipping git pull.\n'
+    return
+  fi
+  if ((NO_PULL)); then
+    printf 'Skipping git pull (--no-pull).\n'
+    return
+  fi
+  if ! git -C "$REPO" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' >/dev/null 2>&1; then
+    printf 'No upstream configured; skipping git pull.\n'
+    return
+  fi
+  if [[ -n "$(git -C "$REPO" status --porcelain)" ]]; then
+    warn 'working tree is not clean; skipping git pull --ff-only'
+    return
+  fi
+  printf 'Pulling with git pull --ff-only...\n'
+  if ! GIT_TERMINAL_PROMPT=0 git -C "$REPO" pull --ff-only; then
+    warn 'git pull --ff-only failed; continuing without pulling'
+  fi
+}
+
+ensure_safe_destination() {
+  local path="$1"
+  local relative
+  local current="$REPO"
+  local component
+
+  [[ "$path" == "$REPO"/* ]] || die "destination is outside the repository: $path"
+  relative="${path#"$REPO"/}"
+  while [[ -n "$relative" ]]; do
+    component="${relative%%/*}"
+    current="$current/$component"
+    [[ -L "$current" ]] && die "refusing symlinked destination ancestor: $current"
+    if [[ "$relative" == */* ]]; then
+      relative="${relative#*/}"
+    else
+      relative=''
+    fi
+  done
+}
+
+if [[ -L "$CONFIG_HOME" ]]; then
+  die "config home must not be a symlink: $CONFIG_HOME"
+fi
+CONFIG_HOME="$(realpath -m -- "$CONFIG_HOME")" || die "cannot resolve config home: $CONFIG_HOME"
+
+CANONICAL_BACKUP_ROOT="$(realpath -m -- "$BACKUP_ROOT")" || die "cannot resolve backup destination: $BACKUP_ROOT"
+[[ "$CANONICAL_BACKUP_ROOT" == "$REPO"/* ]] || die "backup destination is outside the repository: $BACKUP_ROOT"
+[[ "$CANONICAL_BACKUP_ROOT" != "$REPO" ]] || die "backup destination must be below the repository root"
+
+printf 'Repository: %s\n' "$REPO"
+printf 'Snapshot:   %s\n' "$DEST_ROOT"
+printf 'Source:     %s\n' "$CONFIG_HOME"
+
+maybe_pull
+
+if [[ ! -d "$CONFIG_HOME" ]]; then
+  warn "config home does not exist: $CONFIG_HOME"
+  printf 'Nothing to back up.\n'
+  git -C "$REPO" status --short
+  exit 0
+fi
+
+ensure_safe_destination "$BACKUP_ROOT"
+ensure_safe_destination "$DEST_ROOT"
+for app in "${APPS[@]}"; do
+  ensure_safe_destination "$DEST_ROOT/$app"
+done
+
+if ((DRY_RUN)); then
+  printf 'Dry run: no destination directories will be created.\n'
+else
+  mkdir -p -- "$DEST_ROOT"
+fi
+
+for app in "${APPS[@]}"; do
+  source="$CONFIG_HOME/$app"
+  destination="$DEST_ROOT/$app"
+
+  if [[ -L "$source" ]]; then
+    warn "skipping symlinked source directory: $source"
+    continue
+  fi
+  if [[ ! -e "$source" ]]; then
+    printf 'Skipping missing source: %s\n' "$source"
+    continue
+  fi
+  if [[ ! -d "$source" ]]; then
+    warn "skipping non-directory source: $source"
+    continue
+  fi
+
+  extra_excludes=()
+  case "$app" in
+    mpd)
+      extra_excludes=(
+        --exclude=/database
+        --exclude=/log
+        --exclude=/pid
+        --exclude=/state
+        --exclude=/sticker.sql
+      )
+      ;;
+  esac
+
+  rsync_args=(
+    --archive
+    --checksum
+    --delete
+    --safe-links
+    --verbose
+  )
+  for pattern in "${COMMON_EXCLUDES[@]}"; do
+    rsync_args+=("--exclude=$pattern")
+  done
+  if ((DRY_RUN)); then
+    rsync_args+=(--dry-run)
+  fi
+
+  printf '\nSyncing %s/ -> %s/\n' "$source" "$destination"
+  if ! rsync "${rsync_args[@]}" "${extra_excludes[@]}" "$source/" "$destination/"; then
+    die "rsync failed for $source"
+  fi
+done
+
+printf '\nBackup snapshot: %s\n' "$DEST_ROOT"
+git -C "$REPO" status --short
+if ((DRY_RUN)); then
+  printf 'Dry run complete; no files were changed.\n'
+else
+  printf 'No commit or push was performed.\n'
+fi
