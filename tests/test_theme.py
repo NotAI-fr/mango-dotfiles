@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -728,6 +729,106 @@ class ThemeRollbackTests(unittest.TestCase):
             self.assertEqual(paths["existing"].read_bytes(), b"theme-b\n")
             self.assertTrue(paths["created"].is_file())
             record = json.loads((tx_dir / "transaction.json").read_text())
+            self.assertEqual(record["status"], "committed")
+
+
+class ThemeRollbackCliTests(unittest.TestCase):
+    def env(self, root):
+        return {
+            "HOME": str(root / "home"),
+            "XDG_CONFIG_HOME": str(root / "config"),
+            "XDG_DATA_HOME": str(root / "data"),
+            "XDG_STATE_HOME": str(root / "state"),
+            "XDG_CACHE_HOME": str(root / "cache"),
+        }
+
+    def run_cli(self, env, *arguments):
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "mango-theme.py"), *arguments],
+            text=True,
+            capture_output=True,
+            env={**os.environ, **env},
+            cwd=ROOT,
+        )
+
+    def prepare(self, root):
+        env = self.env(root)
+        roots = theme.xdg_roots(env)
+        existing = resolve_destination("xdg_config://app/existing", roots)
+        created = resolve_destination("xdg_config://app/created", roots)
+        selection = resolve_destination(STATE_SELECTION_URI, roots)
+        ownership, transactions = theme.theme_record_paths(roots)
+        monochrome = json.dumps({"theme": "monochrome"}).encode() + b"\n"
+        gruvbox = json.dumps({"theme": "gruvbox"}).encode() + b"\n"
+        apply_outputs(
+            {existing: b"theme-a\n", selection: monochrome},
+            ownership,
+            transactions,
+            uris={existing: "xdg_config://app/existing", selection: STATE_SELECTION_URI},
+            theme="monochrome",
+            profile="coexist",
+        )
+        apply_outputs(
+            {existing: b"theme-b\n", created: b"created\n", selection: gruvbox},
+            ownership,
+            transactions,
+            uris={
+                existing: "xdg_config://app/existing",
+                created: "xdg_config://app/created",
+                selection: STATE_SELECTION_URI,
+            },
+            theme="gruvbox",
+            profile="coexist",
+        )
+        tx_id = json.loads(ownership.read_text())["files"][str(existing)]["transaction"]
+        return env, existing, created, selection, ownership, transactions, tx_id
+
+    def test_rollback_restores_state_and_reports_transaction_and_theme(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env, existing, created, selection, ownership, transactions, tx_id = self.prepare(Path(temp))
+            result = self.run_cli(env, "rollback", tx_id)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(tx_id, result.stdout)
+            self.assertIn("gruvbox", result.stdout)
+            self.assertIn("monochrome", result.stdout)
+            self.assertEqual(result.stderr, "")
+            self.assertEqual(existing.read_bytes(), b"theme-a\n")
+            self.assertFalse(created.exists())
+            self.assertEqual(json.loads(selection.read_text())["theme"], "monochrome")
+            record = json.loads((transactions / tx_id / "transaction.json").read_text())
+            self.assertEqual(record["status"], "rolled_back")
+
+    def test_rollback_rejects_invalid_transaction_ids(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env, existing, created, selection, ownership, transactions, tx_id = self.prepare(Path(temp))
+            for bad in ("not-a-transaction", "../escape", "A" * 32):
+                with self.subTest(identifier=bad):
+                    result = self.run_cli(env, "rollback", bad)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("invalid theme transaction id", result.stderr)
+            self.assertEqual(existing.read_bytes(), b"theme-b\n")
+            self.assertTrue(created.is_file())
+
+    def test_rollback_reports_nonexistent_transaction(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env, existing, created, selection, ownership, transactions, tx_id = self.prepare(Path(temp))
+            result = self.run_cli(env, "rollback", "f" * 32)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("does not exist", result.stderr)
+            self.assertEqual(existing.read_bytes(), b"theme-b\n")
+            record = json.loads((transactions / tx_id / "transaction.json").read_text())
+            self.assertEqual(record["status"], "committed")
+
+    def test_rollback_refuses_modified_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env, existing, created, selection, ownership, transactions, tx_id = self.prepare(Path(temp))
+            existing.write_bytes(b"user change\n")
+            result = self.run_cli(env, "rollback", tx_id)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("modified", result.stderr)
+            self.assertEqual(existing.read_bytes(), b"user change\n")
+            self.assertTrue(created.is_file())
+            record = json.loads((transactions / tx_id / "transaction.json").read_text())
             self.assertEqual(record["status"], "committed")
 
 

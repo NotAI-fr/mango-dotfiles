@@ -104,6 +104,7 @@ mango-theme.py apply --profile standalone --dry-run
 mango-theme.py apply monochrome --profile coexist --dry-run
 mango-theme.py apply catppuccin --profile standalone
 mango-theme.py apply material_you --wallpaper /path/to/wallpaper.png --profile standalone --dry-run
+mango-theme.py rollback 0123456789abcdef0123456789abcdef
 ```
 
 Omitting the theme selects the Monochrome default. Valid slugs are
@@ -114,6 +115,13 @@ prints the concrete XDG destinations without creating them. `apply` records
 the selected theme and, for Material You, the resolved wallpaper path in the
 XDG state tree. A future wallpaper picker and graphical theme controls can
 call this CLI; they are outside this task.
+
+`rollback TRANSACTION-ID` restores the exact pre-transaction files,
+permissions, theme ownership record, and selected-theme state recorded by a
+committed theme application. It resolves the transaction root from the
+manifest's `theme-index`, needs no `--profile`, never invokes Matugen, and
+refuses a transaction that is not committed, has been superseded by a newer
+application, or whose generated outputs were modified after application.
 
 Matugen's current README documents its own templating engine and JSON export.
 This project deliberately uses only its JSON export as palette input; it does

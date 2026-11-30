@@ -2,11 +2,27 @@
 """Validate and apply canonical Mango Dotfiles themes."""
 from __future__ import annotations
 import argparse
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lib.theme import ROOT, THEMES, ThemeError, apply_outputs, generated_outputs, load_palette, run_matugen
+from lib.theme import (
+    ROOT, THEMES, ThemeError, apply_outputs, generated_outputs, load_palette,
+    resolve_destination, rollback_transaction, run_matugen, xdg_roots,
+)
+
+SELECTION_URI = "xdg_state://mango-dotfiles/theme/selection.json"
+
+
+def restored_theme() -> str | None:
+    """Return the selected theme after rollback without making success conditional on it."""
+    try:
+        value = json.loads(resolve_destination(SELECTION_URI, xdg_roots()).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    theme = value.get("theme") if isinstance(value, dict) else None
+    return theme if isinstance(theme, str) and theme in THEMES else None
 
 
 def main() -> int:
@@ -20,6 +36,8 @@ def main() -> int:
     apply.add_argument("--wallpaper", type=Path, help="required for material_you")
     apply.add_argument("--profile", choices=("coexist", "standalone"), default="standalone")
     apply.add_argument("--dry-run", action="store_true")
+    rollback = sub.add_parser("rollback", help="restore a committed theme transaction")
+    rollback.add_argument("transaction_id", metavar="transaction-id")
     args = parser.parse_args()
     try:
         if args.command == "list":
@@ -29,6 +47,13 @@ def main() -> int:
         if args.command == "validate":
             palette = load_palette(args.palette)
             print(f"Valid schema v1 palette: {palette['theme']}")
+            return 0
+        if args.command == "rollback":
+            transaction = rollback_transaction(args.transaction_id)
+            print(f"Rolled back theme transaction {transaction['id']} (theme {transaction['theme']}, profile {transaction['profile']})")
+            selected = restored_theme()
+            if selected:
+                print(f"Restored theme: {selected}")
             return 0
         if args.theme == "material_you":
             if not args.wallpaper:
