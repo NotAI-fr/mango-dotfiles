@@ -309,7 +309,7 @@ entries:
         coexist: { destination: xdg_config://kitty/mango-generated/colors.conf, encoding: kitty-path }
         standalone: { destination: xdg_config://kitty/generated/colors.conf, encoding: kitty-path }
       "@KITTY_BASE_INCLUDE@":
-        coexist: { destination: xdg_config://kitty/kitty.conf, encoding: kitty-include-line }
+        coexist: { destination: xdg_config://kitty/kitty.conf, encoding: kitty-include-line, when_missing: omit }
         standalone: { literal: "# Fresh standalone config; color overrides follow." }
 
   - id: kitty-generated-colors

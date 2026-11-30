@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import json
 import re
-import shlex
 import stat
 import sys
 import tempfile
@@ -31,7 +30,13 @@ from lib.deploy_state import (  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 GROUP = "mango_configuration"
 TOKEN_RE = re.compile(r"@([A-Z][A-Z0-9_]*)@")
-URI_REFERENCE_RE = re.compile(r"xdg_(?:config|data|state|cache)://[^\s'\"]+")
+# One XDG reference grammar for launch-value substitution and planned-target checks.
+# Quotes and whitespace end a reference, so author-written quoting is preserved. The
+# empty form is matched too, then rejected by checked_destination instead of surviving.
+XDG_REFERENCE_RE = re.compile(r"xdg_(?:config|data|state|cache)://[^\s'\"]*")
+# Rendered paths are inserted unquoted into Rofi, Kitty and Mango syntax; reject anything else.
+RENDERED_PATH_RE = re.compile(r"[A-Za-z0-9._/+-]+")
+TEMPLATE_ENCODINGS = {"rofi-path", "kitty-path", "kitty-include-line"}
 
 
 def sha256(data: bytes) -> str:
@@ -58,6 +63,16 @@ def checked_destination(uri: str, roots: dict[str, Path], manifest: dict | None 
             raise DeployError(f"symlink destination path is not managed: {cursor}")
         cursor = cursor.parent
     return path
+
+
+def rendered_path(path: Path) -> str:
+    text = str(path)
+    if not RENDERED_PATH_RE.fullmatch(text):
+        raise DeployError(
+            "path cannot be inserted safely into a Rofi, Kitty or Mango config "
+            f"(allowed: letters, digits, '.', '_', '+', '-', '/'): {text!r}"
+        )
+    return text
 
 
 def mango_entries(manifest: dict, profile: str) -> list[dict]:
@@ -106,22 +121,32 @@ def render_placeholder(entry_id: str, token: str, mapping: dict, roots: dict[str
         if set(mapping) != {"literal"} or not isinstance(mapping["literal"], str):
             raise DeployError(f"{entry_id}: {token} literal must be a string and cannot declare an encoding")
         return mapping["literal"]
-    if set(mapping) != {"destination", "encoding"}:
+    allowed_keys = {"destination", "encoding", "when_missing"}
+    if not {"destination", "encoding"} <= set(mapping) or set(mapping) - allowed_keys:
         raise DeployError(f"{entry_id}: {token} must declare destination and encoding, or literal")
     uri, encoding = mapping["destination"], mapping["encoding"]
     if not isinstance(uri, str) or not isinstance(encoding, str):
         raise DeployError(f"{entry_id}: {token} destination and encoding must be strings")
+    if encoding not in TEMPLATE_ENCODINGS:
+        raise DeployError(f"{entry_id}: unsupported render placeholder encoding {encoding}")
+    when_missing = mapping.get("when_missing")
+    if encoding == "kitty-include-line" and when_missing != "omit":
+        raise DeployError(f"{entry_id}: {token} kitty-include-line requires when_missing: omit")
+    if encoding != "kitty-include-line" and when_missing is not None:
+        raise DeployError(f"{entry_id}: {token} when_missing is only valid for kitty-include-line")
     destination = checked_destination(uri, roots, manifest)
-    if encoding == "rofi-path":
-        return str(destination)
-    if encoding == "kitty-path":
-        return str(destination)
     if encoding == "kitty-include-line":
-        return f"include {destination}"
-    raise DeployError(f"{entry_id}: unsupported render placeholder encoding {encoding}")
+        # The user's Kitty config is read, never written. An absent file yields no include
+        # line, so the rendered entrypoint never references a missing file.
+        if not destination.exists():
+            return ""
+        if not destination.is_file():
+            raise DeployError(f"{entry_id}: {token} include target is not a regular file: {uri}")
+        return f"include {rendered_path(destination)}"
+    return rendered_path(destination)
 
 
-def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: dict | None = None) -> bytes:
+def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: dict) -> bytes:
     manifest = manifest or load_manifest()
     source = (REPO / entry["source"]).resolve()
     if not is_under(source, REPO.resolve()) or not source.is_file():
@@ -139,13 +164,15 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
         for key, value in values.items():
             if not isinstance(value, str):
                 raise DeployError(f"invalid rendered value {key}")
+            token = f"@{key.upper()}@"
+            if token not in text:
+                raise DeployError(f"{entry['id']}: profile value {key} does not occur in its source")
 
             def replace_uri(match: re.Match[str]) -> str:
-                resolved = resolve_uri(match.group(0), roots)
-                return shlex.quote(str(resolved))
+                return rendered_path(checked_destination(match.group(0), roots, manifest))
 
-            value = re.sub(r"xdg_(?:config|data|state|cache)://[^\s]+", replace_uri, value)
-            text = text.replace(f"@{key.upper()}@", value)
+            value = XDG_REFERENCE_RE.sub(replace_uri, value)
+            text = text.replace(token, value)
     placeholders = entry.get("render_placeholders", {})
     if not isinstance(placeholders, dict):
         raise DeployError(f"invalid placeholder declarations for {entry['id']}")
@@ -161,6 +188,8 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
     unresolved = TOKEN_RE.findall(text)
     if unresolved:
         raise DeployError(f"unresolved rendered template tokens: {unresolved}")
+    if XDG_REFERENCE_RE.search(text):
+        raise DeployError(f"{entry['id']}: unresolved XDG destination reference in rendered output")
     if "{{" in text or "}}" in text:
         raise DeployError(f"{entry['id']}: colour placeholders must be rendered by the theme renderer")
     return text.encode("utf-8")
@@ -198,7 +227,7 @@ def render_plan(manifest: dict, profile: str, roots: dict[str, Path]) -> list[tu
     for entry in entries:
         values = entry.get("profile_values", {}).get(profile, {})
         for value in values.values():
-            for reference in URI_REFERENCE_RE.findall(value):
+            for reference in XDG_REFERENCE_RE.findall(value):
                 if reference not in planned:
                     raise DeployError(f"{entry['id']} references a destination this deployment does not create: {reference}")
     return plan

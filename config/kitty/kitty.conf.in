@@ -1,4 +1,5 @@
-# Coexist imports the user's normal terminal settings first; standalone uses
-# conventional discovery through kitty.conf. Renderer adds only color overrides.
+# Coexist includes the user's kitty.conf first only when that file exists at render
+# time; standalone uses conventional discovery through kitty.conf. The renderer adds
+# only colour overrides.
 @KITTY_BASE_INCLUDE@
 include @KITTY_THEME_COLORS@
