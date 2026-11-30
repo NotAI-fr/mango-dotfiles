@@ -291,7 +291,7 @@ def render_plan(manifest: dict, profile: str, roots: dict[str, Path]) -> list[tu
     theme_ready = {
         entry["profiles"][profile]["destination"]
         for entry in manifest["entries"]
-        if entry.get("ownership", {}).get("record") == "theme-index"
+        if entry.get("theme_output") is True
         and entry.get("profiles", {}).get(profile, {}).get("status") == "ready"
         and entry.get("profiles", {}).get(profile, {}).get("destination")
     }

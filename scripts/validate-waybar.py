@@ -256,8 +256,12 @@ def validate() -> list[str]:
         color_target = color_entry.get("profiles", {}).get(profile, {})
         if color_entry.get("file_type") != "rendered":
             errors.append(f"{profile}/colors: generated Waybar colors must be a rendered output")
-        if color_entry.get("ownership", {}).get("record") != "theme-index":
-            errors.append(f"{profile}/colors: generated Waybar colors are not theme-owned")
+        if color_entry.get("theme_output") is not True:
+            errors.append(f"{profile}/colors: generated Waybar colors are not explicitly theme outputs")
+        if color_entry.get("ownership", {}).get("manager") != "mango-dotfiles-theme-renderer":
+            errors.append(f"{profile}/colors: generated Waybar colors must use the theme renderer")
+        if color_entry.get("ownership", {}).get("record") is not None:
+            errors.append(f"{profile}/colors: generated colors must not use an ownership record")
         if color_entry.get("deployment_group") is not None:
             errors.append(f"{profile}/colors: generated colors must not join an installer deployment group")
         if color_target.get("destination") != expected["colors"] or color_target.get("status") != "ready":

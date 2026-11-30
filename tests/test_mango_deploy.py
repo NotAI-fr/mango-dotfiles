@@ -61,24 +61,25 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                     destinations.add(target["destination"])
         self.assertEqual(packages["profiles"]["coexist"]["notifications"]["mango_provider"], "dunst")
 
-    def test_ownership_records_are_manager_specific(self):
+    def test_installer_and_theme_outputs_are_explicit_and_separate(self):
         manifest = deploy.load_manifest()
         records = manifest["schema"]["ownership_records"]
-        self.assertEqual(set(records), {"installer-index", "theme-index"})
-        for name, record in records.items():
-            with self.subTest(record=name):
-                for uri in (record["ownership"], record["transactions"]):
-                    self.assertEqual(deploy.validate_uri(uri)[0], "xdg_state")
-        installer, theme = records["installer-index"], records["theme-index"]
-        self.assertNotEqual(installer["ownership"], theme["ownership"])
-        self.assertNotEqual(installer["transactions"], theme["transactions"])
+        self.assertEqual(set(records), {"installer-index"})
+        installer = records["installer-index"]
+        for uri in (installer["ownership"], installer["transactions"]):
+            self.assertEqual(deploy.validate_uri(uri)[0], "xdg_state")
         self.assertEqual(manifest["schema"]["ownership_record"], installer["ownership"])
         self.assertEqual(manifest["schema"]["backup_root"], installer["transactions"])
+        theme_entries = [entry for entry in manifest["entries"] if entry.get("theme_output")]
+        self.assertEqual(len(theme_entries), 8)
         for item in manifest["entries"] + manifest["operations"]:
             with self.subTest(item=item["id"]):
-                self.assertIn(item["ownership"]["record"], records)
-                expected = "theme-index" if item["ownership"]["manager"] == "mango-dotfiles-theme-renderer" else "installer-index"
-                self.assertEqual(item["ownership"]["record"], expected)
+                if item.get("theme_output"):
+                    self.assertEqual(item["ownership"], {"manager": "mango-dotfiles-theme-renderer"})
+                    self.assertNotIn("deployment_group", item)
+                else:
+                    self.assertEqual(item["ownership"]["record"], "installer-index")
+        self.assertEqual(manifest["theme_selection"], "xdg_config://mango/theme.toml")
 
     def test_plan_is_read_only(self):
         with tempfile.TemporaryDirectory(prefix="mango-plan-") as tmp:
@@ -478,8 +479,8 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                     "XDG_STATE_HOME": str(root / "state"),
                     "XDG_CACHE_HOME": str(root / "cache"),
                 }
-                outputs, ownership, transactions, uris = theme.generated_outputs(palette, profile, env)
-                theme.apply_outputs(outputs, ownership, transactions, uris=uris, theme=palette["theme"], profile=profile)
+                outputs, uris = theme.generated_outputs(palette, profile, env)
+                theme.apply_outputs(outputs, uris=uris, env=env)
                 rofi_relative = "mango-generated/colors.rasi" if profile == "coexist" else "generated/colors.rasi"
                 kitty_relative = "mango-generated/colors.conf" if profile == "coexist" else "generated/colors.conf"
                 waybar_relative = "mango/generated/colors.css" if profile == "coexist" else "generated/colors.css"
@@ -507,7 +508,6 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                 for imported in imports + includes + [str(style.parent / style_imports[0])]:
                     self.assertTrue(Path(imported).is_file(), imported)
                 installer = json.loads((root / "state/mango-dotfiles/installer/ownership.json").read_text())
-                theme_record = json.loads((root / "state/mango-dotfiles/theme/ownership.json").read_text())
                 installer_uris = {
                     f"xdg_config://rofi/{'mango.rasi' if profile == 'coexist' else 'config.rasi'}",
                     f"xdg_config://kitty/{'mango.conf' if profile == 'coexist' else 'kitty.conf'}",
@@ -515,9 +515,8 @@ class MangoDeployPrototypeTests(unittest.TestCase):
                 }
                 theme_paths = {str(rofi_colors), str(kitty_colors), str(waybar_colors)}
                 self.assertTrue(installer_uris.issubset(installer["files"]))
-                self.assertTrue(theme_paths.issubset(theme_record["files"]))
-                self.assertTrue(installer_uris.isdisjoint(theme_record["files"]))
                 self.assertTrue(theme_paths.isdisjoint(installer["files"]))
+                self.assertFalse((root / "state/mango-dotfiles/theme").exists())
 
     def test_mango_deployment_rejects_unbacked_targets_and_theme_owned_entries(self):
         with tempfile.TemporaryDirectory(prefix="mango-launch-targets-") as tmp:
@@ -536,7 +535,7 @@ class MangoDeployPrototypeTests(unittest.TestCase):
 
             manifest = json.loads(json.dumps(deploy.load_manifest()))
             rofi = next(entry for entry in manifest["entries"] if entry["id"] == "rofi-entrypoint")
-            rofi["ownership"]["record"] = "theme-index"
+            rofi["ownership"]["record"] = "theme-output"
             with self.assertRaisesRegex(deploy.DeployError, "installer index"):
                 deploy.render_plan(manifest, "coexist", roots)
 
@@ -825,65 +824,6 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             self.assertNotIn("xdg_config://waybar/generated/colors.css", ownership["files"])
             self.assertTrue(all(item["transaction"] == txid for item in ownership["files"].values()))
             self.assertFalse(any(p.is_symlink() for p in (root / "config").rglob("*")))
-
-    def test_waybar_installer_and_theme_rollbacks_are_independent(self):
-        palette = theme.load_palette(REPO / "themes/palettes/monochrome.toml")
-        for order in ("installer-first", "theme-first"):
-            with self.subTest(order=order), tempfile.TemporaryDirectory(
-                prefix=f"mango-waybar-rollback-{order}-"
-            ) as tmp:
-                root = Path(tmp) / "sandbox"
-                deploy.apply_plan("coexist", root)
-                env = {
-                    "HOME": str(root / "home"),
-                    "XDG_CONFIG_HOME": str(root / "config"),
-                    "XDG_DATA_HOME": str(root / "data"),
-                    "XDG_STATE_HOME": str(root / "state"),
-                    "XDG_CACHE_HOME": str(root / "cache"),
-                }
-                outputs, theme_index, theme_transactions, uris = theme.generated_outputs(
-                    palette, "coexist", env
-                )
-                theme.apply_outputs(
-                    outputs,
-                    theme_index,
-                    theme_transactions,
-                    uris=uris,
-                    theme=palette["theme"],
-                    profile="coexist",
-                )
-                installer_index = root / "state/mango-dotfiles/installer/ownership.json"
-                installer = json.loads(installer_index.read_text())
-                installer_txid = next(iter(installer["files"].values()))["transaction"]
-                installer_txdir = (
-                    root / "state/mango-dotfiles/installer/transactions" / installer_txid
-                )
-                theme_record = json.loads(theme_index.read_text())
-                waybar_colors = root / "config/waybar/mango/generated/colors.css"
-                waybar_config = root / "config/waybar/mango/config.jsonc"
-                theme_txid = theme_record["files"][str(waybar_colors)]["transaction"]
-                self.assertTrue(waybar_config.is_file())
-                self.assertTrue(waybar_colors.is_file())
-
-                if order == "installer-first":
-                    deploy.restore_transaction(installer_txdir, deploy.root_map(root))
-                    self.assertFalse(waybar_config.exists())
-                    self.assertTrue(waybar_colors.is_file())
-                    self.assertTrue(theme_index.is_file())
-                    self.assertFalse(installer_index.exists())
-                    theme.rollback_transaction(theme_txid, env=env)
-                else:
-                    theme.rollback_transaction(theme_txid, env=env)
-                    self.assertFalse(waybar_colors.exists())
-                    self.assertTrue(waybar_config.is_file())
-                    self.assertTrue(installer_index.is_file())
-                    self.assertFalse(theme_index.exists())
-                    deploy.restore_transaction(installer_txdir, deploy.root_map(root))
-
-                self.assertFalse(waybar_colors.exists())
-                self.assertFalse(waybar_config.exists())
-                self.assertFalse(theme_index.exists())
-                self.assertFalse(installer_index.exists())
 
     def test_conflict_is_backed_up_then_exact_rollback_restores_it(self):
         with tempfile.TemporaryDirectory(prefix="mango-rollback-") as tmp:

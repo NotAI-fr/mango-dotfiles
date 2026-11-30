@@ -56,7 +56,7 @@ class WaybarConfigurationTests(unittest.TestCase):
                         "xdg_config://waybar/config.jsonc",
                     )
 
-    def test_manifest_waybar_group_and_theme_ownership_are_separate(self):
+    def test_manifest_waybar_group_and_theme_outputs_are_separate(self):
         entries = validator.manifest_entries()
         maintained = (
             "waybar-entrypoint",
@@ -70,7 +70,8 @@ class WaybarConfigurationTests(unittest.TestCase):
             self.assertEqual(entry["ownership"]["record"], "installer-index")
         colors = entries["waybar-generated-colors"]
         self.assertNotIn("deployment_group", colors)
-        self.assertEqual(colors["ownership"]["record"], "theme-index")
+        self.assertIs(colors["theme_output"], True)
+        self.assertEqual(colors["ownership"], {"manager": "mango-dotfiles-theme-renderer"})
         self.assertEqual(
             colors["profiles"]["coexist"]["destination"],
             "xdg_config://waybar/mango/generated/colors.css",

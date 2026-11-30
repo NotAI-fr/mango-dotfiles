@@ -1,17 +1,14 @@
 """Canonical theme validation, normalization, and shared application rendering."""
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import tomllib
-import uuid
 from pathlib import Path
 
-from .deploy_state import DeployError, atomic_write, checked_state_path, is_under, load_manifest, load_ownership
+from .deploy_state import atomic_write, load_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 THEMES = {"monochrome": "Monochrome", "catppuccin": "Catppuccin", "gruvbox": "Gruvbox", "material_you": "Material You"}
@@ -21,8 +18,7 @@ COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-z_]+)\.([a-z_]+)\s*\}\}")
 MIN_MATUGEN = (4, 2, 0)
 THEME_MANAGER = "mango-dotfiles-theme-renderer"
-THEME_RECORD = "theme-index"
-INSTALLER_RECORD = "installer-index"
+THEME_SELECTION_URI = "xdg_config://mango/theme.toml"
 
 
 class ThemeError(ValueError):
@@ -64,15 +60,6 @@ def serialize_palette(palette: dict) -> str:
     lines += ["", "[opacity]"]
     lines += [f"{key} = {palette['opacity'][key]:.2f}" for key in OPACITY_ROLES]
     return "\n".join(lines) + "\n"
-
-
-def serialize_selection(theme: str, wallpaper_ref: Path | None = None) -> str:
-    if theme not in THEMES:
-        raise ThemeError(f"unsupported theme selection: {theme}")
-    selection = {"theme": theme, "schema_version": 1}
-    if theme == "material_you":
-        selection["wallpaper"] = str(wallpaper_ref.expanduser().resolve()) if wallpaper_ref else None
-    return json.dumps(selection, sort_keys=True, indent=2) + "\n"
 
 
 def color_hex(color: str) -> str:
@@ -200,40 +187,111 @@ def resolve_destination(uri: str, roots: dict[str, Path]) -> Path:
     root_name, relative = parse_destination_uri(uri)
     root = roots[root_name].expanduser().resolve()
     path = root / relative
-    if path.exists() and path.is_symlink():
+    if path.is_symlink():
         raise ThemeError(f"refusing symlink destination: {path}")
+    cursor = path
+    while cursor != root and cursor != cursor.parent:
+        if cursor.is_symlink():
+            raise ThemeError(f"symlink destination path is not managed: {cursor}")
+        cursor = cursor.parent
+    if path.exists() and not path.is_file():
+        raise ThemeError(f"destination is not a regular file: {path}")
     if path.parent.resolve() != root and root not in path.parent.resolve().parents:
         raise ThemeError(f"destination escapes XDG root: {uri}")
     return path
 
 
-def theme_record_uris(manifest: dict | None = None) -> tuple[str, str]:
-    """Return the (ownership, transactions) URIs declared for theme-index."""
-    manifest = load_manifest() if manifest is None else manifest
+def _manifest(manifest: dict | None) -> dict:
+    if manifest is not None:
+        return manifest
     try:
-        records = manifest["schema"]["ownership_records"]
-        ownership, transactions = records[THEME_RECORD]["ownership"], records[THEME_RECORD]["transactions"]
-        installer = records[INSTALLER_RECORD]
-        installer_uris = {installer["ownership"], installer["transactions"]}
-    except (KeyError, TypeError) as exc:
-        raise ThemeError(f"manifest must declare schema.ownership_records.{THEME_RECORD} and {INSTALLER_RECORD} with ownership and transactions") from exc
-    if not (isinstance(ownership, str) and isinstance(transactions, str)):
-        raise ThemeError(f"{THEME_RECORD} ownership and transactions must be URI strings")
-    if ownership == transactions or {ownership, transactions} & installer_uris:
-        raise ThemeError(f"{THEME_RECORD} must be independent of {INSTALLER_RECORD} ownership and transaction paths")
-    return ownership, transactions
+        return load_manifest()
+    except Exception as exc:
+        raise ThemeError(f"cannot load deployment manifest: {exc}") from exc
 
 
-def theme_record_paths(roots: dict[str, Path], manifest: dict | None = None) -> tuple[Path, Path]:
-    ownership_uri, transactions_uri = theme_record_uris(manifest)
+def theme_output_entries(manifest: dict | None = None) -> list[dict]:
+    """Return the explicit theme-output declarations from the manifest."""
+    manifest = _manifest(manifest)
+    entries = [entry for entry in manifest.get("entries", []) if entry.get("theme_output") is True]
+    if not entries:
+        raise ThemeError("manifest has no explicit theme_output entries")
+    ids: set[str] = set()
+    for entry in entries:
+        entry_id = entry.get("id")
+        if not isinstance(entry_id, str) or not entry_id:
+            raise ThemeError("theme output entry is missing a valid id")
+        if entry_id in ids:
+            raise ThemeError(f"duplicate theme output entry id: {entry_id}")
+        ids.add(entry_id)
+        if entry.get("file_type") != "rendered":
+            raise ThemeError(f"{entry_id}: theme outputs must be rendered files")
+        if entry.get("deployment_group") is not None:
+            raise ThemeError(f"{entry_id}: theme outputs cannot join installer deployment groups")
+        ownership = entry.get("ownership")
+        if not isinstance(ownership, dict) or ownership.get("manager") != THEME_MANAGER:
+            raise ThemeError(f"{entry_id}: theme output must declare the theme renderer manager")
+        if ownership.get("record") is not None:
+            raise ThemeError(f"{entry_id}: theme outputs must not use an ownership record")
+        source = entry.get("source")
+        if not isinstance(source, str) or not source:
+            raise ThemeError(f"{entry_id}: theme output source must be a repository-relative path")
+    return entries
+
+
+def theme_selection_uri(manifest: dict | None = None) -> str:
+    manifest = _manifest(manifest)
+    uri = manifest.get("theme_selection", THEME_SELECTION_URI)
+    root_name, _ = parse_destination_uri(uri)
+    if root_name != "xdg_config":
+        raise ThemeError("theme selection must be an application config file")
+    return uri
+
+
+def selection_path(env=None, manifest: dict | None = None) -> Path:
+    return resolve_destination(theme_selection_uri(manifest), xdg_roots(env))
+
+
+def load_selection(env=None, manifest: dict | None = None) -> dict:
+    path = selection_path(env, manifest)
+    if not path.exists():
+        return {}
+    if path.is_symlink() or not path.is_file():
+        raise ThemeError(f"theme selection is not a regular file: {path}")
     try:
-        return checked_state_path(ownership_uri, roots), checked_state_path(transactions_uri, roots)
-    except DeployError as exc:
-        raise ThemeError(str(exc)) from exc
+        value = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise ThemeError(f"cannot read theme selection {path}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ThemeError("theme selection must be a TOML table")
+    unknown = set(value) - {"profile", "theme", "wallpaper"}
+    if unknown:
+        raise ThemeError(f"theme selection has unknown keys: {sorted(unknown)}")
+    profile = value.get("profile")
+    if profile is not None and profile not in ("coexist", "standalone"):
+        raise ThemeError("theme selection profile must be coexist or standalone")
+    selected = value.get("theme")
+    if selected is not None and selected not in THEMES:
+        raise ThemeError(f"theme selection must be one of: {', '.join(THEMES)}")
+    wallpaper = value.get("wallpaper")
+    if wallpaper is not None and (not isinstance(wallpaper, str) or not wallpaper.strip()):
+        raise ThemeError("theme selection wallpaper must be a non-empty path")
+    return value
 
 
-def theme_ownership_location(roots: dict[str, Path], manifest: dict | None = None) -> Path:
-    return theme_record_paths(roots, manifest)[0]
+def selection_text(theme: str, profile: str, wallpaper: Path | None = None) -> str:
+    if theme not in THEMES:
+        raise ThemeError(f"unsupported theme selection: {theme}")
+    if profile not in ("coexist", "standalone"):
+        raise ThemeError("profile must be coexist or standalone")
+    lines = [f"profile = {json.dumps(profile)}", f"theme = {json.dumps(theme)}"]
+    if theme == "material_you":
+        if wallpaper is None:
+            raise ThemeError("material_you requires a wallpaper path")
+        lines.append(f"wallpaper = {json.dumps(str(wallpaper.expanduser().resolve()))}")
+    elif wallpaper is not None:
+        raise ThemeError("wallpaper is only valid for material_you")
+    return "\n".join(lines) + "\n"
 
 
 def matugen_version(binary="matugen") -> tuple[int, int, int]:
@@ -263,28 +321,27 @@ def run_matugen(wallpaper: Path, binary="matugen") -> dict:
     return matugen_palette(result.stdout)
 
 
-def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path | None = None, manifest: dict | None = None) -> tuple[dict[Path, bytes], Path, Path, dict[Path, str]]:
+def generated_outputs(palette: dict, profile: str, env=None, manifest: dict | None = None) -> tuple[dict[Path, bytes], dict[Path, str]]:
+    """Render every declared theme output in memory without touching the filesystem."""
     if profile not in ("coexist", "standalone"):
         raise ThemeError("profile must be coexist or standalone")
     validate_palette(palette)
-    manifest = load_manifest() if manifest is None else manifest
+    manifest = _manifest(manifest)
     roots = xdg_roots(env)
-    ownership_path, transactions_root = theme_record_paths(roots, manifest)
-    outputs = {}
-    uris = {}
-    for entry in manifest["entries"]:
-        ownership_spec = entry.get("ownership", {})
-        if ownership_spec.get("manager") != THEME_MANAGER:
-            continue
-        if ownership_spec.get("record") != THEME_RECORD:
-            raise ThemeError(f"theme entry {entry.get('id')} must reference record {THEME_RECORD}")
-        if entry.get("source_selection"):
-            continue
+    outputs: dict[Path, bytes] = {}
+    uris: dict[Path, str] = {}
+    for entry in theme_output_entries(manifest):
         profile_data = entry.get("profiles", {}).get(profile, {})
+        if profile_data.get("status") != "ready":
+            continue
         uri = profile_data.get("destination")
         if not uri:
             continue
-        source = ROOT / entry["source"]
+        source = (ROOT / entry["source"]).resolve()
+        try:
+            source.relative_to(ROOT)
+        except ValueError as exc:
+            raise ThemeError(f"theme source escapes the repository: {entry['source']}") from exc
         if not source.is_file():
             raise ThemeError(f"manifest renderer source is missing: {source}")
         target = resolve_destination(uri, roots)
@@ -292,388 +349,61 @@ def generated_outputs(palette: dict, profile: str, env=None, wallpaper_ref: Path
             raise ThemeError(f"duplicate renderer destination: {target}")
         outputs[target] = render_template(source.read_text(encoding="utf-8"), palette).encode()
         uris[target] = uri
-    palette_uri = "xdg_state://mango-dotfiles/theme/current-palette.toml"
-    palette_target = resolve_destination(palette_uri, roots)
-    outputs[palette_target] = serialize_palette(palette).encode()
-    uris[palette_target] = palette_uri
-    state_uri = "xdg_state://mango-dotfiles/theme/selection.json"
-    state_target = resolve_destination(state_uri, roots)
-    outputs[state_target] = serialize_selection(palette["theme"], wallpaper_ref).encode()
-    uris[state_target] = state_uri
-    return outputs, ownership_path, transactions_root, uris
+    if not outputs:
+        raise ThemeError(f"manifest has no ready theme outputs for profile {profile}")
+    return outputs, uris
 
 
-TRANSACTION_VERSION = 1
-
-
-def _sha256(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _mode_text(mode: int) -> str:
-    return f"{mode & 0o777:04o}"
-
-
-def _transaction_bytes(transaction: dict) -> bytes:
-    return json.dumps(transaction, indent=2).encode()
-
-
-def apply_outputs(outputs: dict[Path, bytes], ownership_path: Path, transactions_root: Path, *, uris: dict[Path, str], theme: str, profile: str, dry_run=False) -> list[Path]:
-    if theme not in THEMES or profile not in ("coexist", "standalone"):
-        raise ThemeError("transaction requires a supported theme and profile")
-    if set(uris) != set(outputs):
+def apply_outputs(outputs: dict[Path, bytes], *, uris: dict[Path, str], env=None, dry_run=False) -> list[Path]:
+    """Validate all destinations, then atomically write ordinary app config files."""
+    if not isinstance(outputs, dict) or set(uris) != set(outputs):
         raise ThemeError("destination URIs must match rendered outputs exactly")
-    for uri in uris.values():
-        parse_destination_uri(uri)
-    if ownership_path.is_symlink():
-        raise ThemeError(f"refusing symlink ownership record: {ownership_path}")
-    try:
-        prior, prior_index_bytes, prior_ownership_mode = load_ownership(ownership_path)
-    except DeployError as exc:
-        raise ThemeError(f"cannot read theme ownership record: {exc}") from exc
-    for path, content in outputs.items():
-        if path.is_symlink():
-            raise ThemeError(f"refusing symlink destination: {path}")
-        old = prior["files"].get(str(path))
-        if path.exists():
-            if old is None:
-                raise ThemeError(f"refusing to overwrite unowned file: {path}")
-            actual = hashlib.sha256(path.read_bytes()).hexdigest()
-            if actual != old["sha256"]:
-                raise ThemeError(f"refusing to overwrite user-modified file: {path}")
+    roots = xdg_roots(env)
+    for path, uri in uris.items():
+        if not isinstance(path, Path):
+            raise ThemeError("theme destinations must be Path objects")
+        root_name, _ = parse_destination_uri(uri)
+        if root_name != "xdg_config":
+            raise ThemeError(f"theme outputs must be application config files: {uri}")
+        if resolve_destination(uri, roots) != path:
+            raise ThemeError(f"destination does not match its declared URI: {uri}")
     if dry_run:
         return list(outputs)
-    tx_root = transactions_root / uuid.uuid4().hex
-    tx_root.mkdir(parents=True, exist_ok=False)
-    index_snapshot = tx_root / "ownership-before.json" if prior_index_bytes is not None else None
-    if index_snapshot is not None:
-        atomic_write(index_snapshot, prior_index_bytes, 0o600)
-    destinations = []
-    modes = {}
-    for index, (path, content) in enumerate(outputs.items()):
-        existed = path.exists()
-        private_state = path.name in {"current-palette.toml", "selection.json", "ownership.json"}
-        modes[path] = 0o600 if private_state else 0o644
-        entry = {
-            "uri": uris[path],
-            "path": str(path),
-            "existed": existed,
-            "backup": f"{index:03d}.backup" if existed else None,
-            "previous_sha256": None,
-            "previous_mode": None,
-            "deployed_sha256": _sha256(content),
-            "deployed_mode": None,
-        }
-        if existed:
-            entry["previous_sha256"] = _sha256(path.read_bytes())
-            entry["previous_mode"] = _mode_text(path.stat().st_mode)
-        destinations.append(entry)
-    new_index = json.loads(json.dumps(prior))
-    for entry in destinations:
-        new_index["files"][entry["path"]] = {"sha256": entry["deployed_sha256"], "transaction": tx_root.name}
-    new_index_bytes = json.dumps(new_index, sort_keys=True, indent=2).encode()
-    transaction = {
-        "version": TRANSACTION_VERSION,
-        "id": tx_root.name,
-        "status": "prepared",
-        "theme": theme,
-        "profile": profile,
-        "ownership_index": str(ownership_path),
-        "prior_ownership_snapshot": str(index_snapshot) if index_snapshot else None,
-        "prior_ownership_sha256": _sha256(prior_index_bytes) if prior_index_bytes is not None else None,
-        "prior_ownership_mode": _mode_text(prior_ownership_mode) if prior_ownership_mode is not None else None,
-        "committed_ownership_sha256": None,
-        "destinations": destinations,
-    }
-    written = []
-    backed_up = []
-    try:
-        for entry in destinations:
-            if entry["existed"]:
-                backup = tx_root / entry["backup"]
-                shutil.copy2(entry["path"], backup)
-                backed_up.append((backup, entry["path"]))
-        atomic_write(tx_root / "transaction.json", _transaction_bytes(transaction), 0o600)
-        for entry, (path, content) in zip(destinations, outputs.items()):
-            atomic_write(path, content, modes[path])
-            written.append(entry["path"])
-            entry["deployed_mode"] = _mode_text(path.stat().st_mode)
-        atomic_write(ownership_path, new_index_bytes, 0o600)
-        transaction["status"] = "committed"
-        transaction["committed_ownership_sha256"] = _sha256(new_index_bytes)
-        atomic_write(tx_root / "transaction.json", _transaction_bytes(transaction), 0o600)
-    except Exception:
-        for path in reversed(written):
-            Path(path).unlink(missing_ok=True)
-        for backup, path in backed_up:
-            shutil.copy2(backup, path)
-        if prior_index_bytes is None:
-            ownership_path.unlink(missing_ok=True)
-        else:
-            atomic_write(ownership_path, prior_index_bytes, 0o600)
-        shutil.rmtree(tx_root, ignore_errors=True)
-        raise
-    return list(outputs)
-
-
-TRANSACTION_ID_RE = re.compile(r"[0-9a-f]{32}")
-SHA256_RE = re.compile(r"[0-9a-f]{64}")
-PERMISSION_RE = re.compile(r"0[0-7]{3}")
-BACKUP_RE = re.compile(r"[0-9]{3}\.backup")
-ROLLED_BACK_STATUS = "rolled_back"
-
-
-def _invalid_transaction(transaction_id: str, detail: str) -> ThemeError:
-    return ThemeError(f"invalid theme transaction {transaction_id}: {detail}")
-
-
-def _digest(value, transaction_id: str, field: str) -> str:
-    if not isinstance(value, str) or not SHA256_RE.fullmatch(value):
-        raise _invalid_transaction(transaction_id, f"{field} must be a lowercase SHA-256 digest")
-    return value
-
-
-def _permissions(value, transaction_id: str, field: str) -> int:
-    if not isinstance(value, str) or not PERMISSION_RE.fullmatch(value):
-        raise _invalid_transaction(transaction_id, f"{field} must be a four-digit octal permission")
-    return int(value, 8)
-
-
-def _ownership_document(raw: bytes, transaction_id: str, label: str) -> dict:
-    try:
-        value = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise _invalid_transaction(transaction_id, f"{label} is not valid JSON: {exc}") from exc
-    if not isinstance(value, dict) or not isinstance(value.get("files"), dict):
-        raise _invalid_transaction(transaction_id, f"{label} has an invalid ownership structure")
-    return value
-
-
-def _load_transaction(transactions_root: Path, transaction_id: str) -> tuple[Path, dict]:
-    if not isinstance(transaction_id, str) or not TRANSACTION_ID_RE.fullmatch(transaction_id):
-        raise ThemeError(f"invalid theme transaction id: {transaction_id!r}")
-    if transactions_root.is_symlink() or not transactions_root.is_dir():
-        raise ThemeError(f"theme transaction root is missing: {transactions_root}")
-    tx_root = transactions_root / transaction_id
-    if tx_root.is_symlink() or not tx_root.is_dir():
-        raise ThemeError(f"theme transaction does not exist: {transaction_id}")
-    record = tx_root / "transaction.json"
-    if record.is_symlink() or not record.is_file():
-        raise ThemeError(f"theme transaction metadata is missing: {transaction_id}")
-    try:
-        transaction = json.loads(record.read_bytes())
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise _invalid_transaction(transaction_id, f"metadata is not valid JSON: {exc}") from exc
-    if not isinstance(transaction, dict):
-        raise _invalid_transaction(transaction_id, "metadata must be a JSON object")
-    return tx_root, transaction
-
-
-def _validate_transaction(transaction: dict, tx_root: Path, transaction_id: str, ownership_path: Path) -> dict:
-    version = transaction.get("version")
-    if isinstance(version, bool) or not isinstance(version, int) or version != TRANSACTION_VERSION:
-        raise _invalid_transaction(transaction_id, f"unsupported transaction version: {version!r}")
-    if transaction.get("id") != transaction_id:
-        raise _invalid_transaction(transaction_id, "metadata id does not match its directory")
-    status = transaction.get("status")
-    if status == ROLLED_BACK_STATUS:
-        raise ThemeError(f"theme transaction {transaction_id} has already been rolled back")
-    if status != "committed":
-        raise ThemeError(f"theme transaction {transaction_id} is not committed (status {status!r})")
-    if transaction.get("theme") not in THEMES:
-        raise _invalid_transaction(transaction_id, "theme is not supported")
-    if transaction.get("profile") not in ("coexist", "standalone"):
-        raise _invalid_transaction(transaction_id, "profile is not supported")
-    if transaction.get("ownership_index") != str(ownership_path):
-        raise _invalid_transaction(transaction_id, "ownership index does not match the manifest-declared theme record")
-    committed = _digest(transaction.get("committed_ownership_sha256"), transaction_id, "committed_ownership_sha256")
-    prior_mode = transaction.get("prior_ownership_mode")
-    if prior_mode is not None:
-        _permissions(prior_mode, transaction_id, "prior_ownership_mode")
-    snapshot_value = transaction.get("prior_ownership_snapshot")
-    prior_hash = transaction.get("prior_ownership_sha256")
-    snapshot_bytes = None
-    prior = None
-    if snapshot_value is None:
-        if prior_hash is not None:
-            raise _invalid_transaction(transaction_id, "prior ownership digest is set without a snapshot")
-    else:
-        if not isinstance(snapshot_value, str) or prior_hash is None:
-            raise _invalid_transaction(transaction_id, "prior ownership snapshot and digest must be recorded together")
-        snapshot_path = Path(snapshot_value)
-        if snapshot_path != tx_root / "ownership-before.json":
-            raise _invalid_transaction(transaction_id, "prior ownership snapshot is outside the transaction directory")
-        if snapshot_path.is_symlink() or not snapshot_path.is_file():
-            raise _invalid_transaction(transaction_id, "prior ownership snapshot is missing")
-        expected = _digest(prior_hash, transaction_id, "prior_ownership_sha256")
-        snapshot_bytes = snapshot_path.read_bytes()
-        if _sha256(snapshot_bytes) != expected:
-            raise _invalid_transaction(transaction_id, "prior ownership snapshot is corrupted")
-        prior = _ownership_document(snapshot_bytes, transaction_id, "prior ownership snapshot")
-    destinations = transaction.get("destinations")
-    if not isinstance(destinations, list) or not destinations:
-        raise _invalid_transaction(transaction_id, "destinations must be a non-empty list")
-    return {"committed": committed, "prior_mode": prior_mode, "snapshot_bytes": snapshot_bytes,
-            "prior": prior, "destinations": destinations}
-
-
-def _validate_destination(entry, transaction_id: str, roots: dict[str, Path], ownership_path: Path, transactions_root: Path) -> dict:
-    if not isinstance(entry, dict):
-        raise _invalid_transaction(transaction_id, "destination entries must be JSON objects")
-    required = {"uri", "path", "existed", "backup", "previous_sha256", "previous_mode", "deployed_sha256", "deployed_mode"}
-    missing = sorted(required - set(entry))
-    if missing:
-        raise _invalid_transaction(transaction_id, f"destination entry is missing {', '.join(missing)}")
-    uri = entry["uri"]
-    if not isinstance(uri, str):
-        raise _invalid_transaction(transaction_id, "destination URI must be a string")
-    try:
-        resolved = resolve_destination(uri, roots)
-    except ThemeError as exc:
-        raise _invalid_transaction(transaction_id, str(exc)) from exc
-    raw_path = entry["path"]
-    if not isinstance(raw_path, str) or not raw_path:
-        raise _invalid_transaction(transaction_id, "destination path must be a non-empty string")
-    path = Path(raw_path)
-    if not path.is_absolute() or path != resolved:
-        raise _invalid_transaction(transaction_id, f"destination path does not match its URI: {raw_path}")
-    if path == ownership_path or path == transactions_root or is_under(path, transactions_root):
-        raise _invalid_transaction(transaction_id, "destination targets theme transaction state")
-    existed = entry["existed"]
-    if not isinstance(existed, bool):
-        raise _invalid_transaction(transaction_id, "destination existed flag must be boolean")
-    deployed = _digest(entry["deployed_sha256"], transaction_id, "deployed_sha256")
-    _permissions(entry["deployed_mode"], transaction_id, "deployed_mode")
-    if existed:
-        backup_name = entry["backup"]
-        if not isinstance(backup_name, str) or not BACKUP_RE.fullmatch(backup_name):
-            raise _invalid_transaction(transaction_id, "backup name is invalid")
-        previous = _digest(entry["previous_sha256"], transaction_id, "previous_sha256")
-        previous_mode = _permissions(entry["previous_mode"], transaction_id, "previous_mode")
-        backup_path = transactions_root / transaction_id / backup_name
-        if backup_path.is_symlink() or not backup_path.is_file():
-            raise _invalid_transaction(transaction_id, f"backup is missing: {backup_path}")
-        backup_bytes = backup_path.read_bytes()
-        if _sha256(backup_bytes) != previous:
-            raise _invalid_transaction(transaction_id, f"backup is corrupted: {backup_path}")
-    else:
-        if entry["backup"] is not None or entry["previous_sha256"] is not None or entry["previous_mode"] is not None:
-            raise _invalid_transaction(transaction_id, "created destinations cannot record backups or previous state")
-        previous = previous_mode = backup_bytes = None
-    return {"uri": uri, "path": path, "existed": existed, "deployed_sha256": deployed,
-            "previous_sha256": previous, "previous_mode": previous_mode, "backup_bytes": backup_bytes}
-
-
-def _transaction_with_commit_hash(transactions_root: Path, digest: str, transaction_id: str) -> str | None:
-    """Find another committed transaction whose ownership record hash matches `digest`."""
-    try:
-        entries = list(transactions_root.iterdir())
-    except OSError:
-        return None
-    for entry in entries:
-        if entry.name == transaction_id or entry.is_symlink() or not entry.is_dir():
-            continue
-        record = entry / "transaction.json"
-        if record.is_symlink() or not record.is_file():
-            continue
+    written: list[Path] = []
+    for path, content in outputs.items():
+        if not isinstance(content, (bytes, bytearray)):
+            raise ThemeError(f"rendered output is not bytes: {path}")
         try:
-            value = json.loads(record.read_bytes())
-        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
-            continue
-        if isinstance(value, dict) and value.get("status") == "committed" and value.get("committed_ownership_sha256") == digest:
-            return entry.name
-    return None
+            atomic_write(path, bytes(content), 0o644)
+        except OSError as exc:
+            raise ThemeError(f"cannot write theme output {path}: {exc}") from exc
+        written.append(path)
+    return written
 
 
-def _record_transaction(record) -> str | None:
-    return record.get("transaction") if isinstance(record, dict) else None
-
-
-def _check_prior_ownership(prior: dict | None, destinations: list[dict], transaction_id: str) -> None:
-    for entry in destinations:
-        if not entry["existed"]:
-            continue
-        if prior is None:
-            raise _invalid_transaction(transaction_id, "replaced destinations require a prior ownership snapshot")
-        record = prior["files"].get(str(entry["path"]))
-        if not isinstance(record, dict) or record.get("sha256") != entry["previous_sha256"]:
-            raise _invalid_transaction(transaction_id, "prior ownership snapshot does not match a replaced destination")
-
-
-def _check_current_ownership(ownership_path: Path, committed: str, destinations: list[dict], transaction_id: str, transactions_root: Path) -> None:
-    if ownership_path.is_symlink():
-        raise ThemeError(f"refusing symlink ownership record: {ownership_path}")
-    try:
-        current, raw, _ = load_ownership(ownership_path)
-    except DeployError as exc:
-        raise ThemeError(f"cannot read theme ownership record: {exc}") from exc
-    if raw is None:
-        raise ThemeError(f"theme ownership record is missing: {ownership_path}")
-    digest = _sha256(raw)
-    if digest != committed:
-        newer = _transaction_with_commit_hash(transactions_root, digest, transaction_id)
-        if newer is not None:
-            raise ThemeError(f"theme transaction {transaction_id} is not the latest theme transaction; it was superseded by {newer}")
-        if any(_record_transaction(current["files"].get(str(entry["path"]))) != transaction_id for entry in destinations):
-            raise ThemeError(f"theme transaction {transaction_id} is not the latest theme transaction for its destinations")
-        raise ThemeError(f"theme ownership record has changed since transaction {transaction_id} was committed")
-    for entry in destinations:
-        record = current["files"].get(str(entry["path"]))
-        if _record_transaction(record) != transaction_id or record.get("sha256") != entry["deployed_sha256"]:
-            raise ThemeError(f"theme ownership record does not match transaction {transaction_id}")
-
-
-def _check_destination_state(entry: dict) -> None:
-    path = entry["path"]
-    if path.is_symlink():
-        raise ThemeError(f"refusing to roll back symlinked destination: {path}")
-    if not entry["existed"]:
-        if not path.is_file():
-            raise ThemeError(f"refusing to roll back missing deployed output: {path}")
-        if _sha256(path.read_bytes()) != entry["deployed_sha256"]:
-            raise ThemeError(f"refusing to roll back modified deployed output: {path}")
-        return
-    if not path.is_file():
-        raise ThemeError(f"refusing to roll back missing deployed output: {path}")
-    if _sha256(path.read_bytes()) != entry["deployed_sha256"]:
-        raise ThemeError(f"refusing to roll back modified deployed output: {path}")
-
-
-def rollback_transaction(transaction_id: str, *, env=None, manifest: dict | None = None) -> dict:
-    """Restore the exact pre-transaction state of a committed theme transaction.
-
-    Every destination, backup, ownership snapshot and URI is validated before any
-    file is touched. A transaction is only rolled back while its committed
-    ownership hash is still the current theme ownership record, so later theme
-    applications or unrelated ownership edits are never overwritten.
-    """
-    manifest = load_manifest() if manifest is None else manifest
-    roots = xdg_roots(env)
-    ownership_path, transactions_root = theme_record_paths(roots, manifest)
-    tx_root, transaction = _load_transaction(transactions_root, transaction_id)
-    bundle = _validate_transaction(transaction, tx_root, transaction_id, ownership_path)
-    destinations, seen_paths, seen_uris = [], set(), set()
-    for entry in bundle["destinations"]:
-        normalized = _validate_destination(entry, transaction_id, roots, ownership_path, transactions_root)
-        if normalized["path"] in seen_paths or normalized["uri"] in seen_uris:
-            raise _invalid_transaction(transaction_id, f"duplicate destination: {normalized['uri']}")
-        seen_paths.add(normalized["path"])
-        seen_uris.add(normalized["uri"])
-        destinations.append(normalized)
-    _check_prior_ownership(bundle["prior"], destinations, transaction_id)
-    _check_current_ownership(ownership_path, bundle["committed"], destinations, transaction_id, transactions_root)
-    for entry in destinations:
-        _check_destination_state(entry)
-    for entry in destinations:
-        if entry["existed"]:
-            atomic_write(entry["path"], entry["backup_bytes"], entry["previous_mode"])
-        elif entry["path"].exists():
-            entry["path"].unlink()
-    if bundle["snapshot_bytes"] is None:
-        ownership_path.unlink(missing_ok=True)
+def apply_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=None, manifest: dict | None = None, dry_run=False) -> tuple[list[Path], Path]:
+    """Render, write, then update the ordinary theme preference file last."""
+    if theme not in THEMES:
+        raise ThemeError(f"unsupported theme: {theme}")
+    if profile not in ("coexist", "standalone"):
+        raise ThemeError("profile must be coexist or standalone")
+    manifest = _manifest(manifest)
+    selected_file = selection_path(env, manifest)
+    if theme == "material_you":
+        if wallpaper is None:
+            raise ThemeError("material_you requires a wallpaper path")
+        palette = run_matugen(Path(wallpaper))
     else:
-        mode = _permissions(bundle["prior_mode"], transaction_id, "prior_ownership_mode") if bundle["prior_mode"] is not None else 0o600
-        atomic_write(ownership_path, bundle["snapshot_bytes"], mode)
-    transaction["status"] = ROLLED_BACK_STATUS
-    atomic_write(tx_root / "transaction.json", _transaction_bytes(transaction), 0o600)
-    return transaction
+        if wallpaper is not None:
+            raise ThemeError("wallpaper is only valid for material_you")
+        palette = load_palette(ROOT / "themes/palettes" / f"{theme}.toml")
+    if palette["theme"] != theme:
+        raise ThemeError(f"palette theme {palette['theme']} does not match {theme}")
+    outputs, uris = generated_outputs(palette, profile, env, manifest)
+    paths = apply_outputs(outputs, uris=uris, env=env, dry_run=dry_run)
+    if not dry_run:
+        try:
+            atomic_write(selected_file, selection_text(theme, profile, wallpaper).encode(), 0o644)
+        except OSError as exc:
+            raise ThemeError(f"cannot write theme selection {selected_file}: {exc}") from exc
+    return paths, selected_file
