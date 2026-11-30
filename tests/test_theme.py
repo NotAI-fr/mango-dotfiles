@@ -18,7 +18,7 @@ import lib.theme as theme  # noqa: E402
 from lib.theme import (  # noqa: E402
     COLOR_ROLES, OPACITY_ROLES, ThemeError, apply_outputs, generated_outputs,
     load_palette, matugen_palette, render_template, serialize_palette,
-    validate_palette, run_matugen, resolve_destination,
+    validate_palette, run_matugen, resolve_destination, rollback_transaction,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -513,6 +513,222 @@ class ThemeManifestOwnershipTests(unittest.TestCase):
                 with self.assertRaisesRegex(ThemeError, pattern):
                     generated_outputs(palette, "coexist", self.env(root), manifest=self.manifest_with(mutate))
                 self.assertFalse((root / "state").exists())
+
+
+class ThemeRollbackTests(unittest.TestCase):
+    def env(self, root):
+        return {
+            "HOME": str(root / "home"),
+            "XDG_CONFIG_HOME": str(root / "config"),
+            "XDG_DATA_HOME": str(root / "data"),
+            "XDG_STATE_HOME": str(root / "state"),
+            "XDG_CACHE_HOME": str(root / "cache"),
+        }
+
+    def locations(self, env):
+        roots = theme.xdg_roots(env)
+        return {
+            "existing": resolve_destination("xdg_config://app/existing", roots),
+            "created": resolve_destination("xdg_config://app/created", roots),
+            "selection": resolve_destination(STATE_SELECTION_URI, roots),
+        }
+
+    def transaction_id(self, ownership, path):
+        return json.loads(ownership.read_text())["files"][str(path)]["transaction"]
+
+    def two_rounds(self, root):
+        env = self.env(root)
+        paths = self.locations(env)
+        ownership, transactions = theme.theme_record_paths(theme.xdg_roots(env))
+        first_selection = json.dumps({"theme": "monochrome"}).encode() + b"\n"
+        second_selection = json.dumps({"theme": "gruvbox"}).encode() + b"\n"
+        apply_outputs(
+            {paths["existing"]: b"theme-a\n", paths["selection"]: first_selection},
+            ownership,
+            transactions,
+            uris={paths["existing"]: "xdg_config://app/existing", paths["selection"]: STATE_SELECTION_URI},
+            theme="monochrome",
+            profile="coexist",
+        )
+        first_id = self.transaction_id(ownership, paths["existing"])
+        prior_ownership = ownership.read_bytes()
+        paths["existing"].chmod(0o640)
+        ownership.chmod(0o640)
+        apply_outputs(
+            {
+                paths["existing"]: b"theme-b\n",
+                paths["created"]: b"created\n",
+                paths["selection"]: second_selection,
+            },
+            ownership,
+            transactions,
+            uris={
+                paths["existing"]: "xdg_config://app/existing",
+                paths["created"]: "xdg_config://app/created",
+                paths["selection"]: STATE_SELECTION_URI,
+            },
+            theme="gruvbox",
+            profile="coexist",
+        )
+        second_id = self.transaction_id(ownership, paths["existing"])
+        return {
+            "env": env,
+            "paths": paths,
+            "ownership": ownership,
+            "transactions": transactions,
+            "first": first_id,
+            "second": second_id,
+            "prior_ownership": prior_ownership,
+            "first_selection": first_selection,
+        }
+
+    def test_restores_replaced_files_permissions_and_ownership(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state = self.two_rounds(Path(temp))
+            paths = state["paths"]
+            self.assertNotEqual(state["first"], state["second"])
+            self.assertEqual(paths["existing"].read_bytes(), b"theme-b\n")
+            result = rollback_transaction(state["second"], env=state["env"])
+            self.assertEqual(result["status"], "rolled_back")
+            self.assertEqual(paths["existing"].read_bytes(), b"theme-a\n")
+            self.assertEqual(actual_mode(paths["existing"]), "0640")
+            self.assertEqual(paths["selection"].read_bytes(), state["first_selection"])
+            self.assertEqual(state["ownership"].read_bytes(), state["prior_ownership"])
+            self.assertEqual(actual_mode(state["ownership"]), "0640")
+            second = json.loads((state["transactions"] / state["second"] / "transaction.json").read_text())
+            first = json.loads((state["transactions"] / state["first"] / "transaction.json").read_text())
+            self.assertEqual(second["status"], "rolled_back")
+            self.assertEqual(first["status"], "committed")
+
+    def test_removes_created_files_and_refuses_repeated_rollback(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state = self.two_rounds(Path(temp))
+            self.assertTrue(state["paths"]["created"].is_file())
+            rollback_transaction(state["second"], env=state["env"])
+            self.assertFalse(state["paths"]["created"].exists())
+            ownership_after = state["ownership"].read_bytes()
+            with self.assertRaisesRegex(ThemeError, "already been rolled back"):
+                rollback_transaction(state["second"], env=state["env"])
+            self.assertEqual(state["ownership"].read_bytes(), ownership_after)
+
+    def test_first_theme_rollback_removes_created_record_and_outputs(self):
+        with tempfile.TemporaryDirectory() as temp:
+            env = self.env(Path(temp))
+            roots = theme.xdg_roots(env)
+            target = resolve_destination("xdg_config://app/new", roots)
+            ownership, transactions = theme.theme_record_paths(roots)
+            apply_outputs({target: b"new\n"}, ownership, transactions,
+                          uris={target: "xdg_config://app/new"}, theme="monochrome", profile="standalone")
+            tx_id = self.transaction_id(ownership, target)
+            record = json.loads((transactions / tx_id / "transaction.json").read_text())
+            self.assertIsNone(record["prior_ownership_snapshot"])
+            self.assertIsNone(record["prior_ownership_sha256"])
+            rollback_transaction(tx_id, env=env)
+            self.assertFalse(target.exists())
+            self.assertFalse(ownership.exists())
+
+    def test_refuses_after_user_modifies_or_deletes_an_output(self):
+        for name in ("created", "existing"):
+            with self.subTest(output=name, change="modified"), tempfile.TemporaryDirectory() as temp:
+                state = self.two_rounds(Path(temp))
+                target = state["paths"][name]
+                target.write_bytes(b"user change\n")
+                with self.assertRaisesRegex(ThemeError, "modified"):
+                    rollback_transaction(state["second"], env=state["env"])
+                self.assertEqual(target.read_bytes(), b"user change\n")
+                record = json.loads((state["transactions"] / state["second"] / "transaction.json").read_text())
+                self.assertEqual(record["status"], "committed")
+            with self.subTest(output=name, change="deleted"), tempfile.TemporaryDirectory() as temp:
+                state = self.two_rounds(Path(temp))
+                target = state["paths"][name]
+                target.unlink()
+                with self.assertRaisesRegex(ThemeError, "missing deployed output"):
+                    rollback_transaction(state["second"], env=state["env"])
+                self.assertFalse(target.exists())
+
+    def test_refuses_older_transaction_after_newer_application(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state = self.two_rounds(Path(temp))
+            with self.assertRaisesRegex(ThemeError, "latest"):
+                rollback_transaction(state["first"], env=state["env"])
+            self.assertEqual(state["paths"]["existing"].read_bytes(), b"theme-b\n")
+            self.assertTrue(state["paths"]["created"].is_file())
+            record = json.loads((state["transactions"] / state["first"] / "transaction.json").read_text())
+            self.assertEqual(record["status"], "committed")
+
+    def test_invalid_ids_and_malformed_metadata_are_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            state = self.two_rounds(root)
+            env = state["env"]
+            with self.assertRaisesRegex(ThemeError, "invalid theme transaction id"):
+                rollback_transaction("../escape", env=env)
+            with self.assertRaisesRegex(ThemeError, "does not exist"):
+                rollback_transaction("f" * 32, env=env)
+            record_path = state["transactions"] / state["second"] / "transaction.json"
+            original = record_path.read_bytes()
+
+            def mutated(change):
+                value = json.loads(original)
+                change(value)
+                return json.dumps(value).encode()
+
+            cases = {
+                "malformed JSON": (b"{", "not valid JSON"),
+                "missing metadata": (None, "metadata is missing"),
+                "wrong id": (mutated(lambda value: value.__setitem__("id", "0" * 32)), "id does not match"),
+                "uncommitted": (mutated(lambda value: value.__setitem__("status", "prepared")), "not committed"),
+                "missing version": (mutated(lambda value: value.pop("version")), "unsupported transaction version"),
+                "missing destinations": (mutated(lambda value: value.pop("destinations")), "destinations must be"),
+                "unsafe URI": (mutated(lambda value: value["destinations"][0].__setitem__("uri", "xdg_config://../escape")), "unsafe"),
+                "path drift": (mutated(lambda value: value["destinations"][0].__setitem__("path", str(root / "config" / "other"))), "does not match"),
+                "backup traversal": (mutated(lambda value: value["destinations"][0].__setitem__("backup", "../../escape")), "backup name"),
+                "bad digest": (mutated(lambda value: value["destinations"][0].__setitem__("deployed_sha256", "not-a-digest")), "SHA-256"),
+            }
+            for name, (payload, pattern) in cases.items():
+                with self.subTest(case=name):
+                    if payload is None:
+                        record_path.unlink()
+                    else:
+                        record_path.write_bytes(payload)
+                    with self.assertRaisesRegex(ThemeError, pattern):
+                        rollback_transaction(state["second"], env=env)
+                    record_path.write_bytes(original)
+                    self.assertEqual(state["paths"]["existing"].read_bytes(), b"theme-b\n")
+
+    def test_missing_or_corrupted_backups_and_ownership_fail_safely(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state = self.two_rounds(Path(temp))
+            env, paths = state["env"], state["paths"]
+            tx_dir = state["transactions"] / state["second"]
+            record = json.loads((tx_dir / "transaction.json").read_text())
+            replaced = next(entry for entry in record["destinations"] if entry["path"] == str(paths["existing"]))
+            backup = tx_dir / replaced["backup"]
+            backup.unlink()
+            with self.assertRaisesRegex(ThemeError, "backup is missing"):
+                rollback_transaction(state["second"], env=env)
+            backup.write_bytes(b"corrupt\n")
+            with self.assertRaisesRegex(ThemeError, "backup is corrupted"):
+                rollback_transaction(state["second"], env=env)
+            backup.write_bytes(b"theme-a\n")
+            snapshot = tx_dir / "ownership-before.json"
+            snapshot_bytes = snapshot.read_bytes()
+            snapshot.write_bytes(b"{")
+            with self.assertRaisesRegex(ThemeError, "snapshot is corrupted"):
+                rollback_transaction(state["second"], env=env)
+            snapshot.write_bytes(snapshot_bytes)
+            ownership_bytes = state["ownership"].read_bytes()
+            state["ownership"].write_bytes(b"{")
+            with self.assertRaisesRegex(ThemeError, "cannot read theme ownership record"):
+                rollback_transaction(state["second"], env=env)
+            state["ownership"].write_bytes(ownership_bytes)
+            state["ownership"].unlink()
+            with self.assertRaisesRegex(ThemeError, "ownership record is missing"):
+                rollback_transaction(state["second"], env=env)
+            self.assertEqual(paths["existing"].read_bytes(), b"theme-b\n")
+            self.assertTrue(paths["created"].is_file())
+            record = json.loads((tx_dir / "transaction.json").read_text())
+            self.assertEqual(record["status"], "committed")
 
 
 if __name__ == "__main__":
