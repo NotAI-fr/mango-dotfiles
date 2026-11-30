@@ -43,7 +43,13 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def checked_destination(uri: str, roots: dict[str, Path], manifest: dict | None = None) -> Path:
+def checked_destination(
+    uri: str,
+    roots: dict[str, Path],
+    manifest: dict | None = None,
+    *,
+    allow_final_symlink: bool = False,
+) -> Path:
     manifest = manifest or load_manifest()
     root_id, relative = validate_uri(uri)
     if root_id != "xdg_config":
@@ -54,12 +60,19 @@ def checked_destination(uri: str, roots: dict[str, Path], manifest: dict | None 
             raise DeployError(f"protected configuration namespace: {uri}")
     root = roots[root_id].resolve()
     path = roots[root_id] / Path(*relative.parts)
-    resolved = path.resolve(strict=False)
-    if not is_under(resolved, root) or resolved == root:
-        raise DeployError(f"destination escapes its XDG root: {uri}")
+    if allow_final_symlink:
+        # Read-only includes may follow a final file symlink, including one into a
+        # dotfiles checkout outside the XDG root. Ancestor symlinks stay rejected.
+        parent = path.parent.resolve(strict=False)
+        if not is_under(parent, root):
+            raise DeployError(f"destination parent escapes its XDG root: {uri}")
+    else:
+        resolved = path.resolve(strict=False)
+        if not is_under(resolved, root) or resolved == root:
+            raise DeployError(f"destination escapes its XDG root: {uri}")
     cursor = path
     while cursor != roots[root_id] and cursor != cursor.parent:
-        if cursor.is_symlink():
+        if cursor.is_symlink() and not (allow_final_symlink and cursor == path):
             raise DeployError(f"symlink destination path is not managed: {cursor}")
         cursor = cursor.parent
     return path
@@ -73,6 +86,16 @@ def rendered_path(path: Path) -> str:
             f"(allowed: letters, digits, '.', '_', '+', '-', '/'): {text!r}"
         )
     return text
+
+
+def launch_reference_fragment(value: str, reference: str) -> str:
+    """Return enough surrounding launch text to show a complete bad reference."""
+    start = value.find(reference)
+    if start < 0:
+        return reference
+    tail = value[start:]
+    next_option = re.search(r"\s+(?=-{1,2}\S)", tail)
+    return (tail[: next_option.start()] if next_option else tail).strip()
 
 
 def mango_entries(manifest: dict, profile: str) -> list[dict]:
@@ -134,10 +157,14 @@ def render_placeholder(entry_id: str, token: str, mapping: dict, roots: dict[str
         raise DeployError(f"{entry_id}: {token} kitty-include-line requires when_missing: omit")
     if encoding != "kitty-include-line" and when_missing is not None:
         raise DeployError(f"{entry_id}: {token} when_missing is only valid for kitty-include-line")
-    destination = checked_destination(uri, roots, manifest)
+    destination = checked_destination(
+        uri, roots, manifest, allow_final_symlink=encoding == "kitty-include-line"
+    )
     if encoding == "kitty-include-line":
-        # The user's Kitty config is read, never written. An absent file yields no include
-        # line, so the rendered entrypoint never references a missing file.
+        # The user's Kitty config is read, never written. A final symlink to a
+        # regular file is accepted; missing files yield no include line.
+        if destination.is_symlink() and not destination.exists():
+            raise DeployError(f"{entry_id}: {token} include target is a dangling symlink: {uri}")
         if not destination.exists():
             return ""
         if not destination.is_file():
@@ -169,7 +196,14 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
                 raise DeployError(f"{entry['id']}: profile value {key} does not occur in its source")
 
             def replace_uri(match: re.Match[str]) -> str:
-                return rendered_path(checked_destination(match.group(0), roots, manifest))
+                try:
+                    return rendered_path(checked_destination(match.group(0), roots, manifest))
+                except DeployError as exc:
+                    fragment = launch_reference_fragment(value, match.group(0))
+                    raise DeployError(
+                        f"{entry['id']}: unsafe XDG reference {fragment!r} "
+                        f"in launch value {value!r}: {exc}"
+                    ) from exc
 
             value = XDG_REFERENCE_RE.sub(replace_uri, value)
             text = text.replace(token, value)
@@ -229,7 +263,11 @@ def render_plan(manifest: dict, profile: str, roots: dict[str, Path]) -> list[tu
         for value in values.values():
             for reference in XDG_REFERENCE_RE.findall(value):
                 if reference not in planned:
-                    raise DeployError(f"{entry['id']} references a destination this deployment does not create: {reference}")
+                    fragment = launch_reference_fragment(value, reference)
+                    raise DeployError(
+                        f"{entry['id']} launch value references a destination this deployment "
+                        f"does not create: {fragment!r} (full value: {value!r})"
+                    )
     return plan
 
 

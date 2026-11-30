@@ -178,6 +178,68 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             )
             self.assertEqual(user_config.read_text(), "# user kitty\nfont_size 11\n")
 
+    def test_coexist_kitty_include_accepts_regular_file_and_symlink(self):
+        for kind in ("regular", "symlink"):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory(
+                prefix=f"mango-kitty-{kind}-"
+            ) as tmp:
+                root = Path(tmp) / "sandbox"
+                user_config = root / "config/kitty/kitty.conf"
+                user_config.parent.mkdir(parents=True)
+                content = "# user kitty\nfont_size 11\n"
+                if kind == "symlink":
+                    target = Path(tmp) / "dotfiles-kitty.conf"
+                    target.write_text(content)
+                    user_config.symlink_to(target)
+                else:
+                    user_config.write_text(content)
+
+                deploy.apply_plan("coexist", root)
+                includes = re.findall(
+                    r"^include (.+)$", (root / "config/kitty/mango.conf").read_text(), re.MULTILINE
+                )
+                self.assertEqual(
+                    includes,
+                    [str(user_config), str(root / "config/kitty/mango-generated/colors.conf")],
+                )
+                if kind == "symlink":
+                    self.assertTrue(user_config.is_symlink())
+                    self.assertEqual(user_config.read_text(), content)
+                else:
+                    self.assertFalse(user_config.is_symlink())
+                    self.assertEqual(user_config.read_text(), content)
+
+    def test_coexist_kitty_include_rejects_dangling_symlink_and_directory_before_writes(self):
+        for kind, pattern in (
+            ("dangling", "dangling symlink"),
+            ("directory", "not a regular file"),
+        ):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory(
+                prefix=f"mango-kitty-{kind}-"
+            ) as tmp:
+                root = Path(tmp) / "sandbox"
+                user_config = root / "config/kitty/kitty.conf"
+                user_config.parent.mkdir(parents=True)
+                if kind == "dangling":
+                    user_config.symlink_to(Path(tmp) / "missing-kitty.conf")
+                else:
+                    user_config.mkdir()
+
+                sentinel = root / "config/mango/config.conf"
+                sentinel.parent.mkdir(parents=True)
+                sentinel.write_text("preexisting user file\n")
+                with self.assertRaisesRegex(deploy.DeployError, pattern):
+                    deploy.apply_plan("coexist", root)
+                self.assertEqual(sentinel.read_text(), "preexisting user file\n")
+                self.assertFalse((root / "state").exists())
+                self.assertFalse((root / "config/rofi").exists())
+                self.assertFalse((root / "config/kitty/mango.conf").exists())
+                if kind == "dangling":
+                    self.assertTrue(user_config.is_symlink())
+                    self.assertFalse(user_config.exists())
+                else:
+                    self.assertTrue(user_config.is_dir())
+
     def test_shared_theme_renderer_resolves_app_colour_imports(self):
         palette = theme.load_palette(REPO / "themes/palettes/monochrome.toml")
         for profile in ("coexist", "standalone"):
@@ -421,6 +483,55 @@ class MangoDeployPrototypeTests(unittest.TestCase):
             self.assert_apply_fails_without_writes(
                 manifest, Path(tmp) / "sandbox", "invalid XDG destination URI"
             )
+
+    def test_profile_value_missing_from_source_is_rejected_before_writes(self):
+        manifest = self.manifest_copy()
+        launch = next(entry for entry in manifest["entries"] if entry["id"] == "mango-profile-launch-include")
+        launch["profile_values"]["coexist"]["not_in_template"] = "spawn,true"
+        with tempfile.TemporaryDirectory(prefix="mango-missing-value-") as tmp:
+            self.assert_apply_fails_without_writes(
+                manifest, Path(tmp) / "sandbox", "does not occur in its source"
+            )
+
+    def test_unresolved_xdg_reference_in_rendered_output_is_rejected_before_writes(self):
+        manifest = self.manifest_copy()
+        manifest["entries"].append({
+            "id": "test-unresolved-xdg-reference",
+            "source": "tests/fixtures/unresolved-xdg-reference.in",
+            "file_type": "rendered",
+            "deployment_group": deploy.GROUP,
+            "ownership": {"manager": "mango-dotfiles", "record": "installer-index"},
+            "expected_permissions": "0644",
+            "user_mutable": False,
+            "profiles": {
+                "coexist": {"destination": "xdg_config://test/unresolved-xdg.conf", "status": "ready"},
+                "standalone": {"destination": "xdg_config://test/unresolved-xdg.conf", "status": "ready"},
+            },
+        })
+        with tempfile.TemporaryDirectory(prefix="mango-unresolved-xdg-") as tmp:
+            self.assert_apply_fails_without_writes(
+                manifest, Path(tmp) / "sandbox", "unresolved XDG destination reference in rendered output"
+            )
+
+    def test_unsafe_launch_references_report_complete_offending_token_before_writes(self):
+        for reference in (
+            "xdg_config://rofi/my dir.rasi",
+            'xdg_config://rofi/a"b.rasi',
+            "xdg_config://rofi/mango.rasi;",
+        ):
+            with self.subTest(reference=reference), tempfile.TemporaryDirectory(
+                prefix="mango-reference-token-"
+            ) as tmp:
+                manifest = self.manifest_copy()
+                launch = next(
+                    entry for entry in manifest["entries"] if entry["id"] == "mango-profile-launch-include"
+                )
+                launch["profile_values"]["coexist"]["rofi_dispatch"] = (
+                    f"spawn_shell,exec rofi -config {reference} -show drun"
+                )
+                self.assert_apply_fails_without_writes(
+                    manifest, Path(tmp) / "sandbox", re.escape(reference)
+                )
 
     def test_apply_copies_only_declared_outputs_and_tracks_hashes(self):
         with tempfile.TemporaryDirectory(prefix="mango-apply-") as tmp:

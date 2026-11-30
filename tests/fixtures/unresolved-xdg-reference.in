@@ -1,0 +1,2 @@
+# Deliberately unresolved XDG reference for deployment safety tests.
+include xdg_config://mango/leaked.conf
