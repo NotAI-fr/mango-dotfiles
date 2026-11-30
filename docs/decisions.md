@@ -53,26 +53,28 @@ Mango's documented `source` mechanism imports a profile-rendered launch file.
 Coexist commands specify the Rofi/Kitty config paths; standalone commands use
 normal discovery. The import chain must pass Mango's config parser before use.
 
-## D012 — Manifest destinations are XDG-root URIs
+## D012 — Installer destinations are XDG-root URIs
 
-Deployment destinations use `xdg_config://`, `xdg_data://`, `xdg_state://`, or
-`xdg_cache://` identifiers resolved from their standard environment variables
-and defaults. Uniqueness is checked after profile/provider selection. Portal
-FileChooser integration is a typed preference-merge operation, not a managed
-file with a fabricated repository source. Theme outputs are explicit
-`theme_output: true` entries, use `xdg_config://` destinations, and are not
-claimed by installer ownership or written to XDG state.
+Installer destinations use `xdg_config://` identifiers resolved from
+`XDG_CONFIG_HOME` with the standard `$HOME/.config` default. The shared helper
+can represent `xdg_data://`, `xdg_state://`, and `xdg_cache://` for future
+work, but the current installer and theme backend accept application config
+files only. Uniqueness is checked within the selected profile. Theme outputs
+are explicit `theme_output: true` entries with `xdg_config://` destinations and
+are not installer entrypoints or XDG state.
 
 ## D006 — One canonical palette and one app-template pipeline
 
 Luciole's supported color roles inform the canonical palette. Static themes and
 Matugen output validate to the same roles. Matugen produces the canonical
-palette only; one app-template directory and one renderer produce final
-Waybar, SwayNC, Rofi, wlogout, Luciole, Kitty, and rmpc files. Canonical colors
-are opaque `#RRGGBB`; alpha/opacity values are separate and adapters format
-them per app. Material You status roles are deterministically derived from
-standard Matugen roles where no built-in role exists; required standard roles
-remain strict validation requirements.
+palette only; one app-template directory and one renderer produce final files.
+The current installer emits only Mango, Waybar, Rofi, and Kitty outputs;
+SwayNC, wlogout, Luciole, and rmpc templates remain in Git for later
+integration and are not installed. Canonical colors are opaque `#RRGGBB`;
+alpha/opacity values are separate and adapters format them per app. Material
+You status roles are deterministically derived from standard Matugen roles
+where no built-in role exists; required standard roles remain strict
+validation requirements.
 
 ## D007 — Theme preferences are ordinary application config
 
@@ -102,17 +104,20 @@ time. Do not bootstrap helpers or build as root; review the PKGBUILD, build
 unprivileged, install only after explicit selection. Never uninstall packages
 automatically.
 
-## D010 — No persistent deployment ownership or rollback state
+## D010 — One-time installer, no persistent ownership or rollback state
 
-Do not create persistent installer or theme ownership indexes, transaction
-history, rollback archives, or backup folders. Detect destination changes
-before writing and stop for user review; recovery uses Git commits or a
-temporary untracked backup outside the managed destination. Protected i3,
-Polybar, Picom, and Dunst namespaces are rejected; no recursive
+Use one straightforward `scripts/install.py` with `--profile`, `--theme`,
+`--wallpaper`, `--root`, `--dry-run`, and `--force`; do not add
+plan/apply/rollback subcommands, transaction IDs, ownership hashes, journals,
+backups, or cross-file transactions. For installer entrypoints, install
+missing destinations, skip identical destinations, and stop before writing on
+a different existing file. `--force` permits overwriting only declared
+installer targets. Recovery uses
+Git commits or a temporary untracked backup outside the managed destination.
+Protected i3, Polybar, Picom, and Dunst namespaces are rejected; no recursive
 `rsync --delete`. Theme outputs use explicit `theme_output: true` declarations
-and are never claimed by the installer. The temporary-root deployer prototype
-retains an installer-only index until Task 006D replaces it; theme rendering
-never creates XDG state.
+and are refreshed by the theme renderer, never treated as installer-owned
+files. No installer or theme state is written to XDG state.
 
 ## D013 — Require a parser-validated native workspace overview
 

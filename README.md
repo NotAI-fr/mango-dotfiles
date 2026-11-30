@@ -1,46 +1,66 @@
 # Mango Dotfiles
 
-Arch Linux desktop sources and deployment manifests for MangoWC, with a
+Arch Linux desktop sources and a one-time installer for MangoWC, with a
 coexistence profile beside an existing i3 installation and a definitive
 standalone profile for a clean Mango-only system.
 
 The core Mango compositor configuration and Waybar's Minimal/Floating source
 configurations are implemented. Mango autostarts one Minimal Waybar instance.
-The canonical theme system now supports Monochrome, Catppuccin Mocha, Gruvbox
-Dark, and Material You through one validated palette schema and one app
-renderer. No files have been deployed to live XDG locations, and no packages
-or desktop services have been changed.
+The canonical theme system supports Monochrome, Catppuccin Mocha, Gruvbox Dark,
+and Material You through one validated palette schema and one app renderer. The
+current installer integrates Mango, Waybar, Rofi, and Kitty. Templates for
+SwayNC, wlogout, Luciole, and rmpc remain in the repository for later work but
+are not installed or rendered yet. No files have been installed to live XDG
+locations, and no packages or desktop services have been changed.
 
 ## Repository
 
-- `profiles/` — the sole authority for deployment and package manifests.
+- `profiles/` — the sole authority for installation and package manifests.
 - `config/mango/` — maintained Mango configuration and launch template.
 - `config/waybar/` — shared Waybar modules, two profile-rendered layout entry
   points, and common CSS.
 - `themes/palettes/` and `themes/templates/apps/` — static canonical palettes
   and the single application adapter tree.
-- `scripts/` — the scoped deployment prototype, validators, and
-  `mango-theme.py` renderer CLI.
+- `scripts/` — the one-time installer, validators, and `mango-theme.py`
+  renderer CLI.
 - `tests/` — non-destructive checks using temporary roots.
 - `docs/` — architecture, decisions, and research/verification notes.
 - `AGENTS.md` — repository safety and workflow requirements.
 - `MANGOWC_PLAN.md` — project requirements and milestone sequence.
 
-Future application sources belong under `config/<app>/`; theme sources belong
-under `themes/`. Do not add speculative empty configuration files.
+## Installation
 
-## Deployment safety
+The installer runs directly from the Git repository and keeps no persistent
+state, ownership database, transaction log, rollback archive, or backup folder:
+
+```sh
+python scripts/install.py --profile coexist
+python scripts/install.py --profile standalone
+python scripts/install.py --profile standalone --theme monochrome
+python scripts/install.py --profile standalone --dry-run
+python scripts/install.py --profile standalone --root /tmp/mango-test
+```
+
+`--root` maps to `<root>/config`, `<root>/data`, `<root>/state`, and
+`<root>/cache` for disposable testing. `--force` overwrites only explicitly
+declared installer destinations after a conflict is reported. Existing theme
+selection in `~/.config/mango/theme.toml` is preserved unless `--theme` is
+provided; the default is Monochrome. Material You additionally needs
+`--wallpaper` or a previously stored wallpaper reference.
+
+## Installation safety
 
 Maintained sources are copied as explicitly listed files into real application
-config directories. Whole-directory symlinks are not used. Generated theme
-outputs remain outside Git and are written only to explicit app config
-`theme_output` destinations. The active theme preference is the ordinary
-`~/.config/mango/theme.toml`; there is no theme ownership index, transaction
-history, rollback archive, or XDG state directory. The installer prototype
-detects user edits by hashes and never silently overwrites them. The full
-installer is not implemented. `scripts/mango-deploy.py` only permits mutating
-operations in a dedicated child of the system temporary directory. It does not
-install/remove packages, change services, or deploy to live paths.
+config directories. Whole-directory symlinks and recursive app-directory
+installation are not used. For installer entrypoints, missing destinations are
+installed, identical files are skipped, and different existing files stop the
+install before any write. Generated theme outputs are refreshed on success and
+remain outside Git, written only to explicit app config `theme_output`
+destinations. The active theme preference is the ordinary
+`~/.config/mango/theme.toml`; there is no installer/theme ownership index,
+transaction history, rollback command, backup folder, or XDG state directory.
+The installer does not install/remove packages, change services, or write to
+live paths during validation.
 
 See [the architecture](docs/architecture.md) and
 [the decisions log](docs/decisions.md).

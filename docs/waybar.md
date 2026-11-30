@@ -39,8 +39,8 @@ therefore keep layout-specific geometry in the entry point and module order
 and definitions in the shared file. Rendering substitutes
 `@WAYBAR_MODULES_CONFIG@` with the target XDG config path encoded as a JSON
 string, including escaping of quotes, backslashes, and control characters.
-The deployer rejects a missing or unsupported profile mapping before writing
-anything.
+The one-time installer rejects a missing or unsupported profile mapping before
+writing anything.
 
 Minimal is full width and 34 px high. Floating is 1560 px wide and 34 px high,
 with 180 px side margins and 8 px top margin for the specified 1920 px
@@ -128,14 +128,13 @@ The current checks parse both JSONC sources, substitute each profile's
 absolute module path, resolve includes and the stylesheet import, verify JSON
 string escaping, check module names and ordering, validate the five-workspace
 visibility/click contract, check package version and profile-specific manifest
-destinations, confirm generated colours are explicit theme outputs and stay out
-of installer ownership, inspect the shared theme adapter, verify the rendered
+destinations, confirm generated colours are explicit theme outputs and are not
+installer entrypoints, inspect the shared theme adapter, verify the rendered
 Mango startup command, and run the installed Mango parser against both
-configuration chains. Deployment tests also apply both profiles to temporary
-XDG roots and verify theme outputs create no XDG state and never enter the
-installer index. Waybar has no non-graphical configuration-check command in its
-packaged interface, so this task does not start a Waybar window to test
-rendering.
+configuration chains. Installation tests also apply both profiles to
+temporary roots and verify theme outputs create no XDG state or installer
+record. Waybar has no non-graphical configuration-check command in its packaged
+interface, so this task does not start a Waybar window to test rendering.
 
 A Mango graphical session is still needed to confirm the final bar geometry,
 GTK CSS import behavior, Bluetooth/WirePlumber/sensor availability, MPD

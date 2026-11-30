@@ -30,51 +30,62 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
   they contain real files.
 - Do not create empty or speculative configuration files.
 
-## Deployment invariants
+## Installation invariants
 
 - Sources in the repository are never the live mutable application config.
-- Deploy maintained files as managed file-level copies into real application
-  config directories. Never use whole-directory symlinks.
-- Each managed-file entry declares source, destination by profile, type
-  (`maintained`, `rendered`, or `generated`), expected permissions, and user
-  mutability. Theme outputs declare `theme_output: true` instead of an
-  ownership record.
-- Keep generated theme output out of Git and deploy it only to the specific
+- `scripts/install.py` is a one-time file installer, not a deployment
+  framework. It copies explicitly listed files into application config
+  directories; it creates no persistent installer state, ownership index,
+  transaction history, rollback archive, or backup folder.
+- Each installer entry declares source, destination by profile, type
+  (`maintained` or `rendered`), expected permissions, and optional declarative
+  template values. Theme outputs declare `theme_output: true` and are written
+  only by the theme renderer, which refreshes them on every install/apply.
+- For installer entrypoints, missing destinations are installed, identical
+  destinations are skipped, and different existing destinations stop before any
+  write. `--force` permits overwriting only the explicitly mapped installer
+  destinations. Generated theme outputs are refreshed by the theme renderer.
+- Keep generated theme output out of Git and write it only to the specific
   app-owned file path that consumes it.
 - Preserve application-owned data and state, including Luciole `settings.toml`
   and existing MPD/rmpc configuration, server, library, and state in coexist.
-- Never deploy entire MPD directories; standalone may manage only explicitly
-  listed MPD config files.
-- Detect destination edits before writing. Never silently overwrite a
-  user-modified destination; stop and report the conflict.
-- Do not create persistent installer or theme ownership indexes, transaction
-  history, rollback archives, or installer backup folders. Git commits and
-  temporary untracked development backups are sufficient. Never use broad
-  `rsync --delete` against app directories.
+- Do not deploy entire MPD directories or whole app directories. Never use
+  broad `rsync --delete`.
 - Do not create a Mango Dotfiles XDG state directory. Normal application
   configuration belongs in `$XDG_CONFIG_HOME`; generated app colors and the
   active theme preference are ordinary config files.
 - Validate and reject all targets inside i3, Polybar, Picom, or Dunst
   configuration namespaces.
+- Installation must be safely rerunnable and must never touch arbitrary files
+  outside its declared destinations.
 
 ## Profiles and coexistence
 
 - Mango uses `~/.config/mango/` in both profiles.
-- Waybar, SwayNC, wlogout, and Luciole use conventional XDG config paths in
-  both profiles.
+- Standalone uses conventional `~/.config/waybar`, `~/.config/rofi`, and
+  `~/.config/kitty` paths.
+- Coexist writes a dedicated `~/.config/waybar/mango/` subtree and named
+  `rofi/mango.rasi` and `kitty/mango.conf` entrypoints, preserving ordinary
+  user Waybar, Rofi, and Kitty configuration. Its optional Kitty include is
+  read-only.
 - Only genuine collisions use a named alternate config file or explicit
-  documented path in coexist. Review Rofi, Kitty, and rmpc carefully.
+  documented path in coexist.
 - Never globally replace `XDG_CONFIG_HOME`; avoid unnecessary per-app XDG
   overrides and permanent wrappers.
 - Dunst is the only coexist notification provider. SwayNC is optional and
   deferred there until actual Arch activation switching passes acceptance
   tests; it is required in standalone. Never add an unverified D-Bus override.
+- The current installer integrates only Mango, Waybar, Rofi, and Kitty. Do not
+  create SwayNC, wlogout, Luciole, or rmpc config directories merely because
+  their future templates exist under `themes/templates/apps/`.
 - Never modify existing i3 or Dunst configuration.
 
 ## Theme architecture
 
 - Use one validated canonical semantic palette and exactly one application
-  template pipeline for Waybar, SwayNC, Rofi, wlogout, Luciole, Kitty, and rmpc.
+  template pipeline. The current installer emits theme output only for Mango,
+  Waybar, Rofi, and Kitty; templates for deferred applications stay in Git
+  until those integrations are activated.
 - Static palettes and Matugen output must satisfy the same schema. Matugen
   generates the canonical palette, not app-specific final files.
 - Canonical colors are opaque `#RRGGBB`; opacity is separate. Adapters convert

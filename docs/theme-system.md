@@ -52,20 +52,20 @@ binary or a downloaded image.
 
 All application adapters live in `themes/templates/apps/`; one strict
 placeholder engine renders them. An unknown placeholder or an unresolved
-`{{...}}` token is an error. The current adapters cover Mango, Waybar, SwayNC,
-wlogout, Rofi, Luciole, Kitty, and rmpc, matching the applications reserved
-by the deployment architecture. Outputs are:
+`{{...}}` token is an error. Adapters exist for Mango, Waybar, SwayNC, wlogout,
+Rofi, Luciole, Kitty, and rmpc, but the current installer and theme backend
+emit output only for the four integrated apps:
 
 | App | Generated destination |
 | --- | --- |
 | Mango | `~/.config/mango/generated/colors.conf` |
 | Waybar | coexist `~/.config/waybar/mango/generated/colors.css`; standalone `~/.config/waybar/generated/colors.css` |
-| SwayNC | `~/.config/swaync/generated/colors.css` |
-| wlogout | `~/.config/wlogout/generated/colors.css` |
 | Rofi | coexist `~/.config/rofi/mango-generated/colors.rasi`; standalone `~/.config/rofi/generated/colors.rasi` |
-| Luciole | `~/.config/luciole/colors.toml` |
 | Kitty | coexist `~/.config/kitty/mango-generated/colors.conf`; standalone `~/.config/kitty/generated/colors.conf` |
-| rmpc | coexist `~/.config/rmpc/mango-generated/theme.ron`; standalone `~/.config/rmpc/themes/mango.ron` |
+
+The SwayNC, wlogout, Luciole, and rmpc templates stay in Git for later
+integration. The installer does not create their app directories or theme
+files, even in standalone.
 
 The active theme preference is the ordinary file
 `~/.config/mango/theme.toml`, for example:
@@ -77,28 +77,30 @@ theme = "monochrome"
 
 For Material You it also stores the resolved wallpaper path. There is no
 canonical-palette snapshot, selection JSON, ownership index, transaction
-history, or backup archive under `$XDG_STATE_HOME`. The theme runtime stays in
-this Git repository; it is not copied into `~/.local/share` or another install
+history, or backup archive under `$XDG_STATE_HOME`. The one-time installer
+reads this selection before writing and preserves it unless `--theme` is given;
+it writes the selection last. The theme runtime stays in this Git repository;
+it is not copied into `~/.local/bin`, `~/.local/share`, or another install
 location.
 
 Generated app outputs are written only to manifest entries declared with
 `theme_output: true`, using atomic replacement and ordinary `0644` application
 config files. The theme renderer validates every destination before writing,
 rejects traversal, protected namespaces, symlinked destinations or ancestors,
-and never claims files in the installer ownership index. The selection file is
-written last, after every app color file has rendered successfully. Dry-run
+and never treats generated files as installer entrypoints. The selection file
+is written last, after every app color file has rendered successfully. Dry-run
 performs the same validation and rendering without creating anything. No
-generated file is written under the Git source tree. The renderer resolves XDG
-config/data/state/cache roots rather than embedding a home path. It does not
+generated file is written under the Git source tree. The renderer accepts only
+application config destinations and never embeds a home path. It does not
 overwrite Luciole `settings.toml`; Rofi and Kitty profile entrypoints import
 only the color snippet and retain distinct coexist behavior. In coexist, Kitty
 first includes its conventional user config only when that path resolves to a
 regular file at render time. A final symlink to a regular file is accepted,
 including a dotfiles target outside the XDG config root; dangling symlinks and
 directories are rejected during validation. An absent file is omitted, so
-creating `kitty.conf` later requires rerunning the deployer. Standalone starts
-from the conventional `kitty.conf` entrypoint. The installer renders those
-entrypoints, while every `{{ palette.* }}` color placeholder stays in the
+creating `kitty.conf` later requires rerunning the installer. Standalone
+starts from the conventional `kitty.conf` entrypoint. The installer renders
+those entrypoints, while every `{{ palette.* }}` color placeholder stays in the
 shared theme renderer. These imports and app parsers still need
 application-level runtime checks beyond static rendering and Rofi's
 configuration parser. The CLI depends on the official Arch `python-yaml`
@@ -108,12 +110,12 @@ maintaining a second renderer destination list in code.
 Mango's `config.conf` optionally imports `generated/colors.conf` after its
 maintained static baseline with `source_optional`, so first-run development
 without a generated palette remains parseable. Waybar's shared stylesheet
-imports its generated CSS file. Rofi consumes generated colors by import;
-Luciole consumes its dedicated `colors.toml` file while retaining its
-GUI-owned `settings.toml`. Kitty imports generated color overrides. SwayNC,
-wlogout, and rmpc templates are prepared for their future app integrations;
-their exact app-format acceptance still requires the matching installed app
-versions before runtime deployment.
+imports its generated CSS file. Rofi consumes generated colors by import.
+Kitty imports generated color overrides. The dormant Luciole template is
+designed to write its dedicated `colors.toml` while retaining GUI-owned
+`settings.toml`. SwayNC, wlogout, Luciole, and rmpc templates are prepared for
+their future app integrations; their exact app-format acceptance still requires
+the matching installed app versions before activation.
 
 ## CLI
 
@@ -128,10 +130,10 @@ From the repository:
 ./scripts/mango-theme.py apply material_you --wallpaper /path/to/wallpaper.png --profile standalone --dry-run
 ```
 
-When an installed command is provided, the same operations are available as
-`mango-theme list`, `mango-theme validate`, and `mango-theme apply`; this task
-does not install that command. Valid slugs are `monochrome`, `catppuccin`,
-`gruvbox`, and `material_you`.
+The theme runtime stays in the repository; it is not copied into `~/.local/bin`
+or `~/.local/share`. A user command or wrapper may point at this Git checkout
+later, but the one-time installer does not provide one. Valid slugs are
+`monochrome`, `catppuccin`, `gruvbox`, and `material_you`.
 
 Omitting the theme selects the theme already recorded in
 `~/.config/mango/theme.toml`, or Monochrome when no selection exists. Omitting

@@ -8,11 +8,11 @@ project-owned top-level directories are:
 
 | Directory | Responsibility |
 | --- | --- |
-| `profiles/` | Sole source of truth for profile definitions, the per-file deployment map, and package catalog. |
+| `profiles/` | Sole source of truth for profile definitions, the per-file installation map, and package catalog. |
 | `config/` | Maintained application configuration sources for Mango, Waybar, and profile-aware Rofi/Kitty entry points. |
 | `themes/` | Canonical palette schema and inputs, Matugen adapter settings, and the single application template tree. |
-| `scripts/` | Deployment prototype, app validators, `mango-theme.py`, and its shared theme library. |
-| `tests/` | Non-destructive checks, including temporary-root deployment tests. |
+| `scripts/` | One-time installer, app validators, `mango-theme.py`, and shared theme/config libraries. |
+| `tests/` | Non-destructive checks, including disposable-root installation tests. |
 | `docs/` | Architecture, decisions, research sources, and verification records. |
 
 Use `config/<app>/` for
@@ -21,38 +21,38 @@ maintained application files, `themes/palettes/` for canonical static palettes,
 `scripts/lib/` for user commands and shared code. Do not create empty/speculative
 configuration files or duplicate manifests outside `profiles/`.
 
-## Deployment model
+## Installation model
 
-`profiles/deployment-map.yaml` is authoritative for every file and typed merge
-operation the future installer may manage. It maps repository-relative
-maintained/template inputs to explicit file destinations for each profile. It
-does not map whole directories.
+`profiles/deployment-map.yaml` is authoritative for the one-time installer's
+file map. It maps repository-relative maintained/template inputs to explicit
+file destinations for each profile. It does not map whole directories and it
+contains no ownership, status, deployment-group, backup, or transaction data.
 The installer copies files to real application config directories; it never
 uses a directory symlink and never makes the repository the running config.
 
-Each file mapping declares source path, profile destination(s), file type
-(`maintained`, `rendered`, `generated`), owner, expected permissions, and
-whether the destination is user-mutable. Entries with `source-pending` are
-future interfaces whose files are not present yet. They are not license to
-create empty files. Runtime state, app-created preferences, and user data are
-not managed files.
+Each file mapping declares source path, profile destination, file type
+(`maintained` or `rendered`), expected permissions, and optional declarative
+template values. Theme outputs add `theme_output: true`; they are written by
+the shared theme renderer, not treated as installer entrypoints. There are no
+`source-pending` entries: every declared source exists in Git. Runtime state,
+app-created preferences, and user data are not installer files.
 
-Destinations use explicit root URIs (`xdg_config://`, `xdg_data://`,
-`xdg_state://`, `xdg_cache://`) resolved through their matching XDG environment
-variable with the standard `$HOME` default. No managed destination embeds a
-literal home path. Duplicate destinations are rejected within the selected
-profile. A mutually exclusive provider can share a path only when its group is
-declared and exactly one provider is selected.
+Destinations use explicit `xdg_config://` URIs resolved through
+`XDG_CONFIG_HOME` with the standard `$HOME/.config` default. No managed
+destination embeds a literal home path. Duplicate destinations are rejected
+within the selected profile. `--root` maps a disposable test root to
+`<root>/config`, `<root>/data`, `<root>/state`, and `<root>/cache`; only
+application config paths are written.
 
 ### Profile differences
 
 **coexist** runs Mango sequentially alongside i3 under the user's existing
-account. It leaves i3, Polybar, Picom, and Dunst configuration untouched.
-Mango lives under `~/.config/mango/`. Waybar, SwayNC, wlogout, and Luciole use
-their standard XDG directories in both profiles. Only genuine collisions use
-named per-file destinations: Rofi config in `~/.config/rofi/mango.rasi`, Kitty
-config in `~/.config/kitty/mango.conf`, with documented explicit config paths
-from Mango bindings. Existing i3 invocations retain their ordinary discovery.
+account. It leaves i3, Polybar, Picom, Dunst, and ordinary user application
+configuration untouched. Mango lives under `~/.config/mango/`. Waybar uses a
+dedicated `~/.config/waybar/mango/` subtree because an ordinary Waybar config
+is a genuine collision. Rofi uses `~/.config/rofi/mango.rasi` and Kitty uses
+`~/.config/kitty/mango.conf`, with documented explicit config paths from Mango
+bindings. Existing i3 invocations retain their ordinary discovery.
 
 Coexist must preserve the installed user's MPD and rmpc connection, music
 directory/library, database, state, config, and working theme. It does not copy
@@ -60,24 +60,24 @@ any MPD or rmpc config. Theme testing can pass rmpc its supported `--theme`
 file path, while using the normal existing rmpc config. No wrappers or global
 `XDG_CONFIG_HOME` are introduced.
 
-**standalone** copies managed files to conventional XDG locations and relies on
-normal app discovery: Mango, Waybar, SwayNC, Rofi, Kitty, Luciole, rmpc, and
-explicit MPD config files under their respective `~/.config/<app>/` paths.
-This is the definitive target. Any existing destination is subject to the
-installer hash/backup/conflict rules; “standalone” does not imply permission to
-erase pre-existing data.
+**standalone** copies the currently integrated files to conventional XDG
+locations and relies on normal discovery: Mango, Waybar, Rofi, and Kitty under
+their respective `~/.config/<app>/` paths. SwayNC, wlogout, Luciole, rmpc, and
+MPD are not installed by the current one-time installer. This is the
+definitive target direction, but “standalone” does not imply permission to
+erase pre-existing data: differing destinations stop before any write.
 
 | App | Standalone destination/discovery | Coexist behavior |
 | --- | --- | --- |
 | MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders the selected profile's Waybar autostart plus Rofi/Kitty commands. |
 | Waybar | `~/.config/waybar/config.jsonc`, module file(s), CSS. | `~/.config/waybar/mango/` with explicit `--config` and `--style`; ordinary user Waybar files are untouched. Each rendered entry point includes the home-resolved absolute path to the copied module definitions. |
-| SwayNC | `~/.config/swaync/config.json`, `style.css`; package-default activation. | Optional/deferred package and configuration. Dunst is the only coexist provider; do not run SwayNC on the shared user bus until switching tests pass. |
-| wlogout | `~/.config/wlogout/` explicit files. | Same XDG directory; no known collision with the existing i3 stack. |
-| Luciole | `~/.config/luciole/config.toml`, generated palette `colors.toml`; app-written `settings.toml` remains app-owned. | Same XDG directory. Copy only `config.toml` and generated palette if clear ownership is established; preserve `settings.toml`, state, bookmarks, and data. |
+| SwayNC | Not installed by the current one-time installer; future `~/.config/swaync/` sources and template only. | Deferred. Dunst is the only coexist provider; do not run SwayNC on the shared user bus until switching tests pass. |
+| wlogout | Not installed by the current one-time installer; future `~/.config/wlogout/` sources and template only. | Deferred; no directory is created. |
+| Luciole | Not installed by the current one-time installer; future `~/.config/luciole/config.toml` and generated palette, with app-written `settings.toml` remaining app-owned. | Deferred; preserve `settings.toml`, state, bookmarks, and data. |
 | Rofi | `~/.config/rofi/config.rasi`, normal discovery. | `~/.config/rofi/mango.rasi`; launch Mango's Rofi with documented `-config`. Theme imports/generated files remain file-level copies under the Rofi config directory. |
-| Kitty | `~/.config/kitty/kitty.conf`, normal discovery. | `~/.config/kitty/mango.conf`; launch with documented `--config`. Include the conventional user `kitty.conf` when present, omit it when absent, then import generated colors; rerun deployment after creating it. Includes/generated colors remain under Kitty's actual config directory. Preserve graphics protocol support. |
-| rmpc | `~/.config/rmpc/config.ron` plus `~/.config/rmpc/themes/<name>.ron`; normal discovery. | Do not deploy config. Preserve all existing MPD/rmpc settings. Pass `--theme <explicit-file>` only when testing a generated theme. |
-| MPD | Only explicit config file(s), initially `~/.config/mpd/mpd.conf`; never directory deployment. | No MPD file is deployed; retain existing service, config, music library, and state. |
+| Kitty | `~/.config/kitty/kitty.conf`, normal discovery. | `~/.config/kitty/mango.conf`; launch with documented `--config`. Include the conventional user `kitty.conf` when present, omit it when absent, then import generated colors; rerun the installer after creating it. Includes/generated colors remain under Kitty's actual config directory. Preserve graphics protocol support. |
+| rmpc | Not installed by the current one-time installer; template only. | Do not install config. Preserve all existing MPD/rmpc settings. |
+| MPD | Not installed by the current one-time installer. | No MPD file is installed; retain existing service, config, music library, and state. |
 | Dunst | Not part of standalone target. | Existing user package/config remains untouched and is selected while i3 is active. |
 
 Documented options are not runtime proof. Mango import syntax and parser check
@@ -194,7 +194,7 @@ additional utility roles. Exact roles, static palette sources, application
 adapters, and generated application config paths are maintained in
 [`theme-system.md`](theme-system.md). The renderer uses atomic writes to
 ordinary config files; manifest entries opt in with `theme_output: true` and
-are never claimed by the installer ownership index.
+are never treated as installer entrypoints.
 
 ### Mango launch include
 
@@ -207,25 +207,25 @@ Standalone commands are plain `rofi` and `kitty`, preserving normal discovery.
 The included launch file is profile-rendered, while the main compositor config
 and command source remain shared. Mango documents source imports, optional
 imports, path forms, and variable sharing across imported files; parser-check
-the actual include chain before deployment.
+the actual include chain before installation.
 
 The maintained Mango sources are `config/mango/config.conf`,
 `config/mango/config.d/{settings,layout,keybinds}.conf`, and
 `config/mango/launch.conf.in`. They map to `xdg_config://mango/` and are copied
-individually by the prototype. Both profiles use the same main config and
-components; `launch.conf` is rendered from manifest profile values, and the
+individually by the one-time installer. Both profiles use the same main config
+and components; `launch.conf` is rendered from manifest profile values, and the
 Rofi/Kitty entrypoint templates are rendered from manifest profile
-placeholders. Coexist deploys explicit named `rofi/mango.rasi` and
+placeholders. Coexist installs explicit named `rofi/mango.rasi` and
 `kitty/mango.conf` files and points its launch commands at them; standalone
-deploys the conventional `rofi/config.rasi` and `kitty/kitty.conf` and renders
+installs the conventional `rofi/config.rasi` and `kitty/kitty.conf` and renders
 plain `rofi` and `kitty` invocations. The coexist Kitty entrypoint includes the
 user's `kitty.conf` only when it resolves to a regular file at render time; a
 final symlink to a regular file is accepted, while dangling symlinks and
 directories are rejected. Otherwise the include is omitted, and a later
-deployment adds it after the file is created. The entrypoints are
-installer-owned; the imported color snippets are separate, explicitly
-declared theme outputs and never installer-owned. The prototype permits
-mutation only in a dedicated temporary root; it refuses live-home roots.
+reinstall adds it after the file is created. The entrypoints are ordinary
+installer files; the imported color snippets are separate, explicitly
+declared theme outputs. Tests and validation use disposable roots; no live
+home is modified.
 
 The project-validated baseline is Mango 0.19.5 or newer. The installed
 0.19.5 parser accepts both profile import chains with
@@ -260,8 +260,8 @@ PKGBUILD/.SRCINFO, inspect the build recipe and source URLs/checksums, build
 with `makepkg` as an unprivileged user in a clean build directory, inspect the
 result, and install only after the user selects it. Never run `makepkg` as root.
 An already-installed helper can be used only if the user explicitly chooses it.
-The future installer reports missing packages; it never removes packages or
-enables system services automatically.
+The one-time installer does not install, remove, or enable packages or system
+services; package preparation remains a separate, explicit user action.
 
 Required package groups account for compositor/session, desktop apps, portals
 and GTK fallback, audio (PipeWire/Pulse compatibility/WirePlumber), Bluetooth,
@@ -272,37 +272,37 @@ activation are reported, not changed globally.
 
 ## Installer safety architecture
 
-The future installer consumes a profile, file map, and package catalog. Before
-deploying a managed copy it will:
+`scripts/install.py` is a one-time installer, not a stateful deployment
+framework. It consumes a profile and the file map, then:
 
-1. Validate source file presence/type, target containment, protected paths,
-   duplicate targets, permissions, and explicit output declarations.
-2. Detect destination changes before writing. A destination that differs from
-   the expected source or reviewed baseline is a user modification; stop and
-   show a conflict instead of silently replacing it.
-3. Never silently overwrite. If the user explicitly authorizes a replacement,
-   use a recoverable Git commit or a temporary untracked backup outside the
-   managed destination.
-4. Do not create persistent ownership indexes, transaction history, rollback
-   archives, or installer backup folders.
-5. Copy only explicit listed files. Never recurse into an app directory and
-   never use broad `rsync --delete`.
-6. Never delete unrelated app state, user data, or packages.
+1. Validates source presence/type, target containment, protected paths,
+   duplicate destinations, permissions, and explicit template declarations.
+2. Renders every installer and theme file in memory before writing, so a
+   template error cannot leave a partial install.
+3. Classifies each declared installer destination: missing means install,
+   identical bytes mean skip, and a different existing file means conflict. Any
+   conflict stops the whole install before a write; `--force` is the only way
+   to overwrite declared installer targets. Generated theme files are
+   intentionally refreshed rather than conflict-checked.
+4. Writes installer entrypoints, then refreshes the four generated theme
+   outputs, then writes the ordinary theme selection file last.
+5. Creates no persistent ownership index, transaction history, rollback
+   archive, backup folder, or Mango Dotfiles XDG state directory.
+6. Copies only explicit files. It never recurses into an app directory, uses
+   no directory symlinks, and never runs broad `rsync --delete`.
+7. Never deletes unrelated app state, user data, or packages.
 
 Protected roots are validated both as path components and resolved paths;
 destinations inside `i3`, `polybar`, `picom`, or `dunst` namespaces are rejected.
 Rendered placeholder and launch XDG references share one grammar. Traversal,
 symlinked managed destinations or ancestors, unsupported encodings, unresolved
-tokens, and resolved roots containing spaces, quotes, or other characters that
-cannot be inserted unquoted are rejected during planning before writes. The
-read-only coexist Kitty user include is the sole exception: a final symlink to a
-regular file is accepted, including a dotfiles target outside the XDG root;
-dangling symlinks, directories and symlinked ancestors are rejected. The
-current temporary-root deployer prototype still writes an installer-only index
-under `$XDG_STATE_HOME/mango-dotfiles/installer/` for its disposable test
-roots; Task 006D replaces that framework. Theme rendering creates no state
-directory and never uses that index. This architecture does not implement
-live installer operations.
+tokens, and paths containing characters that cannot be inserted safely are
+rejected before writes. The read-only coexist Kitty user include is the sole
+exception: a final symlink to a regular file is accepted, including a dotfiles
+target outside the XDG root; dangling symlinks, directories, and symlinked
+ancestors are rejected. Theme rendering uses the same config-only destination
+checks and writes only Mango, Waybar, Rofi, and Kitty outputs. Dry-run performs
+all checks and reports the plan without creating directories or files.
 
 ## Scripts
 
@@ -327,7 +327,7 @@ implementation.
 | rmpc | [Config](https://rmpc.mierak.dev/configuration/), [theme path precedence](https://rmpc.mierak.dev/configuration/theme/), [CLI](https://rmpc.mierak.dev/reference/cli-command-mode/), [Arch package files](https://archlinux.org/packages/extra/x86_64/rmpc/files/). Theme path checks config `themes/<name>.ron` variants, then other paths; `--theme` supports an explicit file. rmpc is official Extra. |
 | Kitty/Rofi/SwayNC | [Kitty config and invocation](https://sw.kovidgoyal.net/kitty/conf/), [Rofi upstream](https://github.com/davatorium/rofi), [Rofi Arch package](https://archlinux.org/packages/extra/x86_64/rofi/), [SwayNC manual](https://man.archlinux.org/man/swaync.1.en). Documented config selectors support per-invocation isolation. Verify on installed builds. |
 | Matugen | [Arch Extra package](https://archlinux.org/packages/extra/x86_64/matugen/), [upstream v4 releases](https://github.com/InioX/matugen/releases), [upstream README](https://github.com/InioX/Matugen). Arch offers 4.2.0-1. The CLI uses `--old-json-output` to select the pre-v4 JSON shape and `--source-color-index 0` to avoid an interactive picker; the parser strictly validates `colors.dark`. Wallpaper setting is disabled in the adapter config. |
-| Python YAML parser | [Arch Extra package](https://archlinux.org/packages/extra/x86_64/python-yaml/). Declared as a management-tool dependency because deployment and theme rendering must consume `profiles/deployment-map.yaml` without duplicating its destinations in code. |
+| Python YAML parser | [Arch Extra package](https://archlinux.org/packages/extra/x86_64/python-yaml/). Declared as a management-tool dependency because installation and theme rendering must consume `profiles/deployment-map.yaml` without duplicating its destinations in code. |
 | wlogout | [Upstream option table](https://github.com/ArtsyMacaw/wlogout/blob/master/main.c#L1797-L1844), [manual](https://manpages.debian.org/bookworm/wlogout/wlogout.1.en.html). Current upstream implements `-C` and `--css`. The Debian man page spells the long option `-css`, which does not match upstream `getopt_long`; use `-C` or `--css` after checking the selected Arch package's `--help`. |
 | Packages | [Arch search](https://archlinux.org/packages/), [Arch package files for Mangowm](https://archlinux.org/packages/extra/x86_64/mangowm/files/), [rmpc](https://archlinux.org/packages/extra/x86_64/rmpc/), [Matugen](https://archlinux.org/packages/extra/x86_64/matugen/), [wf-recorder](https://archlinux.org/packages/extra/x86_64/wf-recorder/), [cliphist](https://archlinux.org/packages/extra/x86_64/cliphist/), [wl-clip-persist](https://archlinux.org/packages/extra/x86_64/wl-clip-persist/), [ArchWiki wlogout entry](https://wiki.archlinux.org/title/List_of_applications/Other). Official packages vs AUR are separated in `profiles/packages.yaml`. |
 

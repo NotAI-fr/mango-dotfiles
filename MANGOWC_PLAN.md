@@ -62,18 +62,19 @@ server, music directory/library, working theme, and state; only an explicit
 theme file may be passed when testing Mango's theme. Standalone uses normal
 rmpc config and theme discovery.
 
-Application sources and destinations are separate. Deploy maintained files as
-managed file-level copies into real app config directories; do not symlink
+Application sources and destinations are separate. Copy maintained files as
+explicit file-level installs into real app config directories; do not symlink
 directories. Keep app-generated preferences and data in their normal app
 directories. Preserve Luciole `settings.toml`. Map individual MPD config files
 only; never deploy an MPD directory. Theme output is generated separately from
 sources and never written into Git directories.
 
-The `profiles/` directory is the only authority for deployment and package
-manifests. Every managed file records its source, per-profile destination,
-maintained/rendered/generated type, expected permissions, and whether it is
-user-mutable. Theme outputs use an explicit `theme_output: true` declaration
-and never a persistent ownership record.
+The `profiles/` directory is the only authority for installation and package
+manifests. Every installer file records its source, per-profile destination,
+maintained/rendered type, and expected permissions. Theme outputs use an
+explicit `theme_output: true` declaration and are written by the theme
+renderer. There is no ownership record, deployment group, status field, or
+persistent installer index.
 
 ## Palette contract
 
@@ -108,15 +109,20 @@ store only references. The theme runtime remains in this Git repository.
 
 - Parse/validate profile paths and enforce protected i3, Polybar, Picom, and
   Dunst namespaces.
-- Detect destination changes before writing; report local modifications and do
-  not overwrite silently.
+- Implement one straightforward, rerunnable `scripts/install.py` with
+  `--profile`, `--theme`, `--wallpaper`, `--root`, `--dry-run`, and `--force`.
+  Do not add plan/apply/rollback subcommands, transaction IDs, ownership
+  hashes, journals, backups, or cross-file transactions.
+- Install missing installer entrypoints, skip identical installer entrypoints,
+  and stop before any write when a different existing installer entrypoint is
+  found. `--force` permits overwriting only declared installer targets.
+  Generated theme outputs are refreshed by the theme renderer on success.
 - Do not create persistent installer or theme ownership indexes, transaction
   history, rollback archives, or backup folders. Git commits and temporary,
   untracked development backups are sufficient.
-- Deploy only explicitly listed files; no broad recursive deletion/sync.
+- Install only explicitly listed files; no broad recursive deletion/sync.
 - Never remove app state, user data, or packages automatically.
-- Provide plan/dry-run, dependency checks, conflict review, native validation,
-  and post-deploy verification before destructive-capable operations exist.
+- Validate rendered files before writing and use disposable roots for tests.
 
 ## Portal and service policy
 
@@ -132,12 +138,12 @@ store only references. The theme runtime remains in this Git repository.
 
 ## Current milestone and sequence
 
-Current milestone: Task 004, Waybar desktop bar. Mango sources live under
-`config/mango/`; Waybar sources live under `config/waybar/`; manifests remain
-authoritative in `profiles/`. Mango starts the Minimal Waybar once per session.
-Floating is an alternate entry point selected manually. The file deployment
-prototype remains scoped to Mango and temporary XDG roots; no files have been
-deployed to live configuration paths.
+Current milestone: Task 006D, the final one-time installer. Mango sources live
+under `config/mango/`; Waybar sources live under `config/waybar/`; manifests
+remain authoritative in `profiles/`. Mango starts the Minimal Waybar once per
+session. Floating is an alternate entry point selected manually. The installer
+and theme renderer run directly from this repository; no files have been
+installed to live configuration paths.
 
 Task 002A verified Mango 0.19.5-1 (`mango 0.19.5(release)`); this is the
 minimum supported version. Task 003 adds exact-name output rules, core window
@@ -153,9 +159,10 @@ normalization, shared app renderer, CLI, and generated output destinations.
 Local Matugen is not installed; its exact 4.2.0 output and app-specific formats
 remain runtime acceptance checks. Task 006C removes theme ownership,
 transactions, rollback, and XDG state; theme selection now uses
-`~/.config/mango/theme.toml` and the runtime stays in this repository. The
-remaining temporary-root deployer still retains an installer-only index until
-Task 006D replaces that framework; it must never claim theme outputs.
+`~/.config/mango/theme.toml` and the runtime stays in this repository. Task
+006D replaces the remaining deployment framework with a one-time installer and
+reduces theme output to Mango, Waybar, Rofi, and Kitty. There is no installer
+state, ownership index, transaction, backup, or rollback command.
 
 Remaining milestones must verify portal priorities, notification-provider
 activation/switching, rmpc theme

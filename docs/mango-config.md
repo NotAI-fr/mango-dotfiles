@@ -14,9 +14,9 @@ The maintained files are:
 
 `profiles/deployment-map.yaml` is authoritative. Both profiles copy the four
 maintained files individually into `xdg_config://mango/`; the launch template is
-rendered into `xdg_config://mango/launch.conf`. The same deployment group
-renders the profile-aware application entrypoints from
-`config/rofi/config.rasi.in` and `config/kitty/kitty.conf.in`:
+rendered into `xdg_config://mango/launch.conf`. The same file map renders the
+profile-aware application entrypoints from `config/rofi/config.rasi.in` and
+`config/kitty/kitty.conf.in`:
 
 - coexist: `rofi/mango.rasi` and `kitty/mango.conf`;
 - standalone: `rofi/config.rasi` and `kitty/kitty.conf`.
@@ -29,17 +29,19 @@ Coexist never writes `rofi/config.rasi` or `kitty/kitty.conf`. Its Kitty
 entrypoint includes the existing user `kitty.conf` first only when that file
 exists at render time, then the generated colour snippet. If the file is
 absent, the include is omitted instead of writing a placeholder or leaving a
-dangling reference; rerun the deployer after creating `kitty.conf` to add the
-include. The Rofi and Kitty `colors.*.in` snippets are outputs of the shared
-theme renderer, applied by `mango-theme apply`, not by the Mango deployer.
+dangling reference; rerun the installer after creating `kitty.conf` to add the
+include. The Mango, Rofi, and Kitty `colors.*.in` snippets are outputs of the
+shared theme renderer. The installer renders them during its validation pass
+and writes them before the theme selection; `mango-theme apply` refreshes the
+same files later.
 
 Rendered paths are inserted into Rofi, Kitty, and Mango syntax without shell
-quoting. The deployer therefore accepts only `[A-Za-z0-9._/+-]` in a rendered
+quoting. The installer therefore accepts only `[A-Za-z0-9._/+-]` in a rendered
 config path and rejects roots containing spaces, quotes, or other metacharacters
 during planning, before any write. XDG references in launch values and
 placeholder destinations use the same grammar: whitespace or a quote ends the
 URI, so author-written quoting around a reference is preserved rather than
-swallowed or inserted twice. Deployment parsing is static; launching the
+swallowed or inserted twice. Installation parsing is static; launching the
 rendered Rofi/Kitty commands still needs a graphical session.
 
 ## Core compositor settings
@@ -112,71 +114,80 @@ the exact Super+Tab `all` binding exists once, and that parser output contains
 no `[ERROR]` diagnostic for either profile. Mango has historically returned a
 zero status for some parser errors, so diagnostics are inspected as well.
 
-## Deployment prototype
+## One-time installer
 
-`scripts/mango-deploy.py` reads entries in the `mango_configuration` and
-`waybar_configuration` deployment groups. Theme-generated outputs are not in
-either installer group; they use explicit `theme_output: true` declarations,
-and placeholder planning accepts them only when their manifest destination is
-ready. It resolves XDG roots from environment variables for read-only
-planning; mutating actions require `--root` under the system temporary
-directory and refuse roots inside the home directory. It copies maintained
-files, renders the launch include from manifest values, renders
-Rofi/Kitty/Waybar entrypoint placeholders to resolved XDG config paths
-(JSON-string escaped for Waybar), and selects profile-specific Waybar
-destinations. The transitional prototype records SHA-256 hashes and an
-installer-only ownership index, refuses changed/unowned destinations unless
-explicit conflict replacement is requested, snapshots prior files and
-ownership per installer transaction, and supports installer transaction
-rollback. Theme outputs have no ownership record or transaction root, and the
-theme CLI has no rollback command. Protected namespaces come from the manifest.
-Rendered placeholder and
-launch references share one URI grammar; traversal, protected destinations,
-symlinked managed destinations or ancestors, unsupported encodings, unresolved
-tokens, and roots that cannot be inserted unquoted are rejected while
-planning, before any file or transaction is written. The read-only coexist Kitty
-user include is the sole exception: it may be a final symlink to a regular file,
-including a dotfiles target outside the XDG root, while dangling symlinks,
-directories and symlinked ancestors are rejected. It never deploys directory
-trees, deletes unrelated files, or uses `rsync --delete`.
+`scripts/install.py` is the only installation command. It reads the explicit
+file map, renders all installer and theme files in memory, and then applies the
+conflict policy to installer entrypoints: a missing destination is installed,
+an identical destination is skipped, and a different existing destination is a
+conflict. Any conflict stops the complete install before a write; `--force`
+explicitly permits overwriting only the declared installer targets. The four
+generated theme files are refreshed on every successful run.
 
-Example disposable validation:
+```sh
+python scripts/install.py --profile coexist
+python scripts/install.py --profile standalone
+python scripts/install.py --profile standalone --theme monochrome
+python scripts/install.py --profile standalone --dry-run
+python scripts/install.py --profile standalone --root /tmp/mango-test
+```
+
+`--root` writes only under `<root>/config`, `<root>/data`, `<root>/state`, and
+`<root>/cache`; the current installer writes application config only, so
+state/data/cache remain absent. Installation order is installer entrypoints,
+then the four generated theme outputs, then `mango/theme.toml` last. Missing
+selection defaults to Monochrome; an existing selection is preserved unless
+`--theme` is supplied. Material You needs `--wallpaper` or a previously stored
+wallpaper path.
+
+There is no plan/apply/rollback subcommand, transaction ID, ownership hash,
+journal, backup folder, rollback archive, or persistent state. Re-running is
+safe: unchanged installer files are skipped and generated theme files are
+refreshed. A failed run can be fixed and rerun; there is no automatic
+cross-file rollback.
+
+The installer resolves XDG roots from `XDG_CONFIG_HOME` with the standard
+`$HOME/.config` default, rejects protected `i3`, `polybar`, `picom`, and `dunst`
+namespaces, and rejects traversal, symlinked managed destinations or ancestors,
+unsupported encodings, unresolved tokens, and paths that cannot be inserted
+unquoted. The read-only coexist Kitty user include is the sole exception: a
+final symlink to a regular file is accepted, including a dotfiles target
+outside the XDG root, while dangling symlinks, directories, and symlinked
+ancestors are rejected. The installer never copies whole app directories,
+deletes unrelated files, or uses `rsync --delete`.
+
+Disposable validation:
 
 ```sh
 test_root="$(mktemp -d /tmp/mango-dotfiles-check.XXXXXX)"
-python scripts/mango-deploy.py apply --profile coexist --root "$test_root" --dry-run
-python scripts/mango-deploy.py apply --profile coexist --root "$test_root"
-python scripts/mango-deploy.py rollback --profile coexist --root "$test_root" --transaction TRANSACTION_ID
+python scripts/install.py --profile coexist --root "$test_root" --dry-run
+python scripts/install.py --profile coexist --root "$test_root"
 rm -rf "$test_root"
 ```
 
-The test suite creates its own temporary roots and exercises installer conflict
-backups, hash ownership, modified-file refusal, installer rollback, protected
-paths, rendered
-placeholder and launch traversal, symlinked managed destinations and ancestors,
-unsafe roots containing spaces or quotes, Kitty user configs that are missing,
-regular files, valid symlinks, dangling symlinks or directories, profile values
-absent from their source, quoted and unquoted launch references, empty or
-malformed XDG references with complete diagnostics, unsupported placeholder
-encodings, unresolved tokens and XDG references, both profile renderings, and
-installed-parser checks. Do not point this prototype at the normal home XDG
-roots.
+The test suite creates its own temporary roots and exercises exact coexist and
+standalone trees, preservation of foreign i3/Waybar/Rofi/Kitty files, install
+and skip behavior, conflict refusal, `--force` scope, dry-run, protected paths,
+traversal, symlinked destinations and ancestors, missing/regular/symlinked/
+dangling/directory Kitty user configs, missing sources, duplicate destinations,
+the four theme outputs, theme preservation and switching, and installed-parser
+checks. Do not point it at the normal home XDG roots.
 
 ## Manual coexist session test
 
-No live files are deployed by the project. To test a disposable copy while
+No live files are installed by the project. To test a disposable copy while
 keeping the i3 installation intact:
 
-1. From the repository, create a temp root and apply the coexist profile as
-   above. Save the printed transaction ID. Inspect
-   `$test_root/config/mango/config.conf`, `launch.conf`,
+1. From the repository, create a temp root and install the coexist profile as
+   above. Inspect `$test_root/config/mango/config.conf`, `launch.conf`,
    `$test_root/config/rofi/mango.rasi`, and
    `$test_root/config/kitty/mango.conf`; do not copy them to `~/.config`.
-2. Point `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME`, and
-   `XDG_CACHE_HOME` at `$test_root` subdirectories, then run
-   `mango-theme apply --profile coexist` so the generated Rofi/Kitty colour
-   imports resolve. The theme writes ordinary app config files and
-   `$test_root/config/mango/theme.toml`; it creates no theme ownership record,
+2. The installer already wrote the four generated colour files and
+   `$test_root/config/mango/theme.toml`. Optionally verify a theme refresh with
+   `XDG_CONFIG_HOME="$test_root/config" XDG_STATE_HOME="$test_root/state" \
+   XDG_DATA_HOME="$test_root/data" XDG_CACHE_HOME="$test_root/cache" \
+   python scripts/mango-theme.py apply --profile coexist`. The theme writes
+   ordinary app config files only and creates no ownership record,
    transaction directory, or XDG state.
 3. Create a temporary per-user session descriptor at
    `~/.local/share/wayland-sessions/mango-dotfiles-test.desktop` with:
@@ -200,10 +211,9 @@ keeping the i3 installation intact:
    workspace overview; verify all five previews remain visible while empty, and
    test selection and window dragging.
 6. Log out of Mango normally and select the existing i3 session at the display
-   manager. After returning to i3, remove only the temporary session descriptor.
-   Before removing the temp directory, optionally roll back the installer
-   transaction with its saved ID. Theme output needs no rollback; delete the
-   disposable temp root instead.
+   manager. After returning to i3, remove only the temporary session descriptor
+   and delete the disposable temp root. There is no installer transaction or
+   rollback step.
 
 The current sandbox cannot inspect the active user systemd/D-Bus session; its
 read-only `systemctl --user status mango-session.target` probe was denied by
