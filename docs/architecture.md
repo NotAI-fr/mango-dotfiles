@@ -200,11 +200,13 @@ placeholders. Coexist deploys explicit named `rofi/mango.rasi` and
 `kitty/mango.conf` files and points its launch commands at them; standalone
 deploys the conventional `rofi/config.rasi` and `kitty/kitty.conf` and renders
 plain `rofi` and `kitty` invocations. The coexist Kitty entrypoint includes the
-user's `kitty.conf` only when it exists at render time; otherwise the include
-is omitted and a later deployment adds it after the file is created. The
-entrypoints are installer-owned; the imported color snippets are theme-owned
-outputs. The prototype permits mutation only in a dedicated temporary root; it
-refuses live-home roots.
+user's `kitty.conf` only when it resolves to a regular file at render time; a
+final symlink to a regular file is accepted, while dangling symlinks and
+directories are rejected. Otherwise the include is omitted, and a later
+deployment adds it after the file is created. The entrypoints are
+installer-owned; the imported color snippets are theme-owned outputs. The
+prototype permits mutation only in a dedicated temporary root; it refuses
+live-home roots.
 
 The project-validated baseline is Mango 0.19.5 or newer. The installed
 0.19.5 parser accepts both profile import chains with
@@ -273,9 +275,12 @@ deploying a managed copy it will:
 Protected roots are validated both as path components and resolved paths;
 destinations inside `i3`, `polybar`, `picom`, or `dunst` namespaces are rejected.
 Rendered placeholder and launch XDG references share one grammar. Traversal,
-symlinked destinations or ancestors, unsupported encodings, unresolved tokens,
-and resolved roots containing spaces, quotes, or other characters that cannot
-be inserted unquoted are rejected during planning before writes. Ownership,
+symlinked managed destinations or ancestors, unsupported encodings, unresolved
+tokens, and resolved roots containing spaces, quotes, or other characters that
+cannot be inserted unquoted are rejected during planning before writes. The
+read-only coexist Kitty user include is the sole exception: a final symlink to a
+regular file is accepted, including a dotfiles target outside the XDG root;
+dangling symlinks, directories and symlinked ancestors are rejected. Ownership,
 transaction indexes, and backups live under
 `$XDG_STATE_HOME/mango-dotfiles/installer/`. This architecture does not
 implement installer operations.

@@ -126,10 +126,13 @@ ownership per transaction, and supports transaction rollback. Theme colour
 snippets remain in the separate theme-index ownership record and transaction
 root. Protected namespaces come from the manifest. Rendered placeholder and
 launch references share one URI grammar; traversal, protected destinations,
-symlinked destinations or ancestors, unsupported encodings, unresolved
+symlinked managed destinations or ancestors, unsupported encodings, unresolved
 tokens, and roots that cannot be inserted unquoted are rejected while
-planning, before any file or transaction is written. It never deploys
-directory trees, deletes unrelated files, or uses `rsync --delete`.
+planning, before any file or transaction is written. The read-only coexist Kitty
+user include is the sole exception: it may be a final symlink to a regular file,
+including a dotfiles target outside the XDG root, while dangling symlinks,
+directories and symlinked ancestors are rejected. It never deploys directory
+trees, deletes unrelated files, or uses `rsync --delete`.
 
 Example disposable validation:
 
@@ -143,12 +146,14 @@ rm -rf "$test_root"
 
 The test suite creates its own temporary roots and exercises conflict backups,
 hash ownership, modified-file refusal, rollback, protected paths, rendered
-placeholder and launch traversal, symlinked destinations and ancestors,
-unsafe roots containing spaces or quotes, missing and present Kitty user
-configs, quoted and unquoted launch references, empty or malformed XDG
-references, unsupported placeholder encodings, unresolved tokens, both profile
-renderings, and installed-parser checks. Do not point this prototype at the
-normal home XDG roots.
+placeholder and launch traversal, symlinked managed destinations and ancestors,
+unsafe roots containing spaces or quotes, Kitty user configs that are missing,
+regular files, valid symlinks, dangling symlinks or directories, profile values
+absent from their source, quoted and unquoted launch references, empty or
+malformed XDG references with complete diagnostics, unsupported placeholder
+encodings, unresolved tokens and XDG references, both profile renderings, and
+installed-parser checks. Do not point this prototype at the normal home XDG
+roots.
 
 ## Manual coexist session test
 
