@@ -13,6 +13,7 @@ package_sources:
       verified_package: "0.16.0-3"
     swaync: { repository: extra, purpose: notifications-and-control-center }
     rofi: { repository: extra, purpose: application-launcher-and-menu }
+    rofi-calc: { repository: extra, purpose: calculator-mode-for-Rofi }
     kitty: { repository: extra, purpose: terminal }
     mpd: { repository: extra, purpose: music-daemon }
     rmpc: { repository: extra, purpose: MPD-client }
@@ -100,6 +101,8 @@ groups:
       official_arch: [swaync]
 
   required_feature_dependencies:
+    calculator:
+      - rofi-calc
     audio:
       - pipewire-audio
       - pipewire-pulse
@@ -171,6 +174,7 @@ profiles:
       - screenshot_and_recording
       - lock_and_idle
       - brightness
+      - calculator
       - luciole_file_picker
     optional_features:
       - material_you
@@ -210,6 +214,7 @@ profiles:
       - screenshot_and_recording
       - lock_and_idle
       - brightness
+      - calculator
       - luciole_file_picker
       - material_you
     optional_features:
@@ -242,6 +247,7 @@ research_sources:
   waybar: https://archlinux.org/packages/extra/x86_64/waybar/
   swaync: https://archlinux.org/packages/extra/x86_64/swaync/
   rofi: https://archlinux.org/packages/extra/x86_64/rofi/
+  rofi_calc: https://archlinux.org/packages/extra/x86_64/rofi-calc/
   kitty: https://archlinux.org/packages/extra/x86_64/kitty/
   rmpc: https://archlinux.org/packages/extra/x86_64/rmpc/
   matugen: https://archlinux.org/packages/extra/x86_64/matugen/
