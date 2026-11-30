@@ -138,12 +138,12 @@ store only references. The theme runtime remains in this Git repository.
 
 ## Current milestone and sequence
 
-Current milestone: Task 006D, the final one-time installer. Mango sources live
-under `config/mango/`; Waybar sources live under `config/waybar/`; manifests
-remain authoritative in `profiles/`. Mango starts the Minimal Waybar once per
-session. Floating is an alternate entry point selected manually. The installer
-and theme renderer run directly from this repository; no files have been
-installed to live configuration paths.
+Current milestone: Task 006E, the live-configuration backup command. Mango
+sources live under `config/mango/`; Waybar sources live under `config/waybar/`;
+manifests remain authoritative in `profiles/`. Mango starts the Minimal Waybar
+once per session. Floating is an alternate entry point selected manually. The
+installer and theme renderer run directly from this repository; no files have
+been installed to live configuration paths.
 
 Task 002A verified Mango 0.19.5-1 (`mango 0.19.5(release)`); this is the
 minimum supported version. Task 003 adds exact-name output rules, core window
@@ -162,7 +162,10 @@ transactions, rollback, and XDG state; theme selection now uses
 `~/.config/mango/theme.toml` and the runtime stays in this repository. Task
 006D replaces the remaining deployment framework with a one-time installer and
 reduces theme output to Mango, Waybar, Rofi, and Kitty. There is no installer
-state, ownership index, transaction, backup, or rollback command.
+state, ownership index, transaction, or rollback command. Task 006E adds the
+separate `scripts/backup` mirror for selected live configurations under
+`backups/live-config/.config/`; it is not part of installation and does not
+stage, commit, or push snapshots.
 
 Remaining milestones must verify portal priorities, notification-provider
 activation/switching, rmpc theme

@@ -114,10 +114,11 @@ missing destinations, skip identical destinations, and stop before writing on
 a different existing file. `--force` permits overwriting only declared
 installer targets. Recovery uses
 Git commits or a temporary untracked backup outside the managed destination.
-Protected i3, Polybar, Picom, and Dunst namespaces are rejected; no recursive
-`rsync --delete`. Theme outputs use explicit `theme_output: true` declarations
-and are refreshed by the theme renderer, never treated as installer-owned
-files. No installer or theme state is written to XDG state.
+Protected i3, Polybar, Picom, and Dunst namespaces are rejected; the installer
+uses no recursive `rsync --delete`. Theme outputs use explicit
+`theme_output: true` declarations and are refreshed by the theme renderer,
+never treated as installer-owned files. No installer or theme state is written
+to XDG state.
 
 ## D013 — Require a parser-validated native workspace overview
 
@@ -126,3 +127,14 @@ Mango 0.19.5 is the project-validated minimum: its parser accepts
 chains. Super+Tab uses this native workspace overview, including empty tags.
 Selection and dragging still require graphical session verification. The
 ordinary `enteroverview` is not a substitute.
+
+## D014 — Live snapshots use a manual rsync backup
+
+`scripts/backup` mirrors an explicit allowlist of live application config
+directories into `backups/live-config/.config/` for the user to review and
+commit. It is separate from the installer and is never an installation source.
+Each application uses `rsync --archive --delete` confined to that application's
+directory below the snapshot root; missing sources are skipped without deleting
+their snapshots. The command performs no automatic commit, push, staging, or
+scheduled work and keeps no index, log, or state. Its scoped deletion is the
+only recursive mirroring in the repository.

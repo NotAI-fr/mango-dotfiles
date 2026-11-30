@@ -21,8 +21,8 @@ locations, and no packages or desktop services have been changed.
   points, and common CSS.
 - `themes/palettes/` and `themes/templates/apps/` — static canonical palettes
   and the single application adapter tree.
-- `scripts/` — the one-time installer, validators, and `mango-theme.py`
-  renderer CLI.
+- `scripts/` — the one-time installer, `backup` utility, validators, and
+  `mango-theme.py` renderer CLI.
 - `tests/` — non-destructive checks using temporary roots.
 - `docs/` — architecture, decisions, and research/verification notes.
 - `AGENTS.md` — repository safety and workflow requirements.
@@ -31,7 +31,8 @@ locations, and no packages or desktop services have been changed.
 ## Installation
 
 The installer runs directly from the Git repository and keeps no persistent
-state, ownership database, transaction log, rollback archive, or backup folder:
+state, ownership database, transaction log, rollback archive, or
+installer-created backup folder:
 
 ```sh
 python scripts/install.py --profile coexist
@@ -58,9 +59,34 @@ install before any write. Generated theme outputs are refreshed on success and
 remain outside Git, written only to explicit app config `theme_output`
 destinations. The active theme preference is the ordinary
 `~/.config/mango/theme.toml`; there is no installer/theme ownership index,
-transaction history, rollback command, backup folder, or XDG state directory.
+transaction history, rollback command, installer-created backup folder, or
+XDG state directory.
 The installer does not install/remove packages, change services, or write to
 live paths during validation.
+
+## Live configuration backup
+
+The separate `scripts/backup` command mirrors selected live configurations into
+`backups/live-config/.config/` for review and manual commit. It uses scoped
+rsync deletion, skips missing sources, rejects unsafe destinations, and never
+commits or pushes:
+
+```sh
+scripts/backup --dry-run
+scripts/backup
+```
+
+Add this function to your own shell startup file to use the plain `backup`
+command (the live shell configuration is not modified by this repository):
+
+```zsh
+backup() {
+  "$HOME/mango-dotfiles/scripts/backup" "$@"
+}
+```
+
+See [the backup guide](docs/backup.md) for the exact application allowlist,
+exclusions, Git pull behaviour, and safety rules.
 
 See [the architecture](docs/architecture.md) and
 [the decisions log](docs/decisions.md).

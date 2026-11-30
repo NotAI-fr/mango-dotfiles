@@ -29,6 +29,9 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
   and shared libraries under `scripts/`. Create these directories only when
   they contain real files.
 - Do not create empty or speculative configuration files.
+- `backups/live-config/.config/` is a manual snapshot of selected live
+  configurations for the user to review and commit. It is never an installer
+  source and must not be read by installer or theme code.
 
 ## Installation invariants
 
@@ -50,7 +53,8 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
 - Preserve application-owned data and state, including Luciole `settings.toml`
   and existing MPD/rmpc configuration, server, library, and state in coexist.
 - Do not deploy entire MPD directories or whole app directories. Never use
-  broad `rsync --delete`.
+  broad `rsync --delete`. The only recursive mirror is `scripts/backup`, with
+  per-application deletion confined to `backups/live-config/.config/`.
 - Do not create a Mango Dotfiles XDG state directory. Normal application
   configuration belongs in `$XDG_CONFIG_HOME`; generated app colors and the
   active theme preference are ordinary config files.
