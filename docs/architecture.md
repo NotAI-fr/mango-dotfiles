@@ -61,17 +61,17 @@ file path, while using the normal existing rmpc config. No wrappers or global
 `XDG_CONFIG_HOME` are introduced.
 
 **standalone** copies the currently integrated files to conventional XDG
-locations and relies on normal discovery: Mango, Waybar, Rofi, and Kitty under
-their respective `~/.config/<app>/` paths. SwayNC, wlogout, Luciole, rmpc, and
-MPD are not installed by the current one-time installer. This is the
+locations and relies on normal discovery: Mango, Waybar, SwayNC, Rofi, and
+Kitty under their respective `~/.config/<app>/` paths. wlogout, Luciole, rmpc,
+and MPD are not installed by the current one-time installer. This is the
 definitive target direction, but “standalone” does not imply permission to
 erase pre-existing data: differing destinations stop before any write.
 
 | App | Standalone destination/discovery | Coexist behavior |
 | --- | --- | --- |
-| MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders the selected profile's Waybar autostart plus Rofi/Kitty commands. |
+| MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders the selected profile's Waybar and SwayNC autostarts plus Rofi/Kitty commands. |
 | Waybar | `~/.config/waybar/config.jsonc`, module file(s), CSS. | `~/.config/waybar/mango/` with explicit `--config` and `--style`; ordinary user Waybar files are untouched. Each rendered entry point includes the home-resolved absolute path to the copied module definitions. |
-| SwayNC | Not installed by the current one-time installer; future `~/.config/swaync/` sources and template only. | Deferred. Dunst is the only coexist provider; do not run SwayNC on the shared user bus until switching tests pass. |
+| SwayNC | `~/.config/swaync/config.json`, `style.css`, and generated `generated/colors.css`; standalone startup is in Mango's rendered launch include. | Files may be copied to normal paths, but SwayNC is not started. Dunst remains the sole provider until activation switching passes tests. |
 | wlogout | Not installed by the current one-time installer; future `~/.config/wlogout/` sources and template only. | Deferred; no directory is created. |
 | Luciole | Not installed by the current one-time installer; future `~/.config/luciole/config.toml` and generated palette, with app-written `settings.toml` remaining app-owned. | Deferred; preserve `settings.toml`, state, bookmarks, and data. |
 | Rofi | `~/.config/rofi/config.rasi`, normal discovery. | `~/.config/rofi/mango.rasi`; launch Mango's Rofi with documented `-config`. Theme imports/generated files remain file-level copies under the Rofi config directory. |
@@ -108,8 +108,9 @@ paths directly under `~/.config/waybar/`. The stylesheet keeps its relative
 
 Layout geometry stays in each entry point; module order and settings are
 shared. Minimal is the default: the rendered `launch.conf` contains exactly
-one profile-selected `exec_once` command. Coexist starts
-`waybar --config .../waybar/mango/config.jsonc --style .../waybar/mango/style.css`;
+one Waybar `exec_once` command. Standalone additionally starts SwayNC.
+Coexist starts `waybar --config .../waybar/mango/config.jsonc --style
+.../waybar/mango/style.css`;
 standalone starts plain `waybar` using the conventional paths. Floating is not
 started automatically and remains independently selectable with an explicit
 `--config`. The installed Waybar 0.16.0 manual documents that the including

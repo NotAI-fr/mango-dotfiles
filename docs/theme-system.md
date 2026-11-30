@@ -69,7 +69,7 @@ All application adapters live in `themes/templates/apps/`; one strict
 placeholder engine renders them. An unknown placeholder or an unresolved
 `{{...}}` token is an error. Adapters exist for Mango, Waybar, SwayNC, wlogout,
 Rofi, Luciole, Kitty, and rmpc, but the current installer and theme backend
-emit output only for the four integrated apps:
+emit output only for the five integrated apps:
 
 | App | Generated destination |
 | --- | --- |
@@ -77,10 +77,11 @@ emit output only for the four integrated apps:
 | Waybar | coexist `~/.config/waybar/mango/generated/colors.css`; standalone `~/.config/waybar/generated/colors.css` |
 | Rofi | coexist `~/.config/rofi/mango-generated/colors.rasi`; standalone `~/.config/rofi/generated/colors.rasi` |
 | Kitty | coexist `~/.config/kitty/mango-generated/colors.conf`; standalone `~/.config/kitty/generated/colors.conf` |
+| SwayNC | `~/.config/swaync/generated/colors.css` |
 
-The SwayNC, wlogout, Luciole, and rmpc templates stay in Git for later
-integration. The installer does not create their app directories or theme
-files, even in standalone.
+wlogout, Luciole, and rmpc templates stay in Git for later integration. The
+installer does not create their app directories or theme files, even in
+standalone. SwayNC's maintained stylesheet imports the generated CSS adapter.
 
 The active theme preference is the ordinary file
 `~/.config/mango/theme.toml`, for example:
@@ -126,11 +127,12 @@ Mango's `config.conf` optionally imports `generated/colors.conf` after its
 maintained static baseline with `source_optional`, so first-run development
 without a generated palette remains parseable. Waybar's shared stylesheet
 imports its generated CSS file. Rofi consumes generated colors by import.
-Kitty imports generated color overrides. The dormant Luciole template is
+Kitty imports generated color overrides. SwayNC imports its generated CSS
+adapter through the maintained stylesheet. The dormant Luciole template is
 designed to write its dedicated `colors.toml` while retaining GUI-owned
-`settings.toml`. SwayNC, wlogout, Luciole, and rmpc templates are prepared for
-their future app integrations; their exact app-format acceptance still requires
-the matching installed app versions before activation.
+`settings.toml`. wlogout, Luciole, and rmpc templates remain prepared for later
+integration; their exact app-format acceptance still requires the matching
+installed app versions before activation.
 
 ## CLI
 

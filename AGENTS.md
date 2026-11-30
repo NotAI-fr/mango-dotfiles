@@ -76,20 +76,20 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
   documented path in coexist.
 - Never globally replace `XDG_CONFIG_HOME`; avoid unnecessary per-app XDG
   overrides and permanent wrappers.
-- Dunst is the only coexist notification provider. SwayNC is optional and
-  deferred there until actual Arch activation switching passes acceptance
-  tests; it is required in standalone. Never add an unverified D-Bus override.
-- The current installer integrates only Mango, Waybar, Rofi, and Kitty. Do not
-  create SwayNC, wlogout, Luciole, or rmpc config directories merely because
-  their future templates exist under `themes/templates/apps/`.
+- Dunst is the only coexist notification provider. SwayNC files may be
+  installed there but are never started; it is required and autostarted in
+  standalone. Never add an unverified D-Bus override.
+- The current installer integrates Mango, Waybar, SwayNC, Rofi, and Kitty. Do
+  not create wlogout, Luciole, or rmpc config directories merely because their
+  future templates exist under `themes/templates/apps/`.
 - Never modify existing i3 or Dunst configuration.
 
 ## Theme architecture
 
 - Use one validated canonical semantic palette and exactly one application
-  template pipeline. The current installer emits theme output only for Mango,
-  Waybar, Rofi, and Kitty; templates for deferred applications stay in Git
-  until those integrations are activated.
+  template pipeline. The current installer emits theme output for Mango,
+  Waybar, SwayNC, Rofi, and Kitty; templates for deferred applications stay in
+  Git until those integrations are activated.
 - Static palettes and Matugen output must satisfy the same schema. Matugen
   generates the canonical palette, not app-specific final files.
 - Canonical colors are opaque `#RRGGBB`; opacity is separate. Adapters convert

@@ -38,8 +38,9 @@ Do not alter global `XDG_CONFIG_HOME` or add wrappers.
 
 ## D005 — Coexist keeps Dunst until switching is proven
 
-i3 and Mango both select Dunst in coexist; SwayNC is optional/deferred and is
-not a required coexist package. Standalone requires SwayNC. Do not use a
+i3 and Mango both select Dunst in coexist; SwayNC configuration can be copied
+there, but it remains optional and is not started as a provider. Standalone
+requires and starts SwayNC. Do not use a
 private-bus experiment as evidence for production session switching. Before
 enabling coexist SwayNC, test actual packaged services across i3 → Mango → i3
 with the persistent user manager, verifying bus ownership, activation choice,
@@ -68,9 +69,9 @@ are not installer entrypoints or XDG state.
 Luciole's supported color roles inform the canonical palette. Static themes and
 Matugen output validate to the same roles. Matugen produces the canonical
 palette only; one app-template directory and one renderer produce final files.
-The current installer emits only Mango, Waybar, Rofi, and Kitty outputs;
-SwayNC, wlogout, Luciole, and rmpc templates remain in Git for later
-integration and are not installed. Canonical colors are opaque `#RRGGBB`;
+The current installer emits Mango, Waybar, Rofi, Kitty, and SwayNC outputs;
+wlogout, Luciole, and rmpc templates remain in Git for later integration and
+are not installed. Canonical colors are opaque `#RRGGBB`;
 alpha/opacity values are separate and adapters format them per app. Material
 You status roles are deterministically derived from standard Matugen roles
 where no built-in role exists; required standard roles remain strict

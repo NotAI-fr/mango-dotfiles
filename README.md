@@ -8,9 +8,10 @@ The core Mango compositor configuration and Waybar's Minimal/Floating source
 configurations are implemented. Mango autostarts one Minimal Waybar instance.
 The canonical theme system supports Monochrome, Catppuccin Mocha, Gruvbox Dark,
 and Material You through one validated palette schema and one app renderer. The
-current installer integrates Mango, Waybar, Rofi, and Kitty. Templates for
-SwayNC, wlogout, Luciole, and rmpc remain in the repository for later work but
-are not installed or rendered yet. No files have been installed to live XDG
+current installer integrates Mango, Waybar, SwayNC, Rofi, and Kitty. SwayNC
+starts only in standalone; coexist remains Dunst-only. Templates for wlogout,
+Luciole, and rmpc remain in the repository for later work and are not
+installed or rendered yet. No files have been installed to live XDG
 locations, and no packages or desktop services have been changed.
 
 ## Repository

@@ -12,6 +12,7 @@ package_sources:
       minimum_version: "0.16.0"
       verified_package: "0.16.0-3"
     swaync: { repository: extra, purpose: notifications-and-control-center }
+    gammastep: { repository: extra, purpose: manual-Wayland-night-light-temperature-control }
     rofi: { repository: extra, purpose: application-launcher-and-menu }
     rofi-calc: { repository: extra, purpose: calculator-mode-for-Rofi }
     kitty: { repository: extra, purpose: terminal }
@@ -103,6 +104,8 @@ groups:
       official_arch: [swaync]
 
   required_feature_dependencies:
+    night_light:
+      - gammastep
     calculator:
       - rofi-calc
     audio:
@@ -220,6 +223,7 @@ profiles:
       - brightness
       - calculator
       - luciole_file_picker
+      - night_light
       - material_you
     optional_features:
       - optional_utilities
@@ -250,6 +254,7 @@ research_sources:
   mango: https://archlinux.org/packages/extra/x86_64/mangowm/
   waybar: https://archlinux.org/packages/extra/x86_64/waybar/
   swaync: https://archlinux.org/packages/extra/x86_64/swaync/
+  gammastep: https://archlinux.org/packages/extra/x86_64/gammastep/
   rofi: https://archlinux.org/packages/extra/x86_64/rofi/
   rofi_calc: https://archlinux.org/packages/extra/x86_64/rofi-calc/
   kitty: https://archlinux.org/packages/extra/x86_64/kitty/

@@ -42,6 +42,11 @@ COEXIST_TREE = {
     "kitty/mango.conf",
     "kitty/mango-base.conf",
     "kitty/mango-generated/colors.conf",
+    "swaync/config.json",
+    "swaync/style.css",
+    "swaync/generated/colors.css",
+    "mango/cli/night-light",
+    "mango/scripts/weather-tui.sh",
 }
 STANDALONE_TREE = {
     "mango/config.conf",
@@ -61,6 +66,11 @@ STANDALONE_TREE = {
     "kitty/kitty.conf",
     "kitty/mango-base.conf",
     "kitty/generated/colors.conf",
+    "swaync/config.json",
+    "swaync/style.css",
+    "swaync/generated/colors.css",
+    "mango/cli/night-light",
+    "mango/scripts/weather-tui.sh",
 }
 
 
@@ -87,7 +97,7 @@ class ManifestTests(unittest.TestCase):
         for obsolete in ("ownership_records", "backup_root", "operations"):
             self.assertNotIn(obsolete, self.manifest)
         entries = self.manifest["entries"]
-        self.assertEqual(len(entries), 16)
+        self.assertEqual(len(entries), 21)
         expected_ids = {
             "mango-main-config", "mango-settings", "mango-layout", "mango-keybinds",
             "mango-profile-launch-include", "mango-generated-colors",
@@ -95,6 +105,9 @@ class ManifestTests(unittest.TestCase):
             "waybar-module-definitions", "waybar-style", "waybar-generated-colors",
             "rofi-entrypoint", "rofi-generated-colors",
             "kitty-entrypoint", "kitty-generated-colors", "kitty-standalone-base",
+            "weather-tui",
+            "swaync-config", "swaync-style", "swaync-generated-colors",
+            "mango-night-light-helper",
         }
         self.assertEqual({entry["id"] for entry in entries}, expected_ids)
         for entry in entries:
@@ -114,12 +127,12 @@ class ManifestTests(unittest.TestCase):
             self.assertIn(entry["file_type"], {"maintained", "rendered"})
             self.assertRegex(entry["expected_permissions"], r"^0[0-7]{3}$")
 
-    def test_theme_outputs_are_only_the_four_integrated_apps(self):
+    def test_theme_outputs_are_only_the_five_integrated_apps(self):
         entries = [entry for entry in self.manifest["entries"] if entry.get("theme_output")]
         self.assertEqual(
             {entry["id"] for entry in entries},
             {"mango-generated-colors", "waybar-generated-colors",
-             "rofi-generated-colors", "kitty-generated-colors"},
+             "rofi-generated-colors", "kitty-generated-colors", "swaync-generated-colors"},
         )
         for entry in entries:
             self.assertEqual(entry["file_type"], "rendered")
@@ -127,14 +140,14 @@ class ManifestTests(unittest.TestCase):
             self.assertNotIn("deployment_group", entry)
             self.assertNotIn("render_placeholders", entry)
 
-    def test_profile_destinations_are_unique_and_do_not_include_unintegrated_apps(self):
+    def test_profile_destinations_are_unique_and_do_not_include_deferred_apps(self):
         for profile in ("coexist", "standalone"):
             destinations = [
                 entry["profiles"][profile] for entry in self.manifest["entries"]
             ]
             self.assertEqual(len(destinations), len(set(destinations)))
             for destination in destinations:
-                for app in ("swaync", "wlogout", "luciole", "rmpc"):
+                for app in ("wlogout", "luciole", "rmpc"):
                     self.assertNotIn(f"xdg_config://{app}", destination)
 
     def test_manifest_has_no_legacy_state_or_transaction_machinery(self):
@@ -166,11 +179,11 @@ class ProfileTreeTests(unittest.TestCase):
             for relative, content in foreign.items():
                 self.assertEqual((root / "config" / relative).read_text(), content)
             self.assertTrue(no_symlinks(root))
-            self.assertFalse((root / "config/swaync").exists())
             self.assertFalse((root / "config/wlogout").exists())
             self.assertFalse((root / "config/luciole").exists())
             self.assertFalse((root / "config/rmpc").exists())
             launch = (root / "config/mango/launch.conf").read_text()
+            self.assertNotIn("exec_once=swaync", launch)
             self.assertIn(str(root / "config/waybar/mango/config.jsonc"), launch)
             self.assertIn(str(root / "config/rofi/mango.rasi"), launch)
             self.assertIn(str(root / "config/kitty/mango.conf"), launch)
@@ -184,6 +197,7 @@ class ProfileTreeTests(unittest.TestCase):
             self.assertTrue(no_symlinks(root))
             launch = (root / "config/mango/launch.conf").read_text()
             self.assertIn("exec_once=waybar\n", launch)
+            self.assertIn("exec_once=swaync\n", launch)
             self.assertIn("spawn,rofi -show drun", launch)
             self.assertIn("spawn,kitty", launch)
             self.assertNotIn(str(root), launch)

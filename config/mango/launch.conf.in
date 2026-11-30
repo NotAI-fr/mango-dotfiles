@@ -2,6 +2,8 @@
 # Start exactly one default (Minimal) Waybar for this profile. Coexist uses the
 # named Mango config so an ordinary user Waybar configuration remains untouched.
 exec_once=@WAYBAR_DISPATCH@
+@SWAYNC_AUTOSTART@
+@SWAYNC_CONTROL_BINDING@
 
 bind=SUPER,space,@ROFI_DISPATCH@
 bind=SUPER,Return,@KITTY_DISPATCH@

@@ -60,10 +60,14 @@ entries:
         waybar_dispatch: "waybar --config xdg_config://waybar/mango/config.jsonc --style xdg_config://waybar/mango/style.css"
         rofi_dispatch: "spawn_shell,exec rofi -config xdg_config://rofi/mango.rasi -show drun"
         kitty_dispatch: "spawn_shell,exec kitty --config xdg_config://kitty/mango.conf"
+        swaync_autostart: ""
+        swaync_control_binding: ""
       standalone:
         waybar_dispatch: "waybar"
         rofi_dispatch: "spawn,rofi -show drun"
         kitty_dispatch: "spawn,kitty"
+        swaync_autostart: "exec_once=swaync"
+        swaync_control_binding: "bind=SUPER+SHIFT,n,spawn,swaync-client -t"
     profiles:
       coexist: xdg_config://mango/launch.conf
       standalone: xdg_config://mango/launch.conf
@@ -180,6 +184,39 @@ entries:
     profiles:
       coexist: xdg_config://kitty/mango-generated/colors.conf
       standalone: xdg_config://kitty/generated/colors.conf
+
+  - id: swaync-config
+    source: config/swaync/config.json
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://swaync/config.json
+      standalone: xdg_config://swaync/config.json
+
+  - id: swaync-style
+    source: config/swaync/style.css
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://swaync/style.css
+      standalone: xdg_config://swaync/style.css
+
+  - id: swaync-generated-colors
+    source: themes/templates/apps/swaync/colors.css.in
+    file_type: rendered
+    theme_output: true
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://swaync/generated/colors.css
+      standalone: xdg_config://swaync/generated/colors.css
+
+  - id: mango-night-light-helper
+    source: scripts/night-light
+    file_type: maintained
+    expected_permissions: "0755"
+    profiles:
+      coexist: xdg_config://mango/cli/night-light
+      standalone: xdg_config://mango/cli/night-light
 
   - id: weather-tui
     source: scripts/weather-tui.sh
