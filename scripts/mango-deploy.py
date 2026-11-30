@@ -222,8 +222,12 @@ def render_entry(entry: dict, profile: str, roots: dict[str, Path], manifest: di
     unresolved = TOKEN_RE.findall(text)
     if unresolved:
         raise DeployError(f"unresolved rendered template tokens: {unresolved}")
-    if XDG_REFERENCE_RE.search(text):
-        raise DeployError(f"{entry['id']}: unresolved XDG destination reference in rendered output")
+    unresolved_reference = XDG_REFERENCE_RE.search(text)
+    if unresolved_reference:
+        raise DeployError(
+            f"{entry['id']}: unresolved XDG destination reference in rendered output: "
+            f"{unresolved_reference.group(0)}"
+        )
     if "{{" in text or "}}" in text:
         raise DeployError(f"{entry['id']}: colour placeholders must be rendered by the theme renderer")
     return text.encode("utf-8")
