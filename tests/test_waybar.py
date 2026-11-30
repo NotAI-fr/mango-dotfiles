@@ -99,13 +99,20 @@ class WaybarConfigurationTests(unittest.TestCase):
 
     def test_shared_modules_use_native_mango_and_arch_modules(self):
         modules = validator.parse_jsonc((REPO / "config/waybar/modules.jsonc").read_text())
-        self.assertEqual(modules["modules-left"], ["mango/workspaces", "mango/layout"])
+        self.assertEqual(modules["modules-left"], ["mango/workspaces", "custom/weather", "tray"])
         self.assertEqual(modules["modules-center"], ["mpd"])
         self.assertEqual(
             modules["modules-right"],
-            ["network", "bluetooth", "wireplumber", "cpu", "memory",
-             "temperature", "battery", "custom/weather", "clock", "tray"],
+            ["network", "bluetooth", "wireplumber", "temperature", "clock", "custom/power"],
         )
+        self.assertEqual(
+            modules["custom/power"],
+            {"format": "󰐥", "tooltip": False, "on-click": "wlogout"},
+        )
+        self.assertTrue({"mango/layout", "cpu", "memory", "battery"} <= set(modules))
+        module_names = set(modules) - {"modules-left", "modules-center", "modules-right"}
+        self.assertFalse(any("psn" in name.lower() for name in module_names))
+        self.assertFalse(any("extras" in name.lower() for name in module_names))
         workspaces = modules["mango/workspaces"]
         self.assertFalse(workspaces["current-only"])
         self.assertFalse(workspaces["hide-empty"])
@@ -125,7 +132,7 @@ class WaybarConfigurationTests(unittest.TestCase):
             "{essid}\n{signalStrength}% ({signalStrengthApp})\nIP {ipaddr}\nGateway {gwaddr}",
         )
         self.assertEqual(modules["bluetooth"]["tooltip-format-connected"], "{device_alias}")
-        for module in ("wireplumber", "cpu", "memory", "temperature", "battery", "custom/weather", "clock", "tray"):
+        for module in ("wireplumber", "cpu", "memory", "temperature", "battery", "custom/weather", "custom/power", "clock", "tray"):
             self.assertIs(modules[module]["tooltip"], False, module)
         self.assertIn("weather-tui.sh", modules["custom/weather"]["on-click"])
         self.assertEqual(modules["custom/weather"]["exec"], "curl -s --max-time 10 'https://wttr.in/Crewe?format=%t'")

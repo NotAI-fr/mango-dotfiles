@@ -1,7 +1,8 @@
 {
   "modules-left": [
     "mango/workspaces",
-    "mango/layout"
+    "custom/weather",
+    "tray"
   ],
   "modules-center": [
     "mpd"
@@ -10,13 +11,9 @@
     "network",
     "bluetooth",
     "wireplumber",
-    "cpu",
-    "memory",
     "temperature",
-    "battery",
-    "custom/weather",
     "clock",
-    "tray"
+    "custom/power"
   ],
   "mango/workspaces": {
     "format": "{value}",
@@ -122,6 +119,11 @@
     "format": " {}",
     "tooltip": false,
     "on-click": "sh -c 'kitty --class weather_tui -e \"$HOME/.config/mango/scripts/weather-tui.sh\"'"
+  },
+  "custom/power": {
+    "format": "󰐥",
+    "tooltip": false,
+    "on-click": "wlogout"
   },
   "clock": {
     "format": "󰃭 {:%a %d %b  %H:%M}",

@@ -55,6 +55,7 @@ MODULE_DOCS = {
     "battery": "waybar-battery.5.gz",
     "temperature": "waybar-temperature.5.gz",
     "custom/weather": "waybar-custom.5.gz",
+    "custom/power": "waybar-custom.5.gz",
     "clock": "waybar-clock.5.gz",
     "tray": "waybar-tray.5.gz",
 }
@@ -70,6 +71,7 @@ MODULE_OPTIONS = {
     "battery": ("format", "format-icons", "interval", "tooltip"),
     "temperature": ("format", "format-warning", "format-critical", "critical-threshold", "interval", "tooltip"),
     "custom/weather": ("exec", "interval", "format", "tooltip", "on-click"),
+    "custom/power": ("format", "tooltip", "on-click"),
     "clock": ("format", "interval", "tooltip"),
     "tray": ("icon-size", "spacing", "tooltip"),
 }
@@ -317,12 +319,13 @@ def validate() -> list[str]:
         except (KeyError, OSError, ValueError, json.JSONDecodeError) as exc:
             errors.append(f"{profile} deployment chain failed: {exc}")
 
-    required_left = ["mango/workspaces", "mango/layout"]
+    required_left = ["mango/workspaces", "custom/weather", "tray"]
     required_center = ["mpd"]
     required_right = [
-        "network", "bluetooth", "wireplumber", "cpu", "memory",
-        "temperature", "battery", "custom/weather", "clock", "tray",
+        "network", "bluetooth", "wireplumber", "temperature", "clock",
+        "custom/power",
     ]
+    optional_modules = {"mango/layout", "cpu", "memory", "battery"}
     if modules.get("modules-left") != required_left:
         errors.append("shared left module order is incorrect")
     if modules.get("modules-center") != required_center:
@@ -335,7 +338,7 @@ def validate() -> list[str]:
             errors.append(f"installed Waybar module manual is missing: {manual}")
         else:
             content = gzip.open(man_path, "rt", errors="replace").read().replace("\\-", "-")
-            doc_name = "custom" if name == "custom/weather" else name
+            doc_name = "custom" if name.startswith("custom/") else name
             if doc_name not in content:
                 errors.append(f"installed manual does not document expected module {name}")
             module_config = modules.get(name, {})
@@ -344,8 +347,10 @@ def validate() -> list[str]:
                     errors.append(f"{name}: installed Waybar manual does not document option {option}")
                 if option not in module_config:
                     errors.append(f"{name}: config is missing documented option {option}")
-        if name not in required_left + required_center + required_right:
+        if name not in required_left + required_center + required_right and name not in optional_modules:
             errors.append(f"unexpected module validation map entry: {name}")
+    if not optional_modules <= set(modules):
+        errors.append(f"shared config must retain optional module definitions: {sorted(optional_modules - set(modules))}")
 
     workspaces = modules.get("mango/workspaces", {})
     if workspaces.get("current-only") is not False or workspaces.get("hide-empty") is not False:
@@ -378,7 +383,7 @@ def validate() -> list[str]:
         "mpd": True, "network": True, "bluetooth": True,
         "wireplumber": False, "cpu": False, "memory": False, "battery": False,
         "temperature": False, "custom/weather": False,
-        "clock": False, "tray": False,
+        "custom/power": False, "clock": False, "tray": False,
     }
     for name, expected in tooltip_policy.items():
         if modules.get(name, {}).get("tooltip") is not expected:
@@ -411,6 +416,13 @@ def validate() -> list[str]:
         errors.append("weather click must open the installed weather TUI")
     if "wthrr -f d,w" not in (REPO / "scripts/weather-tui.sh").read_text():
         errors.append("weather TUI must preserve the wthrr daily/weekly view")
+    if modules.get("custom/power", {}).get("on-click") != "wlogout":
+        errors.append("power module must launch wlogout on click")
+    if modules.get("custom/power", {}).get("format") != "󰐥":
+        errors.append("power module must use the simple Material Design power glyph")
+    configured_modules = set(modules) - {"modules-left", "modules-center", "modules-right"}
+    if any("psn" in name.lower() or "extras" in name.lower() for name in configured_modules):
+        errors.append("PSN and Extras must not be configured as Waybar modules")
 
     mango_config = (REPO / "config/mango/config.conf").read_text()
     if "exec_once=" in mango_config:

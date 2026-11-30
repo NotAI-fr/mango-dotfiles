@@ -87,12 +87,14 @@ never selected automatically.
 
 ## Modules
 
-Left: Mango workspaces and the current Mango layout. The workspace module has
-`current-only: false` and `hide-empty: false`, so all five persistent Mango
-tags remain available, including empty tags; `on-click: activate` uses the
-module's documented action to dispatch `view,<index>`.
+Minimal left: Mango workspaces, Crewe weather, and the system tray. The
+workspace module has `current-only: false` and `hide-empty: false`, so all five
+persistent Mango tags remain available, including empty tags;
+`on-click: activate` uses the module's documented action to dispatch
+`view,<index>`. The tray follows weather, matching the clarified compact
+grouping.
 
-Center: Waybar's native MPD module connects directly to `127.0.0.1:6600`,
+Minimal centre: Waybar's native MPD module connects directly to `127.0.0.1:6600`,
 matching the existing rmpc endpoint inspected read-only. No password or music
 library settings are copied into Waybar. MPD hides when stopped or
 disconnected, refreshes playing metadata every 2 seconds, toggles playback on
@@ -101,20 +103,24 @@ scroll up/down. Its tooltip contains artist, album artist, album, date, full
 title, elapsed/total time, and URI so truncated bar text can be inspected.
 This uses the existing MPD instance directly and does not add MPRIS.
 
-Right: native Network, Bluetooth, WirePlumber volume, CPU, memory,
-temperature, battery, weather, clock/calendar, and system tray. The network
-tooltip is enabled only for Wi-Fi and shows the SSID, signal strength, IP, and
-gateway. Bluetooth tooltip is enabled only for a connected device and shows
-its name. All other module tooltips are disabled. Temperature uses Waybar
-automatic discovery; no machine-specific sensor path is set. CPU, memory,
-battery, temperature and clock poll at 10, 30, 60, 10 and 60 seconds
-respectively.
+Minimal right: Network, Bluetooth, WirePlumber audio, temperature,
+date/time, and a power icon. The power icon launches `wlogout` directly.
+Network tooltip is enabled only for Wi-Fi and shows the SSID, signal strength,
+IP, and gateway. Bluetooth tooltip is enabled only for a connected device and
+shows its name. MPD alone has the other enabled tooltip, containing complete
+track information when its bar title is truncated. All other tooltips are
+disabled. Temperature uses Waybar automatic discovery; no machine-specific
+sensor path is set. Temperature and clock poll every 10 and 60 seconds.
+
+CPU, memory, battery, and the Mango layout indicator remain defined in the
+shared module file for future layouts, but Minimal does not display them. This
+keeps the everyday bar limited to the requested groups. No PSN or Extras
+module is configured. Night light and DND controls belong in SwayNC.
 
 Weather displays the Crewe temperature from `wttr.in/Crewe?format=%t` every
 15 minutes. Clicking it launches Kitty with the installed `weather-tui.sh`
 companion, which runs the existing `wthrr -f d,w` view. The helper is
-deployed as an explicitly managed Mango utility file. A power menu and extras
-menu remain future integrations; no placeholder actions are shown.
+deployed as an explicitly managed Mango utility file.
 
 ## Visual design
 
