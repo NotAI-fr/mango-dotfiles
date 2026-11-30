@@ -78,10 +78,18 @@ older `backup` alias that points at a previous dotfiles checkout.
 ## Git behaviour
 
 The script discovers or accepts the repository root, stays on the current
-branch, and never switches branches. If the working tree is clean and the
-branch has an upstream, it attempts `git pull --ff-only` before rsync. A dirty
-tree or a failed pull produces a warning and the backup continues without
-discarding local work. A `--dry-run` does not pull.
+branch, and never switches branches. Automatic pulling happens only when both
+conditions are true:
+
+- the working tree is clean, including untracked files; and
+- the current branch has a usable configured upstream.
+
+When both hold, the script runs `git pull --ff-only` before rsync. If the pull
+cannot fast-forward because the branch has diverged, the fetch fails, or the
+upstream is unusable, the script warns and continues the backup without
+discarding or merging local work. A dirty tree produces the same warning and
+skips the pull. With no upstream, it reports that and skips the pull.
+`--no-pull` skips the pull unconditionally, and `--dry-run` never pulls.
 
 After rsync it prints `git status`. It does not stage, commit, or push. Review
 the snapshot and commit it yourself.
@@ -89,10 +97,12 @@ the snapshot and commit it yourself.
 ## Copy and deletion safety
 
 rsync runs once per selected application with `--archive`, `--checksum`,
-`--delete`, `--safe-links`, and transient-file excludes. The trailing slashes
-mirror each source directory into the corresponding snapshot directory. The
-scoped `--delete` removes files only inside that one snapshot application
-directory, so removed live files are also removed from the snapshot.
+`--delete`, `--delete-excluded`, `--safe-links`, and transient-file excludes.
+The trailing slashes mirror each source directory into the corresponding
+snapshot directory. The scoped deletion removes files only inside that one
+snapshot application directory, so removed live files are also removed from
+the snapshot. `--delete-excluded` also removes an old snapshot file when it now
+matches an exclusion rule instead of preserving that stale copy.
 
 If a source directory is missing or is a symlink, that application is skipped
 without deleting its existing snapshot. A nested symlink is not followed; an
@@ -102,8 +112,8 @@ inside the repository. Paths are quoted, so spaces are supported.
 
 MPD database, log, pid, state, and sticker files are excluded. Common sockets,
 runtime files, logs, locks, temporary/editor files, caches, bytecode, and
-nested `.git` directories are excluded. Generated colours and `mango/theme.toml` are
-not excluded.
+nested `.git` directories are excluded. Generated colours and
+`mango/theme.toml` are not excluded.
 
 There is no restore command, scheduled job, daemon, log, state directory, or
 metadata file. Use normal Git history and normal file copies to restore a

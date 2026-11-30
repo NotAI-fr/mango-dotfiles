@@ -208,6 +208,54 @@ class BackupCommandTests(unittest.TestCase):
         self.assertEqual(dry_again.returncode, 0, dry_again.stdout + dry_again.stderr)
         self.assertEqual(self.snapshot("kitty/kitty.conf").read_text(), "v1\n")
 
+    def test_dry_run_never_pulls(self) -> None:
+        remote, seed, clone = self.make_remote_clone()
+        (seed / "remote-only.txt").write_text("remote change\n")
+        self.git("add", "remote-only.txt", cwd=seed)
+        self.git("commit", "-qm", "remote change", cwd=seed)
+        self.git("push", "-q", "origin", "main", cwd=seed)
+        self.write_config("kitty/kitty.conf", "font_size 10\n")
+        head_before = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+        remote_ref_before = self.git(
+            "rev-parse", "refs/remotes/origin/main", cwd=clone
+        ).stdout.strip()
+
+        result = self.run_backup("--dry-run", repo=clone)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Dry run: skipping git pull", result.stdout)
+        self.assertFalse((clone / "remote-only.txt").exists())
+        self.assertEqual(
+            self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), head_before
+        )
+        self.assertEqual(
+            self.git("rev-parse", "refs/remotes/origin/main", cwd=clone).stdout.strip(),
+            remote_ref_before,
+        )
+        self.assertFalse((clone / "backups").exists())
+
+    def test_delete_excluded_removes_stale_file_only_in_app_snapshot(self) -> None:
+        self.write_config("mango/config.conf", "mango\n")
+        self.write_config("kitty/kitty.conf", "kitty\n")
+        first = self.run_backup()
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+
+        # Simulate a snapshot created before *.log became an exclusion.
+        stale = self.snapshot("mango/debug.log")
+        stale.write_text("stale excluded file\n")
+        sibling = self.repo / "backups/live-config/keep.txt"
+        sibling.write_text("outside app snapshot\n")
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / "keep.txt").write_text("outside repository\n")
+
+        second = self.run_backup()
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertFalse(stale.exists())
+        self.assertIn("debug.log", second.stdout)
+        self.assertEqual(self.snapshot("kitty/kitty.conf").read_text(), "kitty\n")
+        self.assertTrue(sibling.is_file())
+        self.assertEqual((outside / "keep.txt").read_text(), "outside repository\n")
+
     def test_symlinked_destination_ancestor_is_rejected(self) -> None:
         self.write_config("kitty/kitty.conf", "font_size 10\n")
         outside = self.base / "outside destination"

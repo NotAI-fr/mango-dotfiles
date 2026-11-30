@@ -232,6 +232,7 @@ for app in "${APPS[@]}"; do
     --archive
     --checksum
     --delete
+    --delete-excluded
     --safe-links
     --verbose
   )
