@@ -25,11 +25,22 @@ Coexist command values specify
 `rofi -config <resolved-XDG-config>/rofi/mango.rasi` and
 `kitty --config <resolved-XDG-config>/kitty/mango.conf`. Standalone uses plain
 `rofi -show drun` and `kitty`, leaving normal configuration discovery intact.
-Coexist never writes `rofi/config.rasi` or `kitty/kitty.conf`; its Kitty
-entrypoint includes the existing user `kitty.conf` first and then the generated
-colour snippet. The Rofi and Kitty `colors.*.in` snippets are outputs of the
-shared theme renderer, applied by `mango-theme apply`, not by the Mango
-deployer.
+Coexist never writes `rofi/config.rasi` or `kitty/kitty.conf`. Its Kitty
+entrypoint includes the existing user `kitty.conf` first only when that file
+exists at render time, then the generated colour snippet. If the file is
+absent, the include is omitted instead of writing a placeholder or leaving a
+dangling reference; rerun the deployer after creating `kitty.conf` to add the
+include. The Rofi and Kitty `colors.*.in` snippets are outputs of the shared
+theme renderer, applied by `mango-theme apply`, not by the Mango deployer.
+
+Rendered paths are inserted into Rofi, Kitty, and Mango syntax without shell
+quoting. The deployer therefore accepts only `[A-Za-z0-9._/+-]` in a rendered
+config path and rejects roots containing spaces, quotes, or other metacharacters
+during planning, before any write. XDG references in launch values and
+placeholder destinations use the same grammar: whitespace or a quote ends the
+URI, so author-written quoting around a reference is preserved rather than
+swallowed or inserted twice. Deployment parsing is static; launching the
+rendered Rofi/Kitty commands still needs a graphical session.
 
 ## Core compositor settings
 
@@ -113,8 +124,12 @@ SHA-256 hashes and installer ownership, refuses changed/unowned destinations
 unless explicit conflict replacement is requested, snapshots prior files and
 ownership per transaction, and supports transaction rollback. Theme colour
 snippets remain in the separate theme-index ownership record and transaction
-root. Protected namespaces come from the manifest. It never deploys directory
-trees, deletes unrelated files, or uses `rsync --delete`.
+root. Protected namespaces come from the manifest. Rendered placeholder and
+launch references share one URI grammar; traversal, protected destinations,
+symlinked destinations or ancestors, unsupported encodings, unresolved
+tokens, and roots that cannot be inserted unquoted are rejected while
+planning, before any file or transaction is written. It never deploys
+directory trees, deletes unrelated files, or uses `rsync --delete`.
 
 Example disposable validation:
 
@@ -127,7 +142,11 @@ rm -rf "$test_root"
 ```
 
 The test suite creates its own temporary roots and exercises conflict backups,
-hash ownership, modified-file refusal, rollback, protected paths, both profile
+hash ownership, modified-file refusal, rollback, protected paths, rendered
+placeholder and launch traversal, symlinked destinations and ancestors,
+unsafe roots containing spaces or quotes, missing and present Kitty user
+configs, quoted and unquoted launch references, empty or malformed XDG
+references, unsupported placeholder encodings, unresolved tokens, both profile
 renderings, and installed-parser checks. Do not point this prototype at the
 normal home XDG roots.
 

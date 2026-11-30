@@ -75,7 +75,7 @@ erase pre-existing data.
 | wlogout | `~/.config/wlogout/` explicit files. | Same XDG directory; no known collision with the existing i3 stack. |
 | Luciole | `~/.config/luciole/config.toml`, generated palette `colors.toml`; app-written `settings.toml` remains app-owned. | Same XDG directory. Copy only `config.toml` and generated palette if clear ownership is established; preserve `settings.toml`, state, bookmarks, and data. |
 | Rofi | `~/.config/rofi/config.rasi`, normal discovery. | `~/.config/rofi/mango.rasi`; launch Mango's Rofi with documented `-config`. Theme imports/generated files remain file-level copies under the Rofi config directory. |
-| Kitty | `~/.config/kitty/kitty.conf`, normal discovery. | `~/.config/kitty/mango.conf`; launch with documented `--config`. Includes/generated colors remain under Kitty's actual config directory. Preserve graphics protocol support. |
+| Kitty | `~/.config/kitty/kitty.conf`, normal discovery. | `~/.config/kitty/mango.conf`; launch with documented `--config`. Include the conventional user `kitty.conf` when present, omit it when absent, then import generated colors; rerun deployment after creating it. Includes/generated colors remain under Kitty's actual config directory. Preserve graphics protocol support. |
 | rmpc | `~/.config/rmpc/config.ron` plus `~/.config/rmpc/themes/<name>.ron`; normal discovery. | Do not deploy config. Preserve all existing MPD/rmpc settings. Pass `--theme <explicit-file>` only when testing a generated theme. |
 | MPD | Only explicit config file(s), initially `~/.config/mpd/mpd.conf`; never directory deployment. | No MPD file is deployed; retain existing service, config, music library, and state. |
 | Dunst | Not part of standalone target. | Existing user package/config remains untouched and is selected while i3 is active. |
@@ -199,9 +199,12 @@ Rofi/Kitty entrypoint templates are rendered from manifest profile
 placeholders. Coexist deploys explicit named `rofi/mango.rasi` and
 `kitty/mango.conf` files and points its launch commands at them; standalone
 deploys the conventional `rofi/config.rasi` and `kitty/kitty.conf` and renders
-plain `rofi` and `kitty` invocations. The entrypoints are installer-owned;
-the imported color snippets are theme-owned outputs. The prototype permits
-mutation only in a dedicated temporary root; it refuses live-home roots.
+plain `rofi` and `kitty` invocations. The coexist Kitty entrypoint includes the
+user's `kitty.conf` only when it exists at render time; otherwise the include
+is omitted and a later deployment adds it after the file is created. The
+entrypoints are installer-owned; the imported color snippets are theme-owned
+outputs. The prototype permits mutation only in a dedicated temporary root; it
+refuses live-home roots.
 
 The project-validated baseline is Mango 0.19.5 or newer. The installed
 0.19.5 parser accepts both profile import chains with
@@ -269,7 +272,11 @@ deploying a managed copy it will:
 
 Protected roots are validated both as path components and resolved paths;
 destinations inside `i3`, `polybar`, `picom`, or `dunst` namespaces are rejected.
-Ownership, transaction indexes, and backups live under
+Rendered placeholder and launch XDG references share one grammar. Traversal,
+symlinked destinations or ancestors, unsupported encodings, unresolved tokens,
+and resolved roots containing spaces, quotes, or other characters that cannot
+be inserted unquoted are rejected during planning before writes. Ownership,
+transaction indexes, and backups live under
 `$XDG_STATE_HOME/mango-dotfiles/installer/`. This architecture does not
 implement installer operations.
 

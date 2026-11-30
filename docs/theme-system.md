@@ -77,8 +77,10 @@ tree. The renderer resolves XDG config/data/state/cache roots rather than
 embedding a home path. It does not overwrite Luciole `settings.toml`; Rofi and
 Kitty profile entrypoints import only the color snippet and retain distinct
 coexist behavior. In coexist, Kitty first includes its conventional user
-config; standalone starts from the conventional `kitty.conf` entrypoint. The
-installer renders and owns those entrypoints, while every `{{ palette.* }}`
+config only when that file exists at render time; an absent file is omitted,
+so creating `kitty.conf` later requires rerunning the deployer. Standalone
+starts from the conventional `kitty.conf` entrypoint. The installer renders and
+owns those entrypoints, while every `{{ palette.* }}`
 color placeholder stays in the shared theme renderer and its theme-index
 transactions. These imports and app parsers still need application-level
 runtime checks beyond static rendering and Rofi's configuration parser.
