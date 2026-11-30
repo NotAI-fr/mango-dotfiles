@@ -45,6 +45,7 @@ package_sources:
     noto-fonts: { repository: extra, purpose: Unicode-text-font }
     noto-fonts-emoji: { repository: extra, purpose: emoji-font }
     ttf-jetbrains-mono-nerd: { repository: extra, purpose: terminal-and-icon-glyphs }
+    otf-firamono-nerd: { repository: extra, purpose: Kitty-terminal-typography }
     papirus-icon-theme: { repository: extra, purpose: file-and-application-icons }
     adwaita-icon-theme: { repository: extra, purpose: GTK-icon-fallback }
     gvfs: { repository: extra, purpose: optional-Luciole-trash-and-remote-files }
@@ -78,6 +79,7 @@ groups:
     - noto-fonts
     - noto-fonts-emoji
     - ttf-jetbrains-mono-nerd
+    - otf-firamono-nerd
     - papirus-icon-theme
     - adwaita-icon-theme
 
@@ -160,6 +162,7 @@ profiles:
       - noto-fonts
       - noto-fonts-emoji
       - ttf-jetbrains-mono-nerd
+      - otf-firamono-nerd
       - papirus-icon-theme
       - adwaita-icon-theme
     required_applications:
@@ -201,6 +204,7 @@ profiles:
       - noto-fonts
       - noto-fonts-emoji
       - ttf-jetbrains-mono-nerd
+      - otf-firamono-nerd
       - papirus-icon-theme
       - adwaita-icon-theme
     required_applications:
@@ -249,6 +253,7 @@ research_sources:
   rofi: https://archlinux.org/packages/extra/x86_64/rofi/
   rofi_calc: https://archlinux.org/packages/extra/x86_64/rofi-calc/
   kitty: https://archlinux.org/packages/extra/x86_64/kitty/
+  otf_firamono_nerd: https://archlinux.org/packages/extra/any/otf-firamono-nerd/
   rmpc: https://archlinux.org/packages/extra/x86_64/rmpc/
   matugen: https://archlinux.org/packages/extra/x86_64/matugen/
   wf_recorder: https://archlinux.org/packages/extra/x86_64/wf-recorder/

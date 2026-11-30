@@ -149,6 +149,14 @@ entries:
       coexist: xdg_config://rofi/mango-generated/colors.rasi
       standalone: xdg_config://rofi/generated/colors.rasi
 
+  - id: kitty-standalone-base
+    source: config/kitty/mango-base.conf
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://kitty/mango-base.conf
+      standalone: xdg_config://kitty/mango-base.conf
+
   - id: kitty-entrypoint
     source: config/kitty/kitty.conf.in
     file_type: rendered
@@ -159,7 +167,7 @@ entries:
         standalone: { destination: xdg_config://kitty/generated/colors.conf, encoding: kitty-path }
       "@KITTY_BASE_INCLUDE@":
         coexist: { destination: xdg_config://kitty/kitty.conf, encoding: kitty-include-line, when_missing: omit }
-        standalone: { literal: "# Fresh standalone config; color overrides follow." }
+        standalone: { literal: "include mango-base.conf" }
     profiles:
       coexist: xdg_config://kitty/mango.conf
       standalone: xdg_config://kitty/kitty.conf

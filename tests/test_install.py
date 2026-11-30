@@ -40,6 +40,7 @@ COEXIST_TREE = {
     "rofi/mango.rasi",
     "rofi/mango-generated/colors.rasi",
     "kitty/mango.conf",
+    "kitty/mango-base.conf",
     "kitty/mango-generated/colors.conf",
 }
 STANDALONE_TREE = {
@@ -58,6 +59,7 @@ STANDALONE_TREE = {
     "rofi/config.rasi",
     "rofi/generated/colors.rasi",
     "kitty/kitty.conf",
+    "kitty/mango-base.conf",
     "kitty/generated/colors.conf",
 }
 
@@ -85,14 +87,14 @@ class ManifestTests(unittest.TestCase):
         for obsolete in ("ownership_records", "backup_root", "operations"):
             self.assertNotIn(obsolete, self.manifest)
         entries = self.manifest["entries"]
-        self.assertEqual(len(entries), 15)
+        self.assertEqual(len(entries), 16)
         expected_ids = {
             "mango-main-config", "mango-settings", "mango-layout", "mango-keybinds",
             "mango-profile-launch-include", "mango-generated-colors",
             "waybar-entrypoint", "waybar-entrypoint-floating",
             "waybar-module-definitions", "waybar-style", "waybar-generated-colors",
             "rofi-entrypoint", "rofi-generated-colors",
-            "kitty-entrypoint", "kitty-generated-colors",
+            "kitty-entrypoint", "kitty-generated-colors", "kitty-standalone-base",
         }
         self.assertEqual({entry["id"] for entry in entries}, expected_ids)
         for entry in entries:
