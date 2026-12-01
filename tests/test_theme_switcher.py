@@ -403,7 +403,7 @@ class RefreshTests(unittest.TestCase):
             self.assertIn("pgrep -x swaync", lines)
             self.assertIn("swaync-client --reload-css", lines)
 
-    def test_coexist_only_signals_the_mango_waybar_and_skips_swaync(self):
+    def test_coexist_refreshes_the_mango_waybar_and_running_swaync(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             cli, env, log = self.prepare(root, "coexist")
@@ -412,8 +412,8 @@ class RefreshTests(unittest.TestCase):
             lines = log.read_text().splitlines()
             self.assertIn("mmsg dispatch reload_config", lines)
             self.assertIn("pkill -SIGUSR2 -f waybar.*mango/config.jsonc", lines)
-            self.assertFalse(any("swaync-client" in line for line in lines))
-            self.assertFalse(any("pgrep" in line for line in lines))
+            self.assertIn("pgrep -x swaync", lines)
+            self.assertIn("swaync-client --reload-css", lines)
 
     def test_refresh_failures_do_not_fail_the_theme_change(self):
         with tempfile.TemporaryDirectory() as temporary:

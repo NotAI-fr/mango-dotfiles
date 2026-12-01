@@ -1,23 +1,23 @@
 # SwayNC notifications and control centre
 
-SwayNC is the notification provider and compact control centre in the
-standalone Mango profile. It uses its normal `~/.config/swaync/config.json`
-and `style.css` discovery paths. Mango starts one `swaync` process at session
-startup, and `Super+N` toggles the panel with `swaync-client --toggle-panel`.
+SwayNC is the notification provider and compact control centre in Mango,
+in both coexist and standalone. It uses its normal
+`~/.config/swaync/config.json` and `style.css` discovery paths. Mango starts
+the packaged `swaync.service` once through systemd, and `Super+N` toggles the
+panel with `swaync-client --toggle-panel`.
+
+i3 is unchanged: it starts Dunst directly and never starts SwayNC. Both daemons
+claim `org.freedesktop.Notifications`, so only the provider belonging to the
+current graphical session should run. Mango's explicit service start makes
+SwayNC the owner; the service's `PartOf=graphical-session.target` stops it when
+Mango stops that target. See `docs/architecture.md` for the packaged unit and
+activation evidence.
 
 The generated Mango import chain is self-contained. Mango uses the packaged
 `/etc/mango/config.conf` sample only as a fallback when no user config exists;
 this config exists, so the sample's example `Super+N` binding to
 `switch_layout` is not active. The desktop therefore has no layout-switch
-shortcut. Standalone claims `Super+N` for SwayNC; coexist has no SwayNC binding
-or autostart.
-
-In coexist, SwayNC files may be installed at the same conventional paths, but
-Mango does not start it. Dunst remains the sole notification provider for both
-i3 and Mango until the packaged D-Bus activation and user-manager switching
-behavior passes the acceptance checks in `docs/architecture.md`. Do not start
-SwayNC manually during coexist use; both daemons claim
-`org.freedesktop.Notifications`.
+shortcut. Both profiles claim `Super+N` for SwayNC.
 
 ## Control centre
 
@@ -54,7 +54,7 @@ The helper itself quotes every variable expansion.
 
 The CSS imports the generated `generated/colors.css` adapter, so applying any
 of Monochrome, Catppuccin, Gruvbox, or Material You regenerates SwayNC's colors
-through the existing canonical renderer. In standalone, a running SwayNC
+through the existing canonical renderer. In both profiles, a running SwayNC
 daemon is also sent `swaync-client --reload-css`; otherwise the new CSS is
 read on the next launch. The maintained CSS defines layout and typography only;
 it does not hold a second palette.
@@ -70,8 +70,8 @@ SwayNC adds a native metrics widget.
 
 ## Dependencies and checks
 
-`swaync` is an official Arch Extra package and is required for standalone;
-coexist treats it as optional and remains Dunst-only. `gammastep` is also in
+`swaync` is an official Arch Extra package and is required in both profiles;
+i3 keeps its existing Dunst package unchanged. `gammastep` is also in
 Extra and is required for the night-light control. No automatic location
 package or indicator is needed. The source helper is copied as a regular
 executable to `~/.config/mango/cli/night-light`; the Git checkout is never
@@ -87,24 +87,33 @@ mode and invalid-state handling, and exercises the file installer in temporary
 roots. Mango's own configuration checker parses both rendered profiles and
 rejects binding-conflict warnings.
 
-The local machine does not have SwayNC or Gammastep installed, so real daemon
-and gamma-ramp behaviour still require an interactive check after those
-official packages are installed:
+SwayNC and Dunst are installed locally, but a real i3 → Mango → i3 switch
+has not been performed. Static validation checks the service start command,
+the Super+N binding, the SwayNC package requirement, and the unit ownership
+model. Interactive acceptance still requires a normal logout/login cycle; do
+not simulate it by starting both daemons on the same user bus.
 
-1. Start a standalone Mango session and confirm SwayNC starts exactly once.
-2. Confirm `Super+N` opens the panel, does not switch the window layout, and
-   produces no binding-conflict warning.
-3. In coexist, confirm SwayNC does not start, `Super+N` has no SwayNC binding,
-   and Dunst remains the notification provider.
-4. Toggle night light, move the slider across its range, restart SwayNC within
+1. In i3, confirm `busctl --user status org.freedesktop.Notifications` reports
+   Dunst and its process executable is `/usr/bin/dunst`; `pgrep -x swaync` must
+   be empty. A private-bus helper such as playing-notify can also use a
+   `dunst` process, so use the session bus owner as the authoritative check.
+2. Log out of i3 normally and start Mango. Confirm `systemctl --user status
+   swaync.service` is active and the notification name belongs to
+   `/usr/bin/swaync`, not a Dunst process. Check the owner, not merely the
+   presence of any `dunst` process.
+3. Confirm `Super+N` opens the SwayNC control centre, does not switch the window
+   layout, and produces no binding-conflict warning. Send normal and critical
+   `notify-send` messages; verify grouping, DND, volume, Clear All, and critical
+   styling.
+4. Log out of Mango normally and return to i3. Confirm `swaync.service` is
+   inactive, `pgrep -x swaync` is empty, and Dunst owns the name again. Send a
+   notification immediately after login to test that first-notification path.
+5. Toggle night light, move the slider across its range, restart SwayNC within
    the same graphical session, and confirm the saved temperature and UI state
    are restored. After a fresh login, toggle it off and on once to reapply the
-   one-shot gamma ramp.
-5. Toggle night light off and confirm the gamma ramp resets.
-6. Send normal and critical `notify-send` messages; verify grouping, DND,
-   volume, Clear All, and critical styling.
-7. Switch each canonical theme and reload SwayNC CSS; confirm surfaces, text,
+   one-shot gamma ramp. Toggle it off and confirm the gamma ramp resets.
+6. Switch each canonical theme and reload SwayNC CSS; confirm surfaces, text,
    controls, and critical accents remain legible.
 
-No permissions or services have been changed, and no graphical verification is
-claimed.
+No permissions, services, or live configuration have been changed, and no
+graphical session-switch verification is claimed.

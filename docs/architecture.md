@@ -71,7 +71,7 @@ pre-existing data: differing destinations stop before any write.
 | --- | --- | --- |
 | MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders the selected profile's Waybar and SwayNC autostarts plus Rofi, Kitty, wallpaper-picker, and theme-picker commands. |
 | Waybar | `~/.config/waybar/config.jsonc`, module file(s), CSS. | `~/.config/waybar/mango/` with explicit `--config` and `--style`; ordinary user Waybar files are untouched. Each rendered entry point includes the home-resolved absolute path to the copied module definitions. |
-| SwayNC | `~/.config/swaync/config.json`, `style.css`, and generated `generated/colors.css`; standalone startup is in Mango's rendered launch include. | Files may be copied to normal paths, but SwayNC is not started. Dunst remains the sole provider until activation switching passes tests. |
+| SwayNC | `~/.config/swaync/config.json`, `style.css`, and generated `generated/colors.css`; Mango starts the packaged user service and binds Super+N. | Same files and startup; i3 continues to start Dunst directly. The packaged `swaync.service` is session-scoped and does not run in i3. |
 | wlogout | Not installed by the current one-time installer; future `~/.config/wlogout/` sources and template only. | Deferred; no directory is created. |
 | Luciole | `~/.config/luciole/config.toml` plus generated `~/.config/luciole/colors.toml`; app-written `settings.toml` remains app-owned. | Package optional when i3 keeps its existing file manager, but the same base config and palette are prepared; neither touches `settings.toml`, state, bookmarks, or data. |
 | Rofi | `~/.config/rofi/config.rasi`, normal discovery. | `~/.config/rofi/mango.rasi`; launch Mango's Rofi with documented `-config`. Theme imports/generated files remain file-level copies under the Rofi config directory. |
@@ -83,8 +83,8 @@ pre-existing data: differing destinations stop before any write.
 Documented options are not runtime proof. Mango import syntax and parser check
 are upstream-documented. Waybar's Mango modules, Waybar absolute include path
 rendering, wlogout config layout, Luciole config/validation and palette reload,
-portal precedence and registration, notification service switching, and package
-behavior still require acceptance tests.
+portal precedence and registration, live notification ownership across session
+changes, and package behavior still require acceptance tests.
 
 ### Waybar entry point
 
@@ -109,9 +109,9 @@ paths directly under `~/.config/waybar/`. The stylesheet keeps its relative
 
 Layout geometry stays in each entry point; module order and settings are
 shared. Minimal is the default: the rendered `launch.conf` contains exactly
-one Waybar `exec_once` command. Standalone additionally starts SwayNC once and
-binds Super+N to its panel; coexist starts no SwayNC process and has no SwayNC
-binding. Coexist starts `waybar --config .../waybar/mango/config.jsonc --style
+one Waybar `exec_once` command. Both profiles start SwayNC once through the
+packaged user service and bind Super+N to its panel. Coexist starts
+`waybar --config .../waybar/mango/config.jsonc --style
 .../waybar/mango/style.css`;
 standalone starts plain `waybar` using the conventional paths. Floating is not
 started automatically and remains independently selectable with an explicit
@@ -120,43 +120,66 @@ file takes precedence over included values. Include resolution, JSONC syntax,
 startup selection, and profile paths are statically checked; final GTK and bar
 behavior needs a graphical check.
 
-## Notifications and session integration
+## Notification provider ownership
 
-Dunst and SwayNC both provide `org.freedesktop.Notifications`. Dunst's current
-FAQ documents the per-user override directory
-`$XDG_DATA_HOME/dbus-1/services/` (default `~/.local/share/dbus-1/services/`)
-and selecting a service descriptor there. SwayNC's upstream activation file
-declares the same well-known name and `SystemdService=swaync.service`; Arch's
-Dunst package ships `org.knopwob.dunst.service` and a user unit. A link switch
-alone is insufficient because the user D-Bus/systemd manager may outlive both
-graphical sessions and a daemon may already own the name.
+Arch installs two D-Bus service descriptors that claim the same well-known
+name, `org.freedesktop.Notifications`:
 
-### Conditions for enabling coexist SwayNC
+- `/usr/share/dbus-1/services/org.knopwob.dunst.service`
+  (`Exec=/usr/bin/dunst`, `SystemdService=dunst.service`);
+- `/usr/share/dbus-1/services/org.erikreider.swaync.service`
+  (`Exec=/usr/bin/swaync`, `SystemdService=swaync.service`).
 
-Coexist switching is not implemented. Dunst remains the only notification
-provider on the shared user bus. SwayNC is excluded from required coexist
-packages and deferred as an optional test until the target Arch acceptance
-tests pass. Do not create a user D-Bus activation override or run SwayNC against
-the shared bus. The previous synthetic descriptor probe was inconclusive and
-does not justify switching.
+Both packaged user units are `Type=dbus`, declare
+`BusName=org.freedesktop.Notifications`, and are `PartOf=graphical-session.target`.
+D-Bus permits exactly one owner for a well-known name, and systemd will not run
+a second `Type=dbus` unit for that same bus name. Duplicate activatable
+descriptors therefore cannot select a provider reliably: which descriptor the
+broker scans first is not a session policy. This configuration never relies on
+that ordering.
 
-Before enabling coexist SwayNC, test the actual packaged Dunst and SwayNC
-descriptors on target Arch's D-Bus broker and persistent systemd user manager.
-Keep the user manager alive while simulating i3 → Mango → i3. At each edge
-confirm:
+i3 continues to start `/usr/bin/dunst` directly from its existing
+`~/.config/i3/modules/startup.conf`. That file is untouched. The Dunst process
+is in the i3 session scope, so it exits when the i3 session ends. The packaged
+SwayNC unit also has `ConditionEnvironment=WAYLAND_DISPLAY`, so a stray D-Bus
+activation in an X11-only i3 session is skipped rather than starting SwayNC
+there.
 
-- old process stops and relinquishes `org.freedesktop.Notifications`;
-- the user override resolves to the selected package descriptor;
-- D-Bus re-reads the selected descriptor and activates the selected provider;
+In both profiles Mango explicitly starts the packaged service:
+
+```
+exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'
+```
+
+Mango imports the session environment, starts `graphical-session.target`, and
+stops that target when Mango exits. The launch command imports the Wayland and
+desktop variables again from its own inherited environment before starting the
+unit, because Mango's initial `systemctl import-environment` is asynchronous and
+`swaync.service` has `ConditionEnvironment=WAYLAND_DISPLAY`. Because the unit is
+`PartOf=graphical-session.target`, the explicit start acquires the notification
+name and the target stop stops SwayNC. SwayNC is also a Wayland client and
+exits when its compositor connection closes. No D-Bus link override, global
+Dunst disable, direct `exec_once=swaync`, custom service, or activation-order
+dependency is used. Super+N remains `swaync-client --toggle-panel`.
+
+If Dunst unexpectedly still owned the name when Mango starts, systemd's
+`Type=dbus` start would fail rather than create a second owner; the normal i3
+logout boundary should have removed Dunst first. Static tests can verify the
+rendered service start and unit ownership model, but they cannot prove
+login/logout timing on the real display manager and persistent user manager.
+
+### Live acceptance still required
+
+A live i3 → Mango → i3 test on the target Arch installation must confirm:
+
+- i3 has Dunst as the sole owner and no SwayNC process;
+- Mango starts `swaync.service` and owns `org.freedesktop.Notifications`; no
+  Dunst process owns that session bus name;
 - `NameHasOwner`, `GetConnectionUnixProcessID`, executable path, and systemd
-  unit all agree;
-- exactly one daemon owns the name;
-- stopping Mango restores Dunst selection and no stale SwayNC activation starts
-  in i3, including when the first notification is sent after session change.
-
-An initial private-bus synthetic test did not verify descriptor switching or
-provider ownership. It is inconclusive about the real Arch broker. No user
-activation file or daemon is changed by this architecture task.
+  unit all agree at each step;
+- notifications and the Super+N control centre work in Mango;
+- stopping Mango stops SwayNC and i3's fresh Dunst owns the name again,
+  including when the first notification arrives immediately after login.
 
 ## Portals and environment
 
@@ -219,8 +242,8 @@ the values for the active profile. Coexist commands point Rofi to
 `~/.config/rofi/mango.rasi` and Kitty to `~/.config/kitty/mango.conf`.
 Standalone commands are plain `rofi` and `kitty`, preserving normal discovery.
 Both profiles run the wallpaper and theme pickers from the installed
-`~/.config/mango/cli/mango` command, not from the repository checkout. Coexist
-renders no SwayNC autostart or binding; standalone renders one of each.
+`~/.config/mango/cli/mango` command, not from the repository checkout. Both
+render one SwayNC service start and one Super+N binding.
 The included launch file is profile-rendered, while the main compositor config
 and command source remain shared. Mango documents source imports, optional
 imports, path forms, and variable sharing across imported files; parser-check
@@ -274,9 +297,9 @@ rmpc, portal packages, Wayland utilities, and supporting fonts/icons are in
 official Arch repositories. Current Arch sources are linked below. Upstream
 Luciole documents AUR `luciole-git`; `wlogout` is also AUR-only according to
 ArchWiki. Both are explicit AUR exceptions until official packages appear.
-SwayNC is required for standalone but excluded from coexist's required package
-set; Dunst remains coexist's sole notification provider until switching passes
-the acceptance tests. Matugen is required for complete standalone because
+SwayNC is required in both profiles; i3 keeps its existing Dunst package and
+startup unchanged, and Mango starts SwayNC through the packaged user service.
+Matugen is required for complete standalone because
 Material You is committed. Luciole is required in standalone and optional in
 coexist, where i3 may retain its existing file manager. Its feature group pulls
 `gvfs` for Trash and remote folders; `luciole-git` itself already declares it as
@@ -360,7 +383,7 @@ implementation.
 | --- | --- |
 | Mango package/session/config | [Arch package](https://archlinux.org/packages/extra/x86_64/mangowm/), [package files](https://archlinux.org/packages/extra/x86_64/mangowm/files/), [upstream config basics](https://github.com/mangowm/mango/wiki/basics), [TOML/import details](https://github.com/mangowm/mango/blob/main/docs/configuration/toml.md), [upstream portal guide](https://github.com/mangowm/mango/blob/main/docs/configuration/xdg-portals.md). Upstream documents `source=`, `source_optional=`, variable sharing across imports, and `mango -c <file> -p`; the real include chain and packaged session lifecycle still need runtime verification. |
 | Waybar | [Arch package](https://archlinux.org/packages/extra/x86_64/waybar/), [upstream manual](https://github.com/Alexays/Waybar/blob/master/man/waybar.5.scd.in), [Mango configuration basics](https://github.com/mangowm/mango/wiki/basics). Local package is 0.16.0-3; its packaged man pages document JSONC includes, Mango workspace/layout modules, workspace click actions, and the native app modules used here. Both rendered profile paths are statically checked; GTK imports and visual behavior need a graphical check. |
-| SwayNC and Dunst | [SwayNC activation descriptor](https://github.com/ErikReider/SwayNotificationCenter/blob/main/services/dbus/org.erikreider.swaync.service.in), [Arch SwayNC package](https://archlinux.org/packages/extra/x86_64/swaync/), [Arch SwayNC manual](https://man.archlinux.org/man/swaync.1.en), [Dunst FAQ](https://dunst-project.org/documentation/faq/), [Dunst Arch package files](https://archlinux.org/packages/extra/x86_64/dunst/files/). Both claim the standard notifications name. SwayNC descriptor ties to `swaync.service`; Dunst FAQ documents the user D-Bus override location and service selection. Actual persistent-user-manager switching has not been tested. |
+| SwayNC and Dunst | [SwayNC activation descriptor](https://github.com/ErikReider/SwayNotificationCenter/blob/main/services/dbus/org.erikreider.swaync.service.in), [Arch SwayNC package](https://archlinux.org/packages/extra/x86_64/swaync/), [Arch SwayNC manual](https://man.archlinux.org/man/swaync.1.en), [Dunst FAQ](https://dunst-project.org/documentation/faq/), [Dunst Arch package files](https://archlinux.org/packages/extra/x86_64/dunst/files/). Installed descriptors both claim `org.freedesktop.Notifications`; both packaged units are `Type=dbus` with the same `BusName` and are `PartOf=graphical-session.target`. The implementation starts `swaync.service` explicitly and leaves i3's direct Dunst startup untouched. Live login/logout ownership remains untested. |
 | D-Bus activation | [D-Bus daemon manual](https://dbus.freedesktop.org/doc/dbus-daemon.1.html). User `$XDG_DATA_HOME/dbus-1/services` precedes system service directories; first matching service wins; user-bus implementations monitor service directories subject to implementation behavior. Reload/activation must be tested on Arch's active broker/systemd setup. |
 | Portals | [Mango portal guide](https://github.com/mangowm/mango/blob/main/docs/configuration/xdg-portals.md), [Luciole FileChooser guide](https://docs.noctalia.dev/luciole/file-picker/), [ArchWiki portal](https://wiki.archlinux.org/title/XDG_Desktop_Portal). Mango has a per-session desktop-specific preference file and auto-propagates env; Luciole adds a FileChooser backend while GTK remains the fallback. The maintained file preserves wlr capture and Inhibit policy. |
 | Luciole | [Config](https://docs.noctalia.dev/luciole/configuration/), [settings/state paths](https://docs.noctalia.dev/luciole/settings/), [Arch install guide](https://docs.noctalia.dev/luciole/installation/), [official Luciole palette template](https://github.com/noctalia-dev/noctalia/blob/main/assets/templates/luciole/colors.toml). `config.toml` is declarative; UI writes `settings.toml`; palette is `colors.toml` with exactly 28 supported roles; state paths are separate. No per-app font key is supported: Luciole follows the GNOME/GTK system font. AUR package currently documented as `luciole-git` and hard-depends on `gvfs`; preview codecs remain optional. |

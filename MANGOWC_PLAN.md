@@ -48,9 +48,9 @@ belongs in libraries rather than copied scripts.
 ### Profiles
 
 1. **coexist** — Mango development alongside existing i3. Do not modify i3,
-   Polybar, Picom, or Dunst configuration. Dunst is the sole notification
-   provider; SwayNC is deferred/optional until primary-bus session switching
-   is proven safe.
+   Polybar, Picom, or Dunst configuration. i3 keeps Dunst; Mango starts
+   SwayNC through the packaged user service, whose session-target dependency
+   stops it when Mango exits.
 2. **standalone** — clean Mango-only deployment using normal XDG paths and
    normal application discovery wherever possible.
 
@@ -179,7 +179,6 @@ preflight checks and only publishes the snapshot. The Fish migration installs
 the maintained shell files and the backup helper under `~/.config/fish` and
 `~/.config/mango/cli`.
 
-Remaining milestones must verify portal priorities, notification-provider
-activation/switching, rmpc theme
-paths, and the future weather, extras, and power integrations before those
-features are configured.
+Remaining milestones must verify portal priorities, live notification-provider
+hand-back, rmpc theme paths, and the future weather, extras, and power
+integrations before those features are configured.

@@ -272,7 +272,16 @@ class ProfileTreeTests(unittest.TestCase):
             )
             self.assertFalse((root / "config/rmpc").exists())
             launch = (root / "config/mango/launch.conf").read_text()
-            self.assertNotIn("exec_once=swaync", launch)
+            self.assertIn(
+                "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'\n", launch
+            )
+            self.assertLess(
+                launch.index("exec_once=sh -c "),
+                launch.index("exec_once=waybar"),
+            )
+            self.assertIn(
+                "bind=SUPER,n,spawn,swaync-client --toggle-panel", launch
+            )
             self.assertIn(str(root / "config/waybar/mango/config.jsonc"), launch)
             self.assertIn(str(root / "config/rofi/mango.rasi"), launch)
             self.assertIn(str(root / "config/kitty/mango.conf"), launch)
@@ -286,7 +295,13 @@ class ProfileTreeTests(unittest.TestCase):
             self.assertTrue(no_symlinks(root))
             launch = (root / "config/mango/launch.conf").read_text()
             self.assertIn("exec_once=waybar\n", launch)
-            self.assertIn("exec_once=swaync\n", launch)
+            self.assertIn(
+                "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'\n", launch
+            )
+            self.assertLess(
+                launch.index("exec_once=sh -c "),
+                launch.index("exec_once=waybar"),
+            )
             self.assertIn("spawn,rofi -show drun", launch)
             self.assertIn("spawn,kitty", launch)
             self.assertEqual(launch.count(str(root)), 2)
@@ -346,16 +361,18 @@ class KeybindingTests(unittest.TestCase):
                         f"bind=SUPER,q,spawn_shell,exec kitty --config {root}/config/kitty/mango.conf",
                         bindings,
                     )
-                    self.assertFalse(any(line.startswith("bind=SUPER,n,") for line in bindings))
-                    self.assertNotIn("exec_once=swaync", launch)
-                    self.assertNotIn("swaync-client", launch)
                 else:
                     self.assertIn("bind=SUPER,q,spawn,kitty", bindings)
-                    self.assertEqual(
-                        bindings.count("bind=SUPER,n,spawn,swaync-client --toggle-panel"),
-                        1,
-                    )
-                    self.assertEqual(launch.count("exec_once=swaync"), 1)
+
+                self.assertEqual(
+                    bindings.count("bind=SUPER,n,spawn,swaync-client --toggle-panel"),
+                    1,
+                )
+                self.assertEqual(
+                    launch.count("exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'"),
+                    1,
+                )
+                self.assertNotIn("exec_once=swaync", launch)
 
                 seen = set()
                 for line in bindings:

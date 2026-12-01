@@ -210,8 +210,8 @@ without changing the selection.
 After a successful apply, refresh is best-effort and never changes the command
 result. Mango receives `mmsg dispatch reload_config`; Waybar receives
 `SIGUSR2` (only the named Mango Waybar in coexist, the running Waybar in
-standalone); SwayNC receives `swaync-client --reload-css` only in standalone
-and only when its daemon is running. Rofi and Kitty read their generated files
+standalone); SwayNC receives `swaync-client --reload-css` in both profiles
+when its daemon is running. Rofi and Kitty read their generated files
 on their next launch. Missing refresh tools or failed refreshes are ignored.
 
 The installed `mango` command shares its name with the MangoWC compositor

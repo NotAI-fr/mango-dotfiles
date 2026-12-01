@@ -76,9 +76,12 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
   documented path in coexist.
 - Never globally replace `XDG_CONFIG_HOME`; avoid unnecessary per-app XDG
   overrides and permanent wrappers.
-- Dunst is the only coexist notification provider. SwayNC files may be
-  installed there but are never started; it is required and autostarted in
-  standalone. Never add an unverified D-Bus override.
+- i3 keeps Dunst unchanged. In coexist and standalone, Mango starts the
+  packaged SwayNC user service so SwayNC owns
+  `org.freedesktop.Notifications`; the service's
+  `PartOf=graphical-session.target` stops it with Mango. Do not start SwayNC
+  directly, add a D-Bus override, or leave either daemon running in the wrong
+  session.
 - The current installer integrates Mango, Waybar, SwayNC, Rofi, Kitty, and
   Luciole. Luciole is required in standalone and optional in coexist; install
   its declarative `config.toml` and generated `colors.toml`, but never its

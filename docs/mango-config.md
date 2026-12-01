@@ -89,8 +89,8 @@ The generated import chain is self-contained. Mango uses the packaged
 `/etc/mango/config.conf` sample only as a fallback when no user config exists;
 this config exists, so the sample's example Super+N binding to `switch_layout`
 is not active. That layout shortcut is therefore not part of this desktop.
-Standalone uses Super+N for SwayNC's control centre and starts SwayNC once;
-coexist has neither the binding nor the autostart and continues to use Dunst.
+Both profiles use Super+N for SwayNC's control centre and start the packaged
+`swaync.service` once; i3 keeps its direct Dunst startup.
 
 ## Runtime verification
 
@@ -126,9 +126,10 @@ Super+C closes, Super+Q launches the profile Kitty, Super+W/Super+T call the
 installed Mango CLI, and Super+Space opens Rofi; that no obsolete
 Super+Enter/Super+Q-close/Super+Shift+N/Super+N-layout binding remains; and
 that parser output contains no `[ERROR]` or binding-conflict warning for either
-profile. It also checks that Super+N is absent in coexist and is the sole
-SwayNC toggle in standalone. Mango has historically returned a zero status for
-some parser errors, so diagnostics are inspected as well.
+profile. It also checks that Super+N is the sole SwayNC toggle and that one
+packaged `swaync.service` start is rendered in both profiles. Mango has
+historically returned a zero status for some parser errors, so diagnostics are
+inspected as well.
 
 ## One-time installer
 
@@ -231,9 +232,9 @@ keeping the i3 installation intact:
 5. Test Super+1…5, Super+Shift+1…5, Super+Space, Super+Q, Super+C, Super+W, and
    Super+T against the rendered Rofi, Kitty, and installed Mango CLI commands.
    Confirm the five numbered tags remain available when empty and dwindle is
-   active. In standalone, confirm Super+N toggles SwayNC and SwayNC starts only
-   once; in coexist, confirm there is no SwayNC binding or autostart and Dunst
-   remains the notification provider. Super+Tab opens the native workspace
+   active. In both profiles, confirm Super+N toggles SwayNC and
+   `swaync.service` starts only once; in i3, confirm Dunst remains the
+   notification provider. Super+Tab opens the native workspace
    overview; verify all five previews remain visible while empty, and test
    selection and window dragging. If Luciole is installed, also launch it,
    switch Grid/List/Columns and split view, open image/video/text/PDF previews,
@@ -245,7 +246,7 @@ keeping the i3 installation intact:
    and delete the disposable temp root. There is no installer transaction or
    rollback step.
 
-The current sandbox cannot inspect the active user systemd/D-Bus session; its
-read-only `systemctl --user status mango-session.target` probe was denied by
-the user-bus sandbox. Static unit/session files were inspected, but actual
-session lifecycle remains a manual verification item.
+The installed D-Bus descriptors and systemd user units were inspected, and the
+current i3 session was confirmed to have Dunst as the notification owner. A
+live i3 → Mango → i3 logout/login cycle has not been performed, so actual
+session lifecycle and hand-back remain manual verification items.

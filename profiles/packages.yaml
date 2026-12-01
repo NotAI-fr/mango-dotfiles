@@ -96,16 +96,13 @@ groups:
   required_applications:
     official_arch:
       - waybar
+      - swaync
       - rofi
       - kitty
       - mpd
       - rmpc
     aur:
       - wlogout
-
-  profile_specific_required_applications:
-    standalone:
-      official_arch: [swaync]
 
   required_feature_dependencies:
     night_light:
@@ -145,7 +142,7 @@ groups:
     material_you:
       - matugen
 
-  optional_coexist_applications: [swaync, luciole-git]
+  optional_coexist_applications: [luciole-git]
 
   optional_utilities:
     - pavucontrol
@@ -177,9 +174,9 @@ profiles:
       - papirus-icon-theme
       - adwaita-icon-theme
     required_applications:
-      official_arch: [waybar, rofi, kitty, mpd, rmpc]
+      official_arch: [waybar, swaync, rofi, kitty, mpd, rmpc]
       aur: [wlogout]
-    optional_applications: [swaync, luciole-git]
+    optional_applications: [luciole-git]
     required_feature_dependencies:
       - audio
       - bluetooth
@@ -196,8 +193,10 @@ profiles:
     external_existing_requirements: [dunst]
     notifications:
       i3_provider: dunst
-      mango_provider: dunst
-      swaync: deferred-until-activation-tests-pass
+      mango_provider: swaync
+      ownership: one-bus-name
+      mango_start: packaged-swaync-user-service
+      cleanup: swaync-service-part-of-graphical-session-target
 
   standalone:
     required_management_tools: [python, python-yaml]
@@ -237,7 +236,9 @@ profiles:
       - optional_utilities
     notifications:
       provider: swaync
-      use_package_dbus_activation: true
+      ownership: one-bus-name
+      mango_start: packaged-swaync-user-service
+      cleanup: swaync-service-part-of-graphical-session-target
 
 aur_policy:
   helper_bootstrap: never

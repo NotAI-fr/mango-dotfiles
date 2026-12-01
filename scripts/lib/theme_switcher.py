@@ -89,7 +89,7 @@ def refresh_applications(profile: str, *, env: dict[str, str] | None = None) -> 
             )
         else:
             _run(["pkill", "-SIGUSR2", "-x", "waybar"], env=env)
-    if profile == "standalone" and _which("swaync-client", env) and _which("pgrep", env):
+    if _which("swaync-client", env) and _which("pgrep", env):
         running = _run(["pgrep", "-x", "swaync"], env=env)
         if running is not None and running.returncode == 0:
             _run(["swaync-client", "--reload-css"], env=env)

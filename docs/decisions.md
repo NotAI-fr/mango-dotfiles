@@ -36,16 +36,17 @@ rmpc config; its existing MPD connection, library, state, settings, and working
 theme remain the user's. Use rmpc's explicit `--theme` only to test a separate theme file.
 Do not alter global `XDG_CONFIG_HOME` or add wrappers.
 
-## D005 — Coexist keeps Dunst until switching is proven
+## D005 — Notification ownership follows the graphical session
 
-i3 and Mango both select Dunst in coexist; SwayNC configuration can be copied
-there, but it remains optional and is not started as a provider. Standalone
-requires and starts SwayNC. Do not use a
-private-bus experiment as evidence for production session switching. Before
-enabling coexist SwayNC, test actual packaged services across i3 → Mango → i3
-with the persistent user manager, verifying bus ownership, activation choice,
-single-owner behavior, and recovery. Do not modify i3 or Dunst config or add an
-unverified D-Bus override.
+i3 keeps its existing direct Dunst startup unchanged. In both profiles Mango
+starts the packaged `swaync.service` explicitly; the unit declares
+`BusName=org.freedesktop.Notifications`, `Type=dbus`, and
+`PartOf=graphical-session.target`. Mango starts that target at session startup
+and stops it at exit, so the same lifecycle stops SwayNC. Do not switch D-Bus
+service links, start SwayNC directly, globally disable Dunst, add a custom
+service, or rely on duplicate activation-descriptor scan order. Static checks
+prove the rendered design; a live i3 → Mango → i3 test is still required before
+calling session switching verified.
 
 ## D011 — Mango launch commands use a profile-rendered import
 
@@ -53,10 +54,10 @@ The main Mango compositor config and launch-command template are shared.
 Mango's documented `source` mechanism imports a profile-rendered launch file.
 Coexist commands specify the Rofi/Kitty config paths; standalone commands use
 normal discovery. Both profiles run the wallpaper and theme pickers through the
-installed `~/.config/mango/cli/mango`, never repository scripts. Standalone
-renders one SwayNC autostart and the Super+N toggle; coexist renders neither.
-The import chain must pass Mango's config parser, including binding-conflict
-warnings, before use.
+installed `~/.config/mango/cli/mango`, never repository scripts. Both profiles
+render one packaged SwayNC service start and the Super+N toggle. The import
+chain must pass Mango's config parser, including binding-conflict warnings,
+before use.
 
 ## D012 — Installer destinations are XDG-root URIs
 

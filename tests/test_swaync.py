@@ -86,18 +86,57 @@ class SwayncConfigTests(unittest.TestCase):
         self.assertIn("set $value", slider["cmd_setter"])
         self.assertIn(" get", slider["cmd_getter"])
 
-    def test_coexist_does_not_start_swaync_and_standalone_does(self):
+    def test_both_profiles_start_swaync_through_its_packaged_service(self):
         manifest = config.load_manifest()
         launch = next(entry for entry in manifest["entries"] if entry["id"] == "mango-profile-launch-include")
-        coexist = launch["profile_values"]["coexist"]["swaync_autostart"]
-        standalone = launch["profile_values"]["standalone"]["swaync_autostart"]
-        self.assertEqual(coexist, "")
-        self.assertEqual(standalone, "exec_once=swaync")
-        self.assertEqual(launch["profile_values"]["coexist"]["swaync_toggle_binding"], "")
-        self.assertEqual(
-            launch["profile_values"]["standalone"]["swaync_toggle_binding"],
-            "bind=SUPER,n,spawn,swaync-client --toggle-panel",
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile):
+                self.assertEqual(
+                    launch["profile_values"][profile]["swaync_autostart"],
+                    "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'",
+                )
+                self.assertEqual(
+                    launch["profile_values"][profile]["swaync_toggle_binding"],
+                    "bind=SUPER,n,spawn,swaync-client --toggle-panel",
+                )
+
+    def test_start_command_imports_the_environment_before_starting_swaync(self):
+        manifest = config.load_manifest()
+        launch = next(
+            entry
+            for entry in manifest["entries"]
+            if entry["id"] == "mango-profile-launch-include"
         )
+        command = launch["profile_values"]["coexist"]["swaync_autostart"].removeprefix(
+            "exec_once="
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            bin_dir = Path(temporary) / "bin"
+            bin_dir.mkdir()
+            log = Path(temporary) / "systemctl.log"
+            systemctl = bin_dir / "systemctl"
+            systemctl.write_text(
+                "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$SYSTEMCTL_LOG\"\n"
+            )
+            systemctl.chmod(0o755)
+            subprocess.run(
+                ["/bin/sh", "-c", command],
+                check=True,
+                env={
+                    "PATH": f"{bin_dir}:/usr/bin:/bin",
+                    "SYSTEMCTL_LOG": str(log),
+                    "WAYLAND_DISPLAY": "wayland-test",
+                    "XDG_CURRENT_DESKTOP": "mango",
+                    "XDG_SESSION_TYPE": "wayland",
+                },
+            )
+            self.assertEqual(
+                log.read_text().splitlines(),
+                [
+                    "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE",
+                    "--user start swaync.service",
+                ],
+            )
 
     def test_launch_bindings_do_not_collide(self):
         manifest = config.load_manifest()
@@ -119,12 +158,9 @@ class SwayncConfigTests(unittest.TestCase):
                 seen.add(chord)
             self.assertNotIn("switch_layout", "\n".join(bindings))
             self.assertFalse(any(line.startswith("bind=SUPER+SHIFT,n,") for line in bindings))
-            if profile == "coexist":
-                self.assertFalse(any(line.startswith("bind=SUPER,n,") for line in bindings))
-            else:
-                self.assertEqual(
-                    sum(line.startswith("bind=SUPER,n,") for line in bindings), 1
-                )
+            self.assertEqual(
+                sum(line.startswith("bind=SUPER,n,") for line in bindings), 1
+            )
 
 
 class SwayncStyleTests(unittest.TestCase):
@@ -332,8 +368,68 @@ class SwayncManifestTests(unittest.TestCase):
             self.assertEqual(len(destinations), len(set(destinations)))
         packages = yaml.safe_load((REPO / "profiles/packages.yaml").read_text())
         self.assertEqual(packages["package_sources"]["official_arch"]["gammastep"]["repository"], "extra")
-        self.assertIn("swaync", packages["profiles"]["standalone"]["required_applications"]["official_arch"])
-        self.assertIn("swaync", packages["profiles"]["coexist"]["optional_applications"])
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile):
+                self.assertIn(
+                    "swaync",
+                    packages["profiles"][profile]["required_applications"]["official_arch"],
+                )
+                self.assertEqual(
+                    packages["profiles"][profile]["notifications"]["mango_start"],
+                    "packaged-swaync-user-service",
+                )
+
+
+class NotificationOwnershipTests(unittest.TestCase):
+    DESCRIPTORS = {
+        "dunst": Path("/usr/share/dbus-1/services/org.knopwob.dunst.service"),
+        "swaync": Path("/usr/share/dbus-1/services/org.erikreider.swaync.service"),
+    }
+    UNITS = {
+        "dunst": Path("/usr/lib/systemd/user/dunst.service"),
+        "swaync": Path("/usr/lib/systemd/user/swaync.service"),
+    }
+
+    @staticmethod
+    def _fields(path: Path) -> dict[str, str]:
+        fields: dict[str, str] = {}
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            fields[key] = value
+        return fields
+
+    def test_installed_units_share_one_bus_name_and_follow_the_session(self):
+        if not all(path.is_file() for path in (*self.DESCRIPTORS.values(), *self.UNITS.values())):
+            self.skipTest("packaged Dunst/SwayNC activation files are unavailable")
+
+        descriptors = {
+            name: self._fields(path) for name, path in self.DESCRIPTORS.items()
+        }
+        for name, descriptor in descriptors.items():
+            with self.subTest(descriptor=name):
+                self.assertEqual(
+                    descriptor["Name"], "org.freedesktop.Notifications"
+                )
+                self.assertEqual(
+                    descriptor["SystemdService"], f"{name}.service"
+                )
+
+        units = {name: self._fields(path) for name, path in self.UNITS.items()}
+        for name, unit in units.items():
+            with self.subTest(unit=name):
+                self.assertEqual(unit["Type"], "dbus")
+                self.assertEqual(
+                    unit["BusName"], "org.freedesktop.Notifications"
+                )
+                self.assertIn(
+                    "graphical-session.target", unit["PartOf"].split()
+                )
+        self.assertEqual(
+            units["swaync"]["ConditionEnvironment"], "WAYLAND_DISPLAY"
+        )
 
 
 if __name__ == "__main__":
