@@ -289,7 +289,8 @@ class ProfileTreeTests(unittest.TestCase):
             self.assertIn("exec_once=swaync\n", launch)
             self.assertIn("spawn,rofi -show drun", launch)
             self.assertIn("spawn,kitty", launch)
-            self.assertNotIn(str(root), launch)
+            self.assertEqual(launch.count(str(root)), 2)
+            self.assertIn(str(root / "config/mango/cli/mango"), launch)
             self.assertIn("include", (root / "config/kitty/kitty.conf").read_text())
 
     def test_profiles_use_separate_waybar_rofi_and_kitty_namespaces(self):
@@ -302,6 +303,66 @@ class ProfileTreeTests(unittest.TestCase):
             self.assertFalse((root / "config/waybar/config.jsonc").exists())
             self.assertFalse((root / "config/rofi/config.rasi").exists())
             self.assertFalse((root / "config/kitty/kitty.conf").exists())
+
+
+class KeybindingTests(unittest.TestCase):
+    @staticmethod
+    def _bindings(root: Path) -> list[str]:
+        keybinds = (root / "config/mango/config.d/keybinds.conf").read_text().splitlines()
+        launch = (root / "config/mango/launch.conf").read_text().splitlines()
+        return [
+            line
+            for line in keybinds + launch
+            if line.startswith("bind=")
+        ]
+
+    def test_final_keybindings_are_profile_exact_and_conflict_free(self):
+        for profile in ("coexist", "standalone"):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                install.install(profile, root=root, theme_name="monochrome")
+                bindings = self._bindings(root)
+                launch = (root / "config/mango/launch.conf").read_text()
+                cli = root / "config/mango/cli/mango"
+
+                self.assertEqual(bindings.count("bind=SUPER,c,killclient"), 1)
+                self.assertTrue(any(line.startswith("bind=SUPER,q,") for line in bindings))
+                self.assertEqual(sum(line.startswith("bind=SUPER,w,") for line in bindings), 1)
+                self.assertEqual(sum(line.startswith("bind=SUPER,t,") for line in bindings), 1)
+                self.assertIn(f"bind=SUPER,w,spawn_shell,exec {cli} wallpaper pick", bindings)
+                self.assertIn(f"bind=SUPER,t,spawn_shell,exec {cli} theme pick", bindings)
+                self.assertNotIn("scripts/", launch)
+                self.assertEqual(sum(line.startswith("bind=SUPER,space,") for line in bindings), 1)
+
+                self.assertFalse(any(line.startswith("bind=SUPER,Return,") for line in bindings))
+                self.assertFalse(any(line.startswith("bind=SUPER+SHIFT,n,") for line in bindings))
+                self.assertFalse(any(line.startswith("bind=SUPER,q,killclient") for line in bindings))
+                self.assertNotIn("switch_layout", launch)
+                self.assertNotIn("switch_layout", "\n".join(bindings))
+                self.assertNotIn("/etc/mango", (root / "config/mango/config.conf").read_text())
+
+                if profile == "coexist":
+                    self.assertIn(
+                        f"bind=SUPER,q,spawn_shell,exec kitty --config {root}/config/kitty/mango.conf",
+                        bindings,
+                    )
+                    self.assertFalse(any(line.startswith("bind=SUPER,n,") for line in bindings))
+                    self.assertNotIn("exec_once=swaync", launch)
+                    self.assertNotIn("swaync-client", launch)
+                else:
+                    self.assertIn("bind=SUPER,q,spawn,kitty", bindings)
+                    self.assertEqual(
+                        bindings.count("bind=SUPER,n,spawn,swaync-client --toggle-panel"),
+                        1,
+                    )
+                    self.assertEqual(launch.count("exec_once=swaync"), 1)
+
+                seen = set()
+                for line in bindings:
+                    fields = line.removeprefix("bind=").split(",", 2)
+                    chord = (fields[0].lower(), fields[1].lower())
+                    self.assertNotIn(chord, seen, f"duplicate binding in {profile}: {line}")
+                    seen.add(chord)
 
 
 class ConflictPolicyTests(unittest.TestCase):

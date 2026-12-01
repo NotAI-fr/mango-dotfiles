@@ -42,7 +42,7 @@ during planning, before any write. XDG references in launch values and
 placeholder destinations use the same grammar: whitespace or a quote ends the
 URI, so author-written quoting around a reference is preserved rather than
 swallowed or inserted twice. Installation parsing is static; launching the
-rendered Rofi/Kitty commands still needs a graphical session.
+rendered Rofi, Kitty, and Mango CLI commands still needs a graphical session.
 
 ## Core compositor settings
 
@@ -75,13 +75,22 @@ in the installed `/etc/mango/config.conf` sample and pass the 0.19.5 parser.
 
 Bindings implemented: Super+1 through Super+5 view tags 1–5;
 Super+Shift+1 through Super+Shift+5 move the focused window to those tags;
-Super+Space opens Rofi; Super+Enter launches Kitty; Super+Tab opens Mango's native
-workspace overview using the `all` scope. Super+Q closes the focused window,
-Super+F toggles fullscreen, and Super+V toggles floating. Super+Arrow focuses
-in that direction; Super+Shift+Arrow reorders the focused tiled window.
+Super+Space opens Rofi; Super+Q launches Kitty; Super+C closes the focused
+window; Super+W opens the wallpaper picker and Super+T opens the theme picker.
+The picker bindings execute the installed
+`$XDG_CONFIG_HOME/mango/cli/mango` command, never a script from the Git
+checkout. Super+Tab opens Mango's native workspace overview using the `all`
+scope. Super+F toggles fullscreen, and Super+V toggles floating. Super+Arrow
+focuses in that direction; Super+Shift+Arrow reorders the focused tiled window.
 Super+Shift+R reloads the complete imported config. Super+left-drag moves a
-window and Super+right-drag resizes it. The compositor's shipped default
-remains in effect for settings not explicitly set here.
+window and Super+right-drag resizes it.
+
+The generated import chain is self-contained. Mango uses the packaged
+`/etc/mango/config.conf` sample only as a fallback when no user config exists;
+this config exists, so the sample's example Super+N binding to `switch_layout`
+is not active. That layout shortcut is therefore not part of this desktop.
+Standalone uses Super+N for SwayNC's control centre and starts SwayNC once;
+coexist has neither the binding nor the autostart and continues to use Dunst.
 
 ## Runtime verification
 
@@ -111,10 +120,15 @@ Inspected on 2026-11-29:
 The coexist and standalone configuration sources were validated with the
 installed parser through their complete relative import chains and rendered
 launch includes. This includes the exact output rules, animation settings, and
-all new dispatchers and mouse bindings. The validator checks that `mango -v` is at least 0.19.5, that
-the exact Super+Tab `all` binding exists once, and that parser output contains
-no `[ERROR]` diagnostic for either profile. Mango has historically returned a
-zero status for some parser errors, so diagnostics are inspected as well.
+all new dispatchers and mouse bindings. The validator checks that `mango -v` is
+at least 0.19.5; that the exact Super+Tab `all` binding exists once; that
+Super+C closes, Super+Q launches the profile Kitty, Super+W/Super+T call the
+installed Mango CLI, and Super+Space opens Rofi; that no obsolete
+Super+Enter/Super+Q-close/Super+Shift+N/Super+N-layout binding remains; and
+that parser output contains no `[ERROR]` or binding-conflict warning for either
+profile. It also checks that Super+N is absent in coexist and is the sole
+SwayNC toggle in standalone. Mango has historically returned a zero status for
+some parser errors, so diagnostics are inspected as well.
 
 ## One-time installer
 
@@ -214,11 +228,14 @@ keeping the i3 installation intact:
 4. Save work and log out of i3 normally. At the display manager, choose
    “Mango Dotfiles Test” and log in. Do not launch a nested Mango compositor
    from i3 or start/stop shared user services to simulate a session.
-5. Test Super+1…5, Super+Shift+1…5, Super+Space, and Super+Enter against the
-   rendered Rofi and Kitty entrypoints. Confirm the five numbered tags remain
-   available when empty and dwindle is active. Super+Tab opens the native
-   workspace overview; verify all five previews remain visible while empty, and
-   test selection and window dragging. If Luciole is installed, also launch it,
+5. Test Super+1…5, Super+Shift+1…5, Super+Space, Super+Q, Super+C, Super+W, and
+   Super+T against the rendered Rofi, Kitty, and installed Mango CLI commands.
+   Confirm the five numbered tags remain available when empty and dwindle is
+   active. In standalone, confirm Super+N toggles SwayNC and SwayNC starts only
+   once; in coexist, confirm there is no SwayNC binding or autostart and Dunst
+   remains the notification provider. Super+Tab opens the native workspace
+   overview; verify all five previews remain visible while empty, and test
+   selection and window dragging. If Luciole is installed, also launch it,
    switch Grid/List/Columns and split view, open image/video/text/PDF previews,
    run `luciole config validate ~/.config/luciole/config.toml`, change a theme,
    and confirm `settings.toml` changes survive reinstall and theme refresh. Open

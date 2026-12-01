@@ -69,7 +69,7 @@ pre-existing data: differing destinations stop before any write.
 
 | App | Standalone destination/discovery | Coexist behavior |
 | --- | --- | --- |
-| MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders the selected profile's Waybar and SwayNC autostarts plus Rofi/Kitty commands. |
+| MangoWC | `~/.config/mango/config.conf`, normal discovery; package provides `mango.desktop` session entry. | Same namespace; no i3 config changes. Shared main config imports `launch.conf`; one maintained launch template renders the selected profile's Waybar and SwayNC autostarts plus Rofi, Kitty, wallpaper-picker, and theme-picker commands. |
 | Waybar | `~/.config/waybar/config.jsonc`, module file(s), CSS. | `~/.config/waybar/mango/` with explicit `--config` and `--style`; ordinary user Waybar files are untouched. Each rendered entry point includes the home-resolved absolute path to the copied module definitions. |
 | SwayNC | `~/.config/swaync/config.json`, `style.css`, and generated `generated/colors.css`; standalone startup is in Mango's rendered launch include. | Files may be copied to normal paths, but SwayNC is not started. Dunst remains the sole provider until activation switching passes tests. |
 | wlogout | Not installed by the current one-time installer; future `~/.config/wlogout/` sources and template only. | Deferred; no directory is created. |
@@ -109,8 +109,9 @@ paths directly under `~/.config/waybar/`. The stylesheet keeps its relative
 
 Layout geometry stays in each entry point; module order and settings are
 shared. Minimal is the default: the rendered `launch.conf` contains exactly
-one Waybar `exec_once` command. Standalone additionally starts SwayNC.
-Coexist starts `waybar --config .../waybar/mango/config.jsonc --style
+one Waybar `exec_once` command. Standalone additionally starts SwayNC once and
+binds Super+N to its panel; coexist starts no SwayNC process and has no SwayNC
+binding. Coexist starts `waybar --config .../waybar/mango/config.jsonc --style
 .../waybar/mango/style.css`;
 standalone starts plain `waybar` using the conventional paths. Floating is not
 started automatically and remains independently selectable with an explicit
@@ -212,10 +213,14 @@ are never treated as installer entrypoints.
 
 The shared `config.conf` imports `~/.config/mango/launch.conf` with Mango's
 documented `source` directive. One maintained `launch.conf.in` supplies the
-Rofi and Kitty launch-command template; rendering selects only the command
-values for the active profile. Coexist commands point Rofi to
+Rofi, Kitty, wallpaper-picker, and theme-picker command template, plus the
+profile-specific SwayNC autostart and Super+N binding; rendering selects only
+the values for the active profile. Coexist commands point Rofi to
 `~/.config/rofi/mango.rasi` and Kitty to `~/.config/kitty/mango.conf`.
 Standalone commands are plain `rofi` and `kitty`, preserving normal discovery.
+Both profiles run the wallpaper and theme pickers from the installed
+`~/.config/mango/cli/mango` command, not from the repository checkout. Coexist
+renders no SwayNC autostart or binding; standalone renders one of each.
 The included launch file is profile-rendered, while the main compositor config
 and command source remain shared. Mango documents source imports, optional
 imports, path forms, and variable sharing across imported files; parser-check
@@ -226,9 +231,10 @@ The maintained Mango sources are `config/mango/config.conf`,
 `config/mango/launch.conf.in`. They map to `xdg_config://mango/` and are copied
 individually by the one-time installer. Both profiles use the same main config
 and components; `launch.conf` is rendered from manifest profile values, and the
-Rofi/Kitty entrypoint templates are rendered from manifest profile
-placeholders. Coexist installs explicit named `rofi/mango.rasi` and
-`kitty/mango.conf` files and points its launch commands at them; standalone
+Rofi, Kitty, wallpaper-picker, and theme-picker entrypoint templates are
+rendered from manifest profile placeholders. Coexist installs explicit named
+`rofi/mango.rasi` and `kitty/mango.conf` files and points its launch commands at
+them; standalone
 installs the conventional `rofi/config.rasi` and `kitty/kitty.conf` and renders
 plain `rofi` and `kitty` invocations. The coexist Kitty entrypoint includes the
 user's `kitty.conf` only when it resolves to a regular file at render time; a

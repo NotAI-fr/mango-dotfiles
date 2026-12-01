@@ -52,7 +52,11 @@ unverified D-Bus override.
 The main Mango compositor config and launch-command template are shared.
 Mango's documented `source` mechanism imports a profile-rendered launch file.
 Coexist commands specify the Rofi/Kitty config paths; standalone commands use
-normal discovery. The import chain must pass Mango's config parser before use.
+normal discovery. Both profiles run the wallpaper and theme pickers through the
+installed `~/.config/mango/cli/mango`, never repository scripts. Standalone
+renders one SwayNC autostart and the Super+N toggle; coexist renders neither.
+The import chain must pass Mango's config parser, including binding-conflict
+warnings, before use.
 
 ## D012 — Installer destinations are XDG-root URIs
 

@@ -3,7 +3,9 @@
 # named Mango config so an ordinary user Waybar configuration remains untouched.
 exec_once=@WAYBAR_DISPATCH@
 @SWAYNC_AUTOSTART@
-@SWAYNC_CONTROL_BINDING@
+@SWAYNC_TOGGLE_BINDING@
 
 bind=SUPER,space,@ROFI_DISPATCH@
-bind=SUPER,Return,@KITTY_DISPATCH@
+bind=SUPER,q,@KITTY_DISPATCH@
+bind=SUPER,w,@WALLPAPER_DISPATCH@
+bind=SUPER,t,@THEME_DISPATCH@

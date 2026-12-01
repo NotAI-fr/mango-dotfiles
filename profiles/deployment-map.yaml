@@ -61,14 +61,18 @@ entries:
         waybar_dispatch: "waybar --config xdg_config://waybar/mango/config.jsonc --style xdg_config://waybar/mango/style.css"
         rofi_dispatch: "spawn_shell,exec rofi -config xdg_config://rofi/mango.rasi -show drun"
         kitty_dispatch: "spawn_shell,exec kitty --config xdg_config://kitty/mango.conf"
+        wallpaper_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango wallpaper pick"
+        theme_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango theme pick"
         swaync_autostart: ""
-        swaync_control_binding: ""
+        swaync_toggle_binding: ""
       standalone:
         waybar_dispatch: "waybar"
         rofi_dispatch: "spawn,rofi -show drun"
         kitty_dispatch: "spawn,kitty"
+        wallpaper_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango wallpaper pick"
+        theme_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango theme pick"
         swaync_autostart: "exec_once=swaync"
-        swaync_control_binding: "bind=SUPER+SHIFT,n,spawn,swaync-client -t"
+        swaync_toggle_binding: "bind=SUPER,n,spawn,swaync-client --toggle-panel"
     profiles:
       coexist: xdg_config://mango/launch.conf
       standalone: xdg_config://mango/launch.conf

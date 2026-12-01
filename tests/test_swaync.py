@@ -93,10 +93,10 @@ class SwayncConfigTests(unittest.TestCase):
         standalone = launch["profile_values"]["standalone"]["swaync_autostart"]
         self.assertEqual(coexist, "")
         self.assertEqual(standalone, "exec_once=swaync")
-        self.assertEqual(launch["profile_values"]["coexist"]["swaync_control_binding"], "")
+        self.assertEqual(launch["profile_values"]["coexist"]["swaync_toggle_binding"], "")
         self.assertEqual(
-            launch["profile_values"]["standalone"]["swaync_control_binding"],
-            "bind=SUPER+SHIFT,n,spawn,swaync-client -t",
+            launch["profile_values"]["standalone"]["swaync_toggle_binding"],
+            "bind=SUPER,n,spawn,swaync-client --toggle-panel",
         )
 
     def test_launch_bindings_do_not_collide(self):
@@ -107,7 +107,7 @@ class SwayncConfigTests(unittest.TestCase):
             if line.startswith("bind=")
         ]
         for profile in ("coexist", "standalone"):
-            binding = launch["profile_values"][profile]["swaync_control_binding"]
+            binding = launch["profile_values"][profile]["swaync_toggle_binding"]
             bindings = keybinds + ([binding] if binding else [])
             seen = set()
             for line in bindings:
@@ -117,7 +117,14 @@ class SwayncConfigTests(unittest.TestCase):
                 chord = (fields[0].removeprefix("bind=").lower(), fields[1].lower())
                 self.assertNotIn(chord, seen, f"duplicate binding in {profile}: {line}")
                 seen.add(chord)
-            self.assertFalse(any(line.startswith("bind=SUPER,n,") for line in bindings))
+            self.assertNotIn("switch_layout", "\n".join(bindings))
+            self.assertFalse(any(line.startswith("bind=SUPER+SHIFT,n,") for line in bindings))
+            if profile == "coexist":
+                self.assertFalse(any(line.startswith("bind=SUPER,n,") for line in bindings))
+            else:
+                self.assertEqual(
+                    sum(line.startswith("bind=SUPER,n,") for line in bindings), 1
+                )
 
 
 class SwayncStyleTests(unittest.TestCase):

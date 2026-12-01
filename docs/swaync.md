@@ -3,13 +3,14 @@
 SwayNC is the notification provider and compact control centre in the
 standalone Mango profile. It uses its normal `~/.config/swaync/config.json`
 and `style.css` discovery paths. Mango starts one `swaync` process at session
-startup, and in that profile `Super+Shift+N` toggles the panel with
-`swaync-client --toggle-panel` (`-t`).
+startup, and `Super+N` toggles the panel with `swaync-client --toggle-panel`.
 
-Mango's default configuration binds plain `Super+N` to `switch_layout`, so
-`Super+N` is deliberately not used here; `Super+Shift+N` is unused by both the
-repository keybinds and Mango's defaults. This avoids the duplicate-binding
-warning and keeps the layout switch working.
+The generated Mango import chain is self-contained. Mango uses the packaged
+`/etc/mango/config.conf` sample only as a fallback when no user config exists;
+this config exists, so the sample's example `Super+N` binding to
+`switch_layout` is not active. The desktop therefore has no layout-switch
+shortcut. Standalone claims `Super+N` for SwayNC; coexist has no SwayNC binding
+or autostart.
 
 In coexist, SwayNC files may be installed at the same conventional paths, but
 Mango does not start it. Dunst remains the sole notification provider for both
@@ -83,23 +84,26 @@ renders and parses GTK CSS for all four palettes, reproduces SwayNC's exact
 `/bin/sh -c` plus GLib command parsing to execute toggle/status/set/get with a
 mock Gammastep and an `XDG_CONFIG_HOME` containing a space, checks state-file
 mode and invalid-state handling, and exercises the file installer in temporary
-roots. Mango's own configuration checker parses both rendered profiles.
+roots. Mango's own configuration checker parses both rendered profiles and
+rejects binding-conflict warnings.
 
 The local machine does not have SwayNC or Gammastep installed, so real daemon
 and gamma-ramp behaviour still require an interactive check after those
 official packages are installed:
 
 1. Start a standalone Mango session and confirm SwayNC starts exactly once.
-2. Confirm `Super+Shift+N` opens the panel and plain `Super+N` still switches
-   the keyboard layout without a binding-conflict warning.
-3. Toggle night light, move the slider across its range, restart SwayNC within
+2. Confirm `Super+N` opens the panel, does not switch the window layout, and
+   produces no binding-conflict warning.
+3. In coexist, confirm SwayNC does not start, `Super+N` has no SwayNC binding,
+   and Dunst remains the notification provider.
+4. Toggle night light, move the slider across its range, restart SwayNC within
    the same graphical session, and confirm the saved temperature and UI state
    are restored. After a fresh login, toggle it off and on once to reapply the
    one-shot gamma ramp.
-4. Toggle night light off and confirm the gamma ramp resets.
-5. Send normal and critical `notify-send` messages; verify grouping, DND,
+5. Toggle night light off and confirm the gamma ramp resets.
+6. Send normal and critical `notify-send` messages; verify grouping, DND,
    volume, Clear All, and critical styling.
-6. Switch each canonical theme and reload SwayNC CSS; confirm surfaces, text,
+7. Switch each canonical theme and reload SwayNC CSS; confirm surfaces, text,
    controls, and critical accents remain legible.
 
 No permissions or services have been changed, and no graphical verification is

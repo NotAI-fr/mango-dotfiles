@@ -23,7 +23,12 @@ def parser_check(config: Path) -> tuple[bool, str]:
     result = subprocess.run(["mango", "-c", str(config), "-p"], text=True, capture_output=True)
     output = result.stdout + result.stderr
     # Mango may return zero on parser errors, so inspect diagnostics too.
-    valid = result.returncode == 0 and "[ERROR]" not in output and "Failed to open config file" not in output
+    valid = (
+        result.returncode == 0
+        and "[ERROR]" not in output
+        and "Key binding conflict" not in output
+        and "Failed to open config file" not in output
+    )
     return valid, output
 
 
@@ -56,7 +61,7 @@ def main() -> int:
     }
     settings_ok = required_settings.issubset(settings_source)
     required_bindings = {
-        "bind=SUPER,q,killclient",
+        "bind=SUPER,c,killclient",
         "bind=SUPER,f,togglefullscreen",
         "bind=SUPER,v,togglefloating",
         "bind=SUPER,Left,focusdir,left",
@@ -66,6 +71,19 @@ def main() -> int:
         "mousebind=SUPER,btn_right,moveresize,curresize",
     }
     controls_ok = required_bindings.issubset(set(keybinds_source.splitlines()))
+    forbidden_bindings = {
+        "bind=SUPER,q,killclient",
+        "bind=SUPER,Return,",
+        "bind=SUPER+SHIFT,n,",
+    }
+    bindings_clean = not any(
+        line.startswith("bind=")
+        and (line.startswith(tuple(forbidden_bindings)) or "switch_layout" in line)
+        for line in keybinds_source.splitlines()
+    )
+    if not bindings_clean:
+        failed = True
+        print("FAIL: obsolete close, Kitty, SwayNC, or layout-switch bindings remain")
     if not settings_ok:
         failed = True
         print("FAIL: required exact-name HDMI-A-2/eDP-1 output rules missing")
@@ -85,15 +103,26 @@ def main() -> int:
                 generated.unlink()
                 absent_valid, absent_output = parser_check(config)
                 launch = (root / "config/mango/launch.conf").read_text()
+                cli = str(root / "config/mango/cli/mango")
+                launch_ok = "bind=SUPER,Return," not in launch
+                launch_ok &= "switch_layout" not in launch
+                launch_ok &= f"bind=SUPER,w,spawn_shell,exec {cli} wallpaper pick" in launch
+                launch_ok &= f"bind=SUPER,t,spawn_shell,exec {cli} theme pick" in launch
                 if profile == "coexist":
-                    launch_ok = "rofi -config" in launch and "kitty --config" in launch
+                    launch_ok &= "bind=SUPER,q,spawn_shell,exec kitty --config" in launch
                     launch_ok &= str(root / "config/rofi/mango.rasi") in launch
                     launch_ok &= str(root / "config/kitty/mango.conf") in launch
+                    launch_ok &= "bind=SUPER,n," not in launch
+                    launch_ok &= "swaync-client" not in launch
+                    launch_ok &= "exec_once=swaync" not in launch
                 else:
-                    launch_ok = "spawn,rofi -show drun" in launch and "spawn,kitty" in launch
+                    launch_ok &= "bind=SUPER,q,spawn,kitty" in launch
+                    launch_ok &= "spawn,rofi -show drun" in launch
+                    launch_ok &= "bind=SUPER,n,spawn,swaync-client --toggle-panel" in launch
+                    launch_ok &= launch.count("exec_once=swaync") == 1
                     launch_ok &= "--config" not in launch and "-config" not in launch
-                if present_valid and absent_valid and launch_ok and binding_ok and settings_ok and controls_ok:
-                    print(f"PASS {profile}: import chain parses with generated palette present and absent, output rules, workspace and window controls, launch rendering")
+                if present_valid and absent_valid and launch_ok and binding_ok and settings_ok and controls_ok and bindings_clean:
+                    print(f"PASS {profile}: import chain parses with generated palette present and absent, output rules, workspace and window controls, final launch bindings")
                 else:
                     failed = True
                     print(f"FAIL {profile}: parser or launch rendering")
