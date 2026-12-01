@@ -57,6 +57,8 @@ class BackupCommandTests(unittest.TestCase):
         self.git("push", "-q", "-u", "origin", "main", cwd=seed)
         clone = self.base / "clone"
         self.git("clone", "-q", "-b", "main", str(remote), str(clone), cwd=self.base)
+        self.git("config", "user.email", "backup@test.invalid", cwd=clone)
+        self.git("config", "user.name", "Backup Test", cwd=clone)
         return remote, seed, clone
 
     def run_backup(self, *args: str, repo: Path | None = None, config_home: Path | None = None):
@@ -112,6 +114,8 @@ class BackupCommandTests(unittest.TestCase):
             "fastfetch/config.jsonc": "{}\n",
             "mpv/mpv.conf": "vo=gpu\n",
             "colorschemes/mono.json": "{}\n",
+            "fish/config.fish": "set -gx EDITOR nvim\n",
+            "fish/conf.d/termplay.env.fish": "source \"$HOME/.cargo/env.fish\"\n",
         }
         for relative, text in expected.items():
             self.write_config(relative, text)
@@ -192,6 +196,190 @@ class BackupCommandTests(unittest.TestCase):
         self.assertEqual(self.snapshot("kitty/real.conf").read_text(), "real\n")
         self.assertFalse(os.path.lexists(self.snapshot("kitty/external.conf")))
         self.assertNotIn("do not copy", "".join(p.read_text(errors="ignore") for p in (self.repo / "backups").rglob("*") if p.is_file()))
+
+    def test_fish_live_config_is_included(self) -> None:
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+        result = self.run_backup()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.snapshot("fish/config.fish").read_text(), "set -gx EDITOR nvim\n")
+
+    def test_publish_commits_only_snapshot_and_pushes(self) -> None:
+        remote, _seed, clone = self.make_remote_clone()
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+        before = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+
+        result = self.run_backup("--publish", repo=clone)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        local_head = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+        remote_head = self.git(
+            "--git-dir", str(remote), "rev-parse", "refs/heads/main", cwd=self.base
+        ).stdout.strip()
+        self.assertNotEqual(local_head, before)
+        self.assertEqual(remote_head, local_head)
+        self.assertTrue((clone / "backups/live-config/.config/fish/config.fish").is_file())
+        changed = self.git(
+            "show", "--pretty=", "--name-only", local_head, cwd=clone
+        ).stdout.splitlines()
+        self.assertTrue(changed)
+        for path in changed:
+            self.assertTrue(path.startswith("backups/live-config/"), path)
+        self.assertEqual(self.git("status", "--porcelain", cwd=clone).stdout, "")
+
+    def test_publish_with_no_sources_reports_no_snapshot_changes(self) -> None:
+        _remote, _seed, clone = self.make_remote_clone()
+        empty = self.base / "empty-config"
+        empty.mkdir()
+        head_before = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+
+        result = self.run_backup("--publish", "--config-home", str(empty), repo=clone)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("No snapshot changes to commit", result.stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), head_before)
+        self.assertEqual(self.git("status", "--porcelain", cwd=clone).stdout, "")
+
+    def test_publish_dry_run_does_not_fetch_commit_or_push(self) -> None:
+        remote, _seed, clone = self.make_remote_clone()
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+        head_before = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+        remote_before = self.git(
+            "--git-dir", str(remote), "rev-parse", "refs/heads/main", cwd=self.base
+        ).stdout.strip()
+
+        result = self.run_backup("--publish", "--dry-run", repo=clone)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Dry run: skipping fetch/pull, commit, and push", result.stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), head_before)
+        self.assertEqual(
+            self.git("--git-dir", str(remote), "rev-parse", "refs/heads/main", cwd=self.base).stdout.strip(),
+            remote_before,
+        )
+        self.assertFalse((clone / "backups").exists())
+
+    def test_publish_stops_on_unrelated_dirty_or_staged_changes(self) -> None:
+        _remote, _seed, clone = self.make_remote_clone()
+        (clone / "README").write_text("local edit\n")
+        head_before = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+        dirty = self.run_backup("--publish", repo=clone)
+        self.assertNotEqual(dirty.returncode, 0)
+        self.assertIn("outside backups/live-config", dirty.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), head_before)
+        self.assertFalse((clone / "backups").exists())
+
+        (clone / "untracked.txt").write_text("untracked\n")
+        untracked = self.run_backup("--publish", repo=clone)
+        self.assertNotEqual(untracked.returncode, 0)
+        self.assertIn("untracked.txt", untracked.stderr)
+        self.assertFalse((clone / "backups").exists())
+
+        self.git("add", "README", cwd=clone)
+        staged = self.run_backup("--publish", repo=clone)
+        self.assertNotEqual(staged.returncode, 0)
+        self.assertIn("staged changes", staged.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), head_before)
+        self.assertFalse((clone / "backups").exists())
+
+    def test_publish_stops_on_divergence(self) -> None:
+        _remote, seed, clone = self.make_remote_clone()
+        (seed / "remote-only.txt").write_text("remote\n")
+        self.git("add", "remote-only.txt", cwd=seed)
+        self.git("commit", "-qm", "remote advance", cwd=seed)
+        self.git("push", "-q", "origin", "main", cwd=seed)
+        (clone / "local-only.txt").write_text("local\n")
+        self.git("add", "local-only.txt", cwd=clone)
+        self.git("commit", "-qm", "local advance", cwd=clone)
+        head_before = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+
+        result = self.run_backup("--publish", repo=clone)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("diverged", result.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), head_before)
+        self.assertFalse((clone / "backups").exists())
+
+    def test_publish_stops_without_upstream_or_on_detached_head(self) -> None:
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+        no_upstream = self.run_backup("--publish")
+        self.assertNotEqual(no_upstream.returncode, 0)
+        self.assertIn("no configured upstream", no_upstream.stderr)
+        self.assertFalse((self.repo / "backups").exists())
+
+        _remote, _seed, clone = self.make_remote_clone()
+        self.git("checkout", "--detach", "-q", cwd=clone)
+        detached = self.run_backup("--publish", repo=clone)
+        self.assertNotEqual(detached.returncode, 0)
+        self.assertIn("checked-out branch", detached.stderr)
+        self.assertFalse((clone / "backups").exists())
+
+    def test_publish_preserves_local_commit_when_push_fails(self) -> None:
+        _remote, _seed, clone = self.make_remote_clone()
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+        self.git("remote", "set-url", "origin", str(self.base / "missing.git"), cwd=clone)
+
+        result = self.run_backup("--publish", "--no-pull", repo=clone)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("git push failed", result.stderr)
+        head = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+        self.assertTrue((clone / "backups/live-config/.config/fish/config.fish").is_file())
+        changed = self.git("show", "--pretty=", "--name-only", head, cwd=clone).stdout.splitlines()
+        self.assertEqual(changed, ["backups/live-config/.config/fish/config.fish"])
+        self.assertEqual(self.git("status", "--porcelain", cwd=clone).stdout, "")
+
+        self.git("remote", "set-url", "origin", str(_remote), cwd=clone)
+        retry = self.run_backup("--publish", repo=clone)
+        self.assertEqual(retry.returncode, 0, retry.stdout + retry.stderr)
+        self.assertEqual(
+            self.git("--git-dir", str(_remote), "rev-parse", "refs/heads/main", cwd=self.base).stdout.strip(),
+            head,
+        )
+        self.assertIn("Backup published successfully", retry.stdout)
+
+    def test_publish_pushes_only_the_current_branch(self) -> None:
+        remote, _seed, clone = self.make_remote_clone()
+        self.git("checkout", "-qb", "other", cwd=clone)
+        (clone / "other-only.txt").write_text("other\n")
+        self.git("add", "other-only.txt", cwd=clone)
+        self.git("commit", "-qm", "other branch work", cwd=clone)
+        self.git("checkout", "-q", "main", cwd=clone)
+        self.git("config", "push.default", "matching", cwd=clone)
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+
+        result = self.run_backup("--publish", repo=clone)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotEqual(
+            self.git(
+                "--git-dir", str(remote), "show-ref", "--verify", "--quiet",
+                "refs/heads/other", cwd=self.base, check=False
+            ).returncode,
+            0,
+        )
+        self.assertTrue((clone / "backups/live-config/.config/fish/config.fish").is_file())
+
+    def test_publish_fast_forwards_before_snapshot(self) -> None:
+        _remote, seed, clone = self.make_remote_clone()
+        (seed / "remote-only.txt").write_text("remote\n")
+        self.git("add", "remote-only.txt", cwd=seed)
+        self.git("commit", "-qm", "remote advance", cwd=seed)
+        self.git("push", "-q", "origin", "main", cwd=seed)
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+
+        result = self.run_backup("--publish", repo=clone)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue((clone / "remote-only.txt").is_file())
+        self.assertTrue((clone / "backups/live-config/.config/fish/config.fish").is_file())
+        self.assertEqual(self.git("status", "--porcelain", cwd=clone).stdout, "")
+
+    def test_publish_refuses_unpushed_non_backup_commit(self) -> None:
+        _remote, _seed, clone = self.make_remote_clone()
+        (clone / "local-only.txt").write_text("local\n")
+        self.git("add", "local-only.txt", cwd=clone)
+        self.git("commit", "-qm", "local work", cwd=clone)
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+        head_before = self.git("rev-parse", "HEAD", cwd=clone).stdout.strip()
+
+        result = self.run_backup("--publish", repo=clone)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("non-backup paths", result.stderr)
+        self.assertEqual(self.git("rev-parse", "HEAD", cwd=clone).stdout.strip(), head_before)
+        self.assertFalse((clone / "backups").exists())
 
     def test_dry_run_writes_nothing(self) -> None:
         self.write_config("kitty/kitty.conf", "v1\n")

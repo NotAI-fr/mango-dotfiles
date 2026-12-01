@@ -48,6 +48,8 @@ COEXIST_TREE = {
     "swaync/generated/colors.css",
     "mango/cli/night-light",
     "mango/cli/mango",
+    "mango/cli/backup",
+    "mango/cli/foldersync",
     "mango/cli/lib/__init__.py",
     "mango/cli/lib/config.py",
     "mango/cli/lib/theme.py",
@@ -64,6 +66,10 @@ COEXIST_TREE = {
     "mango/cli/themes/templates/apps/kitty/colors.conf.in",
     "mango/cli/themes/templates/apps/swaync/colors.css.in",
     "mango/scripts/weather-tui.sh",
+    "fish/config.fish",
+    "fish/conf.d/mango-abbreviations.fish",
+    "fish/functions/backup.fish",
+    "fish/functions/p.fish",
 }
 STANDALONE_TREE = {
     "mango/config.conf",
@@ -89,6 +95,8 @@ STANDALONE_TREE = {
     "swaync/generated/colors.css",
     "mango/cli/night-light",
     "mango/cli/mango",
+    "mango/cli/backup",
+    "mango/cli/foldersync",
     "mango/cli/lib/__init__.py",
     "mango/cli/lib/config.py",
     "mango/cli/lib/theme.py",
@@ -105,6 +113,10 @@ STANDALONE_TREE = {
     "mango/cli/themes/templates/apps/kitty/colors.conf.in",
     "mango/cli/themes/templates/apps/swaync/colors.css.in",
     "mango/scripts/weather-tui.sh",
+    "fish/config.fish",
+    "fish/conf.d/mango-abbreviations.fish",
+    "fish/functions/backup.fish",
+    "fish/functions/p.fish",
 }
 
 
@@ -132,7 +144,7 @@ class ManifestTests(unittest.TestCase):
         for obsolete in ("ownership_records", "backup_root", "operations"):
             self.assertNotIn(obsolete, self.manifest)
         entries = self.manifest["entries"]
-        self.assertEqual(len(entries), 38)
+        self.assertEqual(len(entries), 44)
         expected_ids = {
             "mango-main-config", "mango-settings", "mango-layout", "mango-keybinds",
             "mango-profile-launch-include", "mango-generated-colors",
@@ -145,6 +157,7 @@ class ManifestTests(unittest.TestCase):
             "mango-night-light-helper",
             "mango-cli", "mango-cli-lib-init", "mango-cli-config", "mango-cli-theme",
             "mango-cli-theme-switcher", "mango-cli-manifest",
+            "mango-cli-backup", "mango-cli-foldersync",
             "mango-cli-wallpaper", "mango-cli-wallpaper-menu",
             "rofi-wallpaper-picker",
             "mango-cli-palette-monochrome", "mango-cli-palette-catppuccin",
@@ -152,6 +165,8 @@ class ManifestTests(unittest.TestCase):
             "mango-cli-template-mango", "mango-cli-template-waybar",
             "mango-cli-template-rofi", "mango-cli-template-kitty",
             "mango-cli-template-swaync",
+            "fish-config", "fish-abbreviations", "fish-backup-function",
+            "fish-package-cache-function",
         }
         self.assertEqual({entry["id"] for entry in entries}, expected_ids)
         for entry in entries:

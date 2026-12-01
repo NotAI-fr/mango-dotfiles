@@ -227,6 +227,22 @@ entries:
       coexist: xdg_config://mango/cli/mango
       standalone: xdg_config://mango/cli/mango
 
+  - id: mango-cli-backup
+    source: scripts/backup
+    file_type: maintained
+    expected_permissions: "0755"
+    profiles:
+      coexist: xdg_config://mango/cli/backup
+      standalone: xdg_config://mango/cli/backup
+
+  - id: mango-cli-foldersync
+    source: scripts/foldersync
+    file_type: maintained
+    expected_permissions: "0755"
+    profiles:
+      coexist: xdg_config://mango/cli/foldersync
+      standalone: xdg_config://mango/cli/foldersync
+
   - id: mango-cli-lib-init
     source: scripts/lib/__init__.py
     file_type: maintained
@@ -366,6 +382,38 @@ entries:
     profiles:
       coexist: xdg_config://mango/scripts/weather-tui.sh
       standalone: xdg_config://mango/scripts/weather-tui.sh
+
+  - id: fish-config
+    source: config/fish/config.fish
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://fish/config.fish
+      standalone: xdg_config://fish/config.fish
+
+  - id: fish-abbreviations
+    source: config/fish/conf.d/mango-abbreviations.fish
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://fish/conf.d/mango-abbreviations.fish
+      standalone: xdg_config://fish/conf.d/mango-abbreviations.fish
+
+  - id: fish-backup-function
+    source: config/fish/functions/backup.fish
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://fish/functions/backup.fish
+      standalone: xdg_config://fish/functions/backup.fish
+
+  - id: fish-package-cache-function
+    source: config/fish/functions/p.fish
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://fish/functions/p.fish
+      standalone: xdg_config://fish/functions/p.fish
 
 protected_destination_namespaces:
   - xdg_config://i3
