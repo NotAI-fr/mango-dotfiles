@@ -169,7 +169,9 @@ mango theme set Material-You
 mango theme pick
 ```
 
-Until the planned Fish `PATH` change lands, invoke the installed command
+The installed Fish configuration prepends `~/.config/mango/cli` when it
+exists, so the interactive `mango` command resolves to the CLI. If the Fish
+configuration has not been installed yet, invoke the installed command
 directly:
 
 ```sh

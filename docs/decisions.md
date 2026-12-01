@@ -132,16 +132,24 @@ chains. Super+Tab uses this native workspace overview, including empty tags.
 Selection and dragging still require graphical session verification. The
 ordinary `enteroverview` is not a substitute.
 
-## D014 — Live snapshots use a manual rsync backup
+## D014 — Live snapshots use rsync, with opt-in publish
 
 `scripts/backup` mirrors an explicit allowlist of live application config
-directories into `backups/live-config/.config/` for the user to review and
-commit. It is separate from the installer and is never an installation source.
+directories, including Fish, into `backups/live-config/.config/`. It is
+separate from the installer and is never an installation source. The installer
+copies the maintained source to `~/.config/mango/cli/backup`; runtime commands
+invoke that installed helper, never the checkout.
+
 Each application uses `rsync --archive --delete` confined to that application's
 directory below the snapshot root; missing sources are skipped without deleting
-their snapshots. The command performs no automatic commit, push, staging, or
-scheduled work and keeps no index, log, or state. Its scoped deletion is the
-only recursive mirroring in the repository.
+their snapshots. Snapshot-only mode stages and commits nothing. `--publish`
+enables a strict workflow: it refuses a detached HEAD, missing upstream,
+staged changes, unrelated dirty files, divergence, or unpushed non-backup
+commits; fast-forwards only when safe; stages only the snapshot; commits; and
+pushes the current branch without force. A failed push preserves the local
+commit. `--dry-run` never pulls, writes, commits, or pushes. No scheduled
+work, index, log, or state directory is kept. Its scoped deletion is the only
+recursive mirroring in the repository.
 
 ## D015 — Wallpaper history is separate from theme selection
 

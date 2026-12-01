@@ -8,8 +8,9 @@ The core Mango compositor configuration and Waybar's Minimal/Floating source
 configurations are implemented. Mango autostarts one Minimal Waybar instance.
 The canonical theme system supports Monochrome, Catppuccin Mocha, Gruvbox Dark,
 and Material You through one validated palette schema and one app renderer. The
-current installer integrates Mango, Waybar, SwayNC, Rofi, and Kitty. SwayNC
-starts only in standalone; coexist remains Dunst-only. Templates for wlogout,
+current installer integrates Mango, Waybar, SwayNC, Rofi, and Kitty, plus
+the maintained Fish files and runtime helpers. SwayNC starts only in
+standalone; coexist remains Dunst-only. Templates for wlogout,
 Luciole, and rmpc remain in the repository for later work and are not
 installed or rendered yet. No files have been installed to live XDG
 locations, and no packages or desktop services have been changed.
@@ -20,11 +21,12 @@ locations, and no packages or desktop services have been changed.
 - `config/mango/` — maintained Mango configuration and launch template.
 - `config/waybar/` — shared Waybar modules, two profile-rendered layout entry
   points, and common CSS.
+- `config/fish/` — maintained Fish startup, abbreviations, and user functions.
 - `themes/palettes/` and `themes/templates/apps/` — static canonical palettes
   and the single application adapter tree.
-- `scripts/` — the one-time installer, `backup` utility, validators, the
-  installed `mango` command and runtime sources, and the developer
-  `mango-theme.py` CLI.
+- `scripts/` — the one-time installer, `backup` and `foldersync`
+  utilities, validators, the installed `mango` command and runtime sources,
+  and the developer `mango-theme.py` CLI.
 - `tests/` — non-destructive checks using temporary roots.
 - `docs/` — architecture, decisions, and research/verification notes.
 - `AGENTS.md` — repository safety and workflow requirements.
@@ -73,7 +75,8 @@ The installer also copies the self-contained theme command to
 and the five templates it uses. It does not execute from this Git checkout and
 does not use `~/.local/bin` or `~/.local/share`.
 
-Once `~/.config/mango/cli` is on `PATH`:
+The installed Fish configuration puts `~/.config/mango/cli` first on
+`PATH` when that directory exists. Once it is on `PATH`:
 
 ```sh
 mango theme list
@@ -84,15 +87,48 @@ mango theme set Material-You
 mango theme pick
 ```
 
-Until the planned Fish `PATH` change, invoke the installed path directly:
-`~/.config/mango/cli/mango theme ...`. `theme set` uses the profile in
-`theme.toml`, renders every application color file, and updates the selection
-last. `theme pick` uses the profile's Mango Rofi configuration. Material You
-uses the wallpaper path stored in `theme.toml`, falling back to the wallpaper
+If the Fish configuration has not been installed yet, invoke the installed
+path directly: `~/.config/mango/cli/mango theme ...`. `theme set` uses the
+profile in `theme.toml`, renders every application color file, and updates the
+selection last. `theme pick` uses the profile's Mango Rofi configuration.
+Material You uses the wallpaper path stored in `theme.toml`, falling back to
+the wallpaper
 manager's current image, and reports an error if neither records one, the
 image is missing, or Matugen is unavailable. The installed `mango`
 command shares its name with the MangoWC executable; keep session startup on the
 packaged compositor path.
+
+## Fish shell
+
+Fish is the maintained interactive shell. The installer copies
+`config/fish/config.fish`, `conf.d/mango-abbreviations.fish`, and the
+`backup` and `p` functions into `~/.config/fish`. It does not remove or
+replace existing Fish files, so a user-owned `conf.d/termplay.env.fish` keeps
+working. Zsh is deliberately left installed and configured as a rollback; the
+installer does not set the login shell or run `chsh`.
+
+Fish provides autosuggestions, syntax highlighting, and menu completions
+natively, including the packaged `paru` completion. Startup uses the normal
+Starship and Zoxide initialisers when those commands exist. History is saved
+immediately and shared across sessions using Fish's native history behaviour.
+
+The installed abbreviations are `s` → `paru -S`, `ss` → `paru -Ss`,
+`syu` → `paru -Syu`, `r` → `paru -Rs`, `f` → `fastfetch`, and
+`c` → `clear`. `p` previews `paccache -d -k 3` for currently installed
+packages, asks for confirmation, and only then removes cached versions. The
+`backup` function uses the installed helper as described below. The old
+`fwg`, `cs`, and `t` commands, Powerlevel10k, and Zsh plugin machinery are
+not carried over.
+
+The maintained `foldersync` script is installed as
+`~/.config/mango/cli/foldersync`, so it is available as `foldersync` through
+the same PATH entry. Its dry run, checksum verification, and delete
+confirmation are unchanged.
+
+The interactive `mango` command and the packaged MangoWC compositor share a
+name. The Fish PATH entry deliberately makes `mango theme` and
+`mango wallpaper` resolve to the installed CLI; session startup continues to
+use the packaged compositor path.
 
 ## Wallpaper manager
 
@@ -133,27 +169,26 @@ the full command, state, cache, and failure behavior.
 
 ## Live configuration backup
 
-The separate `scripts/backup` command mirrors selected live configurations into
-`backups/live-config/.config/` for review and manual commit. It uses scoped
-rsync deletion, skips missing sources, rejects unsafe destinations, and never
-commits or pushes:
+The installer copies `scripts/backup` to
+`~/.config/mango/cli/backup`; the Fish `backup` function invokes that
+installed copy with `--publish`. It never runs the script from this checkout.
+With `--publish` (supplied by the Fish function), the helper mirrors selected
+live configurations, including Fish, into `backups/live-config/.config/`,
+stages only that snapshot, commits it, and pushes the current branch to its
+configured upstream. It uses scoped rsync deletion, skips missing sources,
+rejects unsafe destinations, fast-forwards safely when appropriate, and
+refuses to publish unrelated work:
 
 ```sh
-scripts/backup --dry-run
-scripts/backup
+backup
+~/.config/mango/cli/backup --dry-run
+~/.config/mango/cli/backup --publish
 ```
 
-Add this function to your own shell startup file to use the plain `backup`
-command (the live shell configuration is not modified by this repository):
-
-```zsh
-backup() {
-  "$HOME/mango-dotfiles/scripts/backup" "$@"
-}
-```
-
-See [the backup guide](docs/backup.md) for the exact application allowlist,
-exclusions, Git pull behaviour, and safety rules.
+Without `--publish`, the helper only writes the snapshot and prints status. It
+never force-pushes, never switches branches, and keeps a local commit if the
+push fails. See [the backup guide](docs/backup.md) for the exact allowlist,
+exclusions, Git preflight, and safety rules.
 
 See [the architecture](docs/architecture.md) and
 [the decisions log](docs/decisions.md).

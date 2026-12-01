@@ -138,8 +138,9 @@ store only references. The theme runtime remains in this Git repository.
 
 ## Current milestone and sequence
 
-Current milestone: Task 006E, the live-configuration backup command. Mango
-sources live under `config/mango/`; Waybar sources live under `config/waybar/`;
+Current milestone: post-006E Fish shell migration, with the live-configuration
+backup command and installed runtime helpers in place. Mango sources live
+under `config/mango/`; Waybar sources live under `config/waybar/`;
 manifests remain authoritative in `profiles/`. Mango starts the Minimal Waybar
 once per session. Floating is an alternate entry point selected manually. The
 installer and developer theme renderer run directly from this repository; no
@@ -172,8 +173,11 @@ runtime into `~/.config/mango/cli`; theme output covers Mango, Waybar, Rofi,
 Kitty, and SwayNC. There is no installer
 state, ownership index, transaction, or rollback command. Task 006E adds the
 separate `scripts/backup` mirror for selected live configurations under
-`backups/live-config/.config/`; it is not part of installation and does not
-stage, commit, or push snapshots.
+`backups/live-config/.config/`; it is not part of installation. Snapshot-only
+mode does not stage, commit, or push; the opt-in `--publish` path uses strict
+preflight checks and only publishes the snapshot. The Fish migration installs
+the maintained shell files and the backup helper under `~/.config/fish` and
+`~/.config/mango/cli`.
 
 Remaining milestones must verify portal priorities, notification-provider
 activation/switching, rmpc theme
