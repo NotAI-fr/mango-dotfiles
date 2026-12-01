@@ -1,5 +1,8 @@
 # MangoWC Fish startup. Keep this file small; reusable commands live in
-# functions/ and simple aliases in conf.d/mango-abbreviations.fish.
+# functions/ and simple shortcuts in conf.d/mango-shortcuts.fish.
+
+# Disable Fish's default welcome greeting.
+set -g fish_greeting
 
 # Cargo may already be initialized by conf.d/termplay.env.fish, which Fish
 # sources before this file. Only fall back when Cargo is not on PATH yet.

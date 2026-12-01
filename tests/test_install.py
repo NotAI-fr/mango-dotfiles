@@ -67,7 +67,7 @@ COEXIST_TREE = {
     "mango/cli/themes/templates/apps/swaync/colors.css.in",
     "mango/scripts/weather-tui.sh",
     "fish/config.fish",
-    "fish/conf.d/mango-abbreviations.fish",
+    "fish/conf.d/mango-shortcuts.fish",
     "fish/functions/backup.fish",
     "fish/functions/p.fish",
 }
@@ -114,7 +114,7 @@ STANDALONE_TREE = {
     "mango/cli/themes/templates/apps/swaync/colors.css.in",
     "mango/scripts/weather-tui.sh",
     "fish/config.fish",
-    "fish/conf.d/mango-abbreviations.fish",
+    "fish/conf.d/mango-shortcuts.fish",
     "fish/functions/backup.fish",
     "fish/functions/p.fish",
 }
@@ -165,7 +165,7 @@ class ManifestTests(unittest.TestCase):
             "mango-cli-template-mango", "mango-cli-template-waybar",
             "mango-cli-template-rofi", "mango-cli-template-kitty",
             "mango-cli-template-swaync",
-            "fish-config", "fish-abbreviations", "fish-backup-function",
+            "fish-config", "fish-shortcuts", "fish-backup-function",
             "fish-package-cache-function",
         }
         self.assertEqual({entry["id"] for entry in entries}, expected_ids)

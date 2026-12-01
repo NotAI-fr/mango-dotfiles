@@ -391,13 +391,13 @@ entries:
       coexist: xdg_config://fish/config.fish
       standalone: xdg_config://fish/config.fish
 
-  - id: fish-abbreviations
-    source: config/fish/conf.d/mango-abbreviations.fish
+  - id: fish-shortcuts
+    source: config/fish/conf.d/mango-shortcuts.fish
     file_type: maintained
     expected_permissions: "0644"
     profiles:
-      coexist: xdg_config://fish/conf.d/mango-abbreviations.fish
-      standalone: xdg_config://fish/conf.d/mango-abbreviations.fish
+      coexist: xdg_config://fish/conf.d/mango-shortcuts.fish
+      standalone: xdg_config://fish/conf.d/mango-shortcuts.fish
 
   - id: fish-backup-function
     source: config/fish/functions/backup.fish

@@ -69,7 +69,7 @@ class FishStartupTests(unittest.TestCase):
             capture_output=True,
         )
 
-    def test_startup_path_abbreviations_functions_and_native_completions(self) -> None:
+    def test_startup_path_shortcuts_functions_and_native_completions(self) -> None:
         script = r'''
 set -l mc 0
 set -l lc 0
@@ -84,6 +84,7 @@ end
 printf 'first=%s\n' "$PATH[1]"
 printf 'mango=%s local=%s\n' $mc $lc
 for name in s ss syu r f c
+    functions -q $name; and printf 'function-%s=yes\n' $name; or printf 'function-%s=no\n' $name
     abbr --query $name; and printf 'abbr-%s=yes\n' $name; or printf 'abbr-%s=no\n' $name
 end
 functions -q backup; and echo backup=yes; or echo backup=no
@@ -95,7 +96,8 @@ complete -C 'paru -' | count | string replace -r '^' 'paru-completions='
         self.assertIn(f"first={self.config}/mango/cli", result.stdout)
         self.assertIn("mango=1 local=1", result.stdout)
         for name in ("s", "ss", "syu", "r", "f", "c"):
-            self.assertIn(f"abbr-{name}=yes", result.stdout)
+            self.assertIn(f"function-{name}=yes", result.stdout)
+            self.assertIn(f"abbr-{name}=no", result.stdout)
         self.assertIn("backup=yes", result.stdout)
         self.assertIn("p=yes", result.stdout)
         completion_line = next(
@@ -103,21 +105,53 @@ complete -C 'paru -' | count | string replace -r '^' 'paru-completions='
         )
         self.assertGreater(int(completion_line.split("=", 1)[1]), 0)
 
-        abbreviation_output = self.run_fish("abbr --show").stdout
-        for definition in (
-            "abbr -a -- s 'paru -S'",
-            "abbr -a -- ss 'paru -Ss'",
-            "abbr -a -- syu 'paru -Syu'",
-            "abbr -a -- r 'paru -Rs'",
-            "abbr -a -- f fastfetch",
-            "abbr -a -- c clear",
-        ):
-            self.assertIn(definition, abbreviation_output)
-
         if STARSHIP:
             self.assertIn("prompt=yes", self.run_fish("functions -q fish_prompt; and echo prompt=yes; or echo prompt=no").stdout)
         if ZOXIDE:
             self.assertIn("z=yes", self.run_fish("functions -q z; and echo z=yes; or echo z=no").stdout)
+
+    def test_default_greeting_is_disabled(self) -> None:
+        result = self.run_fish("printf 'greeting-count=%s\n' (count $fish_greeting)")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("greeting-count=0", result.stdout)
+
+    def test_shortcut_functions_forward_arguments(self) -> None:
+        bin_dir = self.base / "shortcut-bin"
+        bin_dir.mkdir()
+        log = self.base / "shortcut.log"
+        for command in ("paru", "fastfetch", "clear"):
+            executable = bin_dir / command
+            executable.write_text(
+                "#!/bin/sh\n"
+                'printf \'cmd=%s\\n\' "${0##*/}" >> "$SHORTCUT_LOG"\n'
+                'printf \'<%s>\\n\' "$@" >> "$SHORTCUT_LOG"\n'
+            )
+            executable.chmod(0o755)
+        env = dict(self.env)
+        env["PATH"] = f"{bin_dir}:{env['PATH']}"
+        env["SHORTCUT_LOG"] = str(log)
+
+        result = self.run_fish(
+            "f --format json 'two words'\n"
+            "s pkg-a 'two words'\n"
+            "ss 'query words'\n"
+            "syu upgrade-arg\n"
+            "r pkg-b 'two words'\n"
+            "c -x\n",
+            env=env,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            log.read_text().splitlines(),
+            [
+                "cmd=fastfetch", "<--format>", "<json>", "<two words>",
+                "cmd=paru", "<-S>", "<pkg-a>", "<two words>",
+                "cmd=paru", "<-Ss>", "<query words>",
+                "cmd=paru", "<-Syu>", "<upgrade-arg>",
+                "cmd=paru", "<-Rs>", "<pkg-b>", "<two words>",
+                "cmd=clear", "<-x>",
+            ],
+        )
 
     def test_custom_xdg_config_home_is_respected(self) -> None:
         custom = self.base / "custom-config"
@@ -287,9 +321,9 @@ class FishRepositoryTests(unittest.TestCase):
         entries = {entry["id"]: entry for entry in manifest["entries"]}
         expected = {
             "fish-config": ("config/fish/config.fish", "xdg_config://fish/config.fish", "0644"),
-            "fish-abbreviations": (
-                "config/fish/conf.d/mango-abbreviations.fish",
-                "xdg_config://fish/conf.d/mango-abbreviations.fish",
+            "fish-shortcuts": (
+                "config/fish/conf.d/mango-shortcuts.fish",
+                "xdg_config://fish/conf.d/mango-shortcuts.fish",
                 "0644",
             ),
             "fish-backup-function": (

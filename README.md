@@ -21,7 +21,7 @@ locations, and no packages or desktop services have been changed.
 - `config/mango/` — maintained Mango configuration and launch template.
 - `config/waybar/` — shared Waybar modules, two profile-rendered layout entry
   points, and common CSS.
-- `config/fish/` — maintained Fish startup, abbreviations, and user functions.
+- `config/fish/` — maintained Fish startup, shortcuts, and user functions.
 - `themes/palettes/` and `themes/templates/apps/` — static canonical palettes
   and the single application adapter tree.
 - `scripts/` — the one-time installer, `backup` and `foldersync`
@@ -101,7 +101,7 @@ packaged compositor path.
 ## Fish shell
 
 Fish is the maintained interactive shell. The installer copies
-`config/fish/config.fish`, `conf.d/mango-abbreviations.fish`, and the
+`config/fish/config.fish`, `conf.d/mango-shortcuts.fish`, and the
 `backup` and `p` functions into `~/.config/fish`. It does not remove or
 replace existing Fish files, so a user-owned `conf.d/termplay.env.fish` keeps
 working. Zsh is deliberately left installed and configured as a rollback; the
@@ -112,11 +112,14 @@ natively, including the packaged `paru` completion. Startup uses the normal
 Starship and Zoxide initialisers when those commands exist. History is saved
 immediately and shared across sessions using Fish's native history behaviour.
 
-The installed abbreviations are `s` → `paru -S`, `ss` → `paru -Ss`,
-`syu` → `paru -Syu`, `r` → `paru -Rs`, `f` → `fastfetch`, and
-`c` → `clear`. `p` previews `paccache -d -k 3` for currently installed
-packages, asks for confirmation, and only then removes cached versions. The
-`backup` function uses the installed helper as described below. The old
+Fish's default welcome greeting is disabled. The installed shortcuts are
+`s` → `paru -S`, `ss` → `paru -Ss`, `syu` → `paru -Syu`, `r` → `paru -Rs`,
+`f` → `fastfetch`, and `c` → `clear`. They are functions rather than
+abbreviations, so the typed shortcut stays in the command line and history
+while arguments are forwarded. `p` previews `paccache -d -k 3` for currently
+installed packages, asks for confirmation, and only then removes cached
+versions. The `backup` function uses the installed helper as described below.
+The old
 `fwg`, `cs`, and `t` commands, Powerlevel10k, and Zsh plugin machinery are
 not carried over.
 
