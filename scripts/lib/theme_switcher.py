@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import theme
+from . import wallpaper as wallpaper_state
 from .config import xdg_roots
 
 
@@ -108,8 +109,16 @@ def select_theme(
     if slug == "material_you":
         wallpaper_value = selection.get("wallpaper")
         if not wallpaper_value:
+            # A static theme records no wallpaper in theme.toml; fall back to the
+            # wallpaper manager's current selection rather than a second input.
+            try:
+                stored = wallpaper_state.current_wallpaper(env)
+            except wallpaper_state.WallpaperError as exc:
+                raise theme.ThemeError(f"cannot read wallpaper state: {exc}") from exc
+            wallpaper_value = str(stored) if stored is not None else None
+        if not wallpaper_value:
             raise theme.ThemeError(
-                "Material You requires a selected wallpaper; no wallpaper is recorded in theme.toml"
+                "Material You requires a selected wallpaper; none is recorded in theme.toml or wallpaper.toml"
             )
         wallpaper = Path(wallpaper_value)
     paths, selected_file = theme.apply_theme(slug, profile, wallpaper, env=env)

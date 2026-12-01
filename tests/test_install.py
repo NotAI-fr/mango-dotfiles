@@ -39,6 +39,7 @@ COEXIST_TREE = {
     "waybar/mango/generated/colors.css",
     "rofi/mango.rasi",
     "rofi/mango-generated/colors.rasi",
+    "rofi/mango-wallpaper.rasi",
     "kitty/mango.conf",
     "kitty/mango-base.conf",
     "kitty/mango-generated/colors.conf",
@@ -51,6 +52,8 @@ COEXIST_TREE = {
     "mango/cli/lib/config.py",
     "mango/cli/lib/theme.py",
     "mango/cli/lib/theme_switcher.py",
+    "mango/cli/lib/wallpaper.py",
+    "mango/cli/lib/wallpaper_menu.py",
     "mango/cli/profiles/deployment-map.yaml",
     "mango/cli/themes/palettes/monochrome.toml",
     "mango/cli/themes/palettes/catppuccin.toml",
@@ -77,6 +80,7 @@ STANDALONE_TREE = {
     "waybar/generated/colors.css",
     "rofi/config.rasi",
     "rofi/generated/colors.rasi",
+    "rofi/mango-wallpaper.rasi",
     "kitty/kitty.conf",
     "kitty/mango-base.conf",
     "kitty/generated/colors.conf",
@@ -89,6 +93,8 @@ STANDALONE_TREE = {
     "mango/cli/lib/config.py",
     "mango/cli/lib/theme.py",
     "mango/cli/lib/theme_switcher.py",
+    "mango/cli/lib/wallpaper.py",
+    "mango/cli/lib/wallpaper_menu.py",
     "mango/cli/profiles/deployment-map.yaml",
     "mango/cli/themes/palettes/monochrome.toml",
     "mango/cli/themes/palettes/catppuccin.toml",
@@ -122,10 +128,11 @@ class ManifestTests(unittest.TestCase):
     def test_manifest_is_a_simple_explicit_file_map(self):
         self.assertEqual(self.manifest["version"], 3)
         self.assertEqual(self.manifest["theme_selection"], "xdg_config://mango/theme.toml")
+        self.assertEqual(self.manifest["wallpaper_state"], "xdg_config://mango/wallpaper.toml")
         for obsolete in ("ownership_records", "backup_root", "operations"):
             self.assertNotIn(obsolete, self.manifest)
         entries = self.manifest["entries"]
-        self.assertEqual(len(entries), 35)
+        self.assertEqual(len(entries), 38)
         expected_ids = {
             "mango-main-config", "mango-settings", "mango-layout", "mango-keybinds",
             "mango-profile-launch-include", "mango-generated-colors",
@@ -138,6 +145,8 @@ class ManifestTests(unittest.TestCase):
             "mango-night-light-helper",
             "mango-cli", "mango-cli-lib-init", "mango-cli-config", "mango-cli-theme",
             "mango-cli-theme-switcher", "mango-cli-manifest",
+            "mango-cli-wallpaper", "mango-cli-wallpaper-menu",
+            "rofi-wallpaper-picker",
             "mango-cli-palette-monochrome", "mango-cli-palette-catppuccin",
             "mango-cli-palette-gruvbox",
             "mango-cli-template-mango", "mango-cli-template-waybar",

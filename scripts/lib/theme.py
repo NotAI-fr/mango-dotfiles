@@ -421,15 +421,20 @@ def plan_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=N
     return outputs, uris, selected_file, selection_text(theme, profile, wallpaper).encode()
 
 
-def apply_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=None, manifest: dict | None = None, dry_run=False) -> tuple[list[Path], Path]:
-    """Render, write, then update the ordinary theme preference file last."""
-    outputs, uris, selected_file, selection = plan_theme(
-        theme, profile, wallpaper, env=env, manifest=manifest
-    )
+def commit_plan(plan, *, env=None, manifest: dict | None = None, dry_run=False) -> list[Path]:
+    """Write a plan produced by plan_theme(); the selection file is written last."""
+    outputs, uris, selected_file, selection = plan
     paths = apply_outputs(outputs, uris=uris, env=env, dry_run=dry_run)
     if not dry_run:
         try:
             atomic_write(selected_file, selection, 0o644)
         except OSError as exc:
             raise ThemeError(f"cannot write theme selection {selected_file}: {exc}") from exc
-    return paths, selected_file
+    return paths
+
+
+def apply_theme(theme: str, profile: str, wallpaper: Path | None = None, *, env=None, manifest: dict | None = None, dry_run=False) -> tuple[list[Path], Path]:
+    """Render, write, then update the ordinary theme preference file last."""
+    plan = plan_theme(theme, profile, wallpaper, env=env, manifest=manifest)
+    paths = commit_plan(plan, env=env, manifest=manifest, dry_run=dry_run)
+    return paths, plan[2]

@@ -33,6 +33,7 @@ package_sources:
     cliphist: { repository: extra, purpose: clipboard-history }
     wl-clip-persist: { repository: extra, purpose: keep-selection-after-client-exit }
     swaybg: { repository: extra, purpose: low-dependency-wallpaper-setting }
+    imagemagick: { repository: extra, purpose: wallpaper-thumbnail-and-image-validation }
     grim: { repository: extra, purpose: screenshots }
     slurp: { repository: extra, purpose: region-selection-for-capture }
     wf-recorder: { repository: extra, purpose: Wayland-screen-recording }
@@ -123,6 +124,7 @@ groups:
       - wl-clip-persist
     wallpaper:
       - swaybg
+      - imagemagick
     screenshot_and_recording:
       - grim
       - slurp

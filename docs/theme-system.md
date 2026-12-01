@@ -143,7 +143,7 @@ self-contained runtime into `$XDG_CONFIG_HOME/mango/cli`:
 
 ```text
 ~/.config/mango/cli/mango
-~/.config/mango/cli/lib/{__init__,config,theme,theme_switcher}.py
+~/.config/mango/cli/lib/{__init__,config,theme,theme_switcher,wallpaper,wallpaper_menu}.py
 ~/.config/mango/cli/profiles/deployment-map.yaml
 ~/.config/mango/cli/themes/palettes/*.toml
 ~/.config/mango/cli/themes/templates/apps/{mango,waybar,rofi,kitty,swaync}/*.in
@@ -183,9 +183,17 @@ underscores are equivalent). It reads the profile from
 of a guess. The existing renderer writes every declared application color file
 and then updates `theme.toml` last. Static choices never invoke Matugen.
 Material You reads the wallpaper path already stored in `theme.toml` and calls
-the existing Matugen adapter with that image; if no wallpaper is recorded, the
-image is missing, or Matugen is unavailable or older than 4.2.0, the command
-exits with a useful error and leaves the selection unchanged.
+the existing Matugen adapter with that image. When `theme.toml` has no wallpaper
+key it falls back to the current image recorded by the wallpaper manager in
+`~/.config/mango/wallpaper.toml`, so a static-to-Material-You switch reuses the
+last applied image. If neither file records one, the image is missing, or
+Matugen is unavailable or older than 4.2.0, the command exits with a useful
+error and leaves the selection unchanged. Static selections never write a
+wallpaper key into `theme.toml`; wallpaper history stays in `wallpaper.toml`.
+
+The wallpaper manager (`mango wallpaper list|pick|set|random|restore`) is
+documented separately in [wallpaper.md](wallpaper.md). It uses its own Rofi
+entry point and shares this renderer rather than duplicating color logic.
 
 `mango theme pick` starts Rofi with the profile entrypoint that Mango already
 uses: `rofi/mango.rasi` in coexist and `rofi/config.rasi` in standalone. It

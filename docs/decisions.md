@@ -142,3 +142,21 @@ directory below the snapshot root; missing sources are skipped without deleting
 their snapshots. The command performs no automatic commit, push, staging, or
 scheduled work and keeps no index, log, or state. Its scoped deletion is the
 only recursive mirroring in the repository.
+
+## D015 — Wallpaper history is separate from theme selection
+
+The wallpaper manager treats `~/Pictures/wallpapers` as the only library. The
+legacy `~/Pictures/Walls` directory is never a fallback, never enumerated, and
+never modified. Current and previous images, favourites, and optional
+per-category positions live in `~/.config/mango/wallpaper.toml`, written
+atomically and validated on read. Keeping this history out of `theme.toml`
+preserves the rule that static theme selections never carry a wallpaper key;
+Material You falls back to the current wallpaper only when it needs one.
+
+Thumbnails are disposable, content-addressed cache entries under
+`$XDG_CACHE_HOME/mango/wallpapers/thumbnails`; there is no database, daemon, or
+background indexer. Applying an image uses one detached `swaybg` process with a
+recorded pid and log, never a supervisor or service, and replaces only known
+`swaybg` instances. Static themes apply the image without Matugen. Material You
+plans and renders all five outputs before starting `swaybg`, commits outputs and
+selection last, and restores the previous image if Matugen or rendering fails.

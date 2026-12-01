@@ -88,10 +88,48 @@ Until the planned Fish `PATH` change, invoke the installed path directly:
 `~/.config/mango/cli/mango theme ...`. `theme set` uses the profile in
 `theme.toml`, renders every application color file, and updates the selection
 last. `theme pick` uses the profile's Mango Rofi configuration. Material You
-uses the wallpaper path already stored in `theme.toml` and reports an error if
-no wallpaper, the image, or Matugen is unavailable. The installed `mango`
+uses the wallpaper path stored in `theme.toml`, falling back to the wallpaper
+manager's current image, and reports an error if neither records one, the
+image is missing, or Matugen is unavailable. The installed `mango`
 command shares its name with the MangoWC executable; keep session startup on the
 packaged compositor path.
+
+## Wallpaper manager
+
+The wallpaper manager browses the user-owned image library at
+`~/Pictures/wallpapers` and applies images through a single `swaybg`
+instance. It keeps the old two-stage category and thumbnail-grid picker but
+moves the grid into `rofi/mango-wallpaper.rasi`, leaving the application
+launcher untouched. The legacy `~/Pictures/Walls` directory is never read,
+renamed, or used as a fallback.
+
+```sh
+mango wallpaper list
+mango wallpaper pick
+mango wallpaper set PATH
+mango wallpaper random [CATEGORY]
+mango wallpaper restore
+```
+
+`list` prints sorted absolute paths; `pick` prints the applied path and treats
+cancellation as a successful no-op; `set` accepts absolute or library-relative
+paths and rejects traversal, symlink escapes, and undecodable images; `random`
+avoids the current image when possible; `restore` swaps current and previous
+and fails clearly when no previous image exists.
+
+History and favourites live in the ordinary `~/.config/mango/wallpaper.toml`,
+separate from `theme.toml`. Thumbnails are content-addressed and disposable
+under `$XDG_CACHE_HOME/mango/wallpapers/thumbnails`. A static theme applies the
+image and records state without touching Matugen or the generated palettes.
+Material You validates the image, runs the existing Matugen pipeline, renders
+all five application outputs, and updates the `wallpaper` key in `theme.toml`;
+a failure leaves the previous image and theme selection intact.
+`theme set Material-You` falls back to the current image in `wallpaper.toml`
+when `theme.toml` has no wallpaper key.
+
+Both `swaybg` and ImageMagick are declared in `profiles/packages.yaml` and are
+never installed by the runtime. See [docs/wallpaper.md](docs/wallpaper.md) for
+the full command, state, cache, and failure behavior.
 
 ## Live configuration backup
 

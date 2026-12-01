@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -88,6 +89,64 @@ class RofiIntegrationTests(unittest.TestCase):
                 config.parent.mkdir(parents=True, exist_ok=True)
                 config.write_text(source)
                 self.validate_rofi(config)
+
+    def validate_wallpaper_rofi(self, config: Path) -> None:
+        parsed = subprocess.run(
+            ["rofi", "-rasi-validate", str(config)], capture_output=True, text=True
+        )
+        self.assertEqual(parsed.returncode, 0, parsed.stderr or parsed.stdout)
+        dumped = subprocess.run(
+            ["rofi", "-dump-theme", "-config", str(config)],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(dumped.returncode, 0, dumped.stderr or dumped.stdout)
+        self.assertRegex(dumped.stdout, r"width:\s+700px")
+        self.assertRegex(dumped.stdout, r"height:\s+600px")
+        self.assertRegex(dumped.stdout, r"columns:\s+3;")
+        self.assertRegex(dumped.stdout, r"lines:\s+3;")
+        self.assertRegex(dumped.stdout, r"size:\s+160px")
+        self.assertIn("element selected.normal", dumped.stdout)
+        self.assertIn("message", dumped.stdout)
+
+    def test_wallpaper_picker_theme_loads_in_both_profiles(self):
+        for profile in ("coexist", "standalone"):
+            for theme in ("monochrome", "catppuccin", "gruvbox"):
+                with self.subTest(profile=profile, theme=theme), tempfile.TemporaryDirectory() as temp:
+                    root = Path(temp)
+                    result = subprocess.run(
+                        [
+                            sys.executable,
+                            str(ROOT / "scripts/install.py"),
+                            "--profile",
+                            profile,
+                            "--theme",
+                            theme,
+                            "--root",
+                            str(root),
+                        ],
+                        cwd=ROOT,
+                        capture_output=True,
+                        text=True,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr or result.stdout)
+                    self.validate_wallpaper_rofi(root / "config/rofi/mango-wallpaper.rasi")
+
+            with self.subTest(profile=profile, theme="material_you"), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                rofi_dir = root / "config/rofi"
+                color_dir = rofi_dir / ("mango-generated" if profile == "coexist" else "generated")
+                color_dir.mkdir(parents=True)
+                colors = render_template(
+                    (ROOT / "themes/templates/apps/rofi/colors.rasi.in").read_text(),
+                    material_fixture(),
+                )
+                color_path = color_dir / "colors.rasi"
+                color_path.write_text(colors)
+                source = (ROOT / "config/rofi/wallpaper.rasi.in").read_text()
+                config = rofi_dir / "mango-wallpaper.rasi"
+                config.write_text(source.replace("@ROFI_THEME_COLORS@", str(color_path)))
+                self.validate_wallpaper_rofi(config)
 
     def test_launcher_and_calculator_commands_remain_available(self):
         manifest = yaml.safe_load((ROOT / "profiles/deployment-map.yaml").read_text())

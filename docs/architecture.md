@@ -237,13 +237,17 @@ tags. Runtime testing of workspace selection and window dragging remains a
 manual session check. `enteroverview` is the separate ordinary window overview
 and is not used for this requirement.
 
-Theme selection and an optional wallpaper reference live in the ordinary
-`~/.config/mango/theme.toml` file. Wallpaper images remain wherever the user
-stores them; the selection records a path. Setting wallpaper and selecting a
-theme are separate actions: `mango theme set Material-You` uses the wallpaper
-path already in `theme.toml` and reports a clear error when none is recorded.
-No canonical-palette snapshot, selection JSON, ownership index, or transaction
-history is stored in XDG state.
+Theme selection and an optional Material You wallpaper reference live in the
+ordinary `~/.config/mango/theme.toml` file. Wallpaper images remain in the
+user-owned `~/Pictures/wallpapers` library and are referenced, never copied.
+The wallpaper manager keeps current/previous images, favourites, and optional
+per-category positions in the separate ordinary
+`~/.config/mango/wallpaper.toml` file, so static theme selections never gain a
+wallpaper key. `mango theme set Material-You` uses the wallpaper in
+`theme.toml` or falls back to the current image in `wallpaper.toml` and reports
+a clear error when neither records one. No canonical-palette snapshot,
+selection JSON, ownership index, database, or transaction history is stored in
+XDG state; thumbnails are a disposable XDG cache.
 
 ## Package architecture
 
@@ -317,11 +321,14 @@ the manifest, palettes, and the five used templates into
 `$XDG_CONFIG_HOME/mango/cli`; the installed command resolves that tree, never
 the Git checkout. `scripts/mango theme list|set|pick` drives the existing
 renderer, with Material You reading the selected wallpaper and the best-effort
-reloads documented in the theme guide. The developer `mango-theme.py` remains
-checkout-only. Future wallpaper, recording, clipboard, and utility commands
-should follow the same installed-runtime pattern. Scripts check their
-dependencies, accept explicit paths/options, and do not own app config. Keep the
-script set small and use native compositor/app functions first.
+reloads documented in the theme guide. `scripts/mango wallpaper
+list|pick|set|random|restore` reuses the same renderer and refresh path, keeps
+wallpaper history in its own config file, and applies images through one
+`swaybg` process. The developer `mango-theme.py` remains checkout-only. Future
+recording, clipboard, and utility commands should follow the same
+installed-runtime pattern. Scripts check their dependencies, accept explicit
+paths/options, and do not own app config. Keep the script set small and use
+native compositor/app functions first.
 
 ## Current research and verification
 

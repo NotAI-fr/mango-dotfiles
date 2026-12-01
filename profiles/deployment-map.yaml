@@ -17,6 +17,7 @@ schema:
     collision_policy: reject-duplicates-by-default
 
 theme_selection: xdg_config://mango/theme.toml
+wallpaper_state: xdg_config://mango/wallpaper.toml
 
 entries:
   - id: mango-main-config
@@ -258,6 +259,22 @@ entries:
       coexist: xdg_config://mango/cli/lib/theme_switcher.py
       standalone: xdg_config://mango/cli/lib/theme_switcher.py
 
+  - id: mango-cli-wallpaper
+    source: scripts/lib/wallpaper.py
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/lib/wallpaper.py
+      standalone: xdg_config://mango/cli/lib/wallpaper.py
+
+  - id: mango-cli-wallpaper-menu
+    source: scripts/lib/wallpaper_menu.py
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/lib/wallpaper_menu.py
+      standalone: xdg_config://mango/cli/lib/wallpaper_menu.py
+
   - id: mango-cli-manifest
     source: profiles/deployment-map.yaml
     file_type: maintained
@@ -329,6 +346,18 @@ entries:
     profiles:
       coexist: xdg_config://mango/cli/themes/templates/apps/swaync/colors.css.in
       standalone: xdg_config://mango/cli/themes/templates/apps/swaync/colors.css.in
+
+  - id: rofi-wallpaper-picker
+    source: config/rofi/wallpaper.rasi.in
+    file_type: rendered
+    expected_permissions: "0644"
+    render_placeholders:
+      "@ROFI_THEME_COLORS@":
+        coexist: { destination: xdg_config://rofi/mango-generated/colors.rasi, encoding: rofi-path }
+        standalone: { destination: xdg_config://rofi/generated/colors.rasi, encoding: rofi-path }
+    profiles:
+      coexist: xdg_config://rofi/mango-wallpaper.rasi
+      standalone: xdg_config://rofi/mango-wallpaper.rasi
 
   - id: weather-tui
     source: scripts/weather-tui.sh
