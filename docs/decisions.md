@@ -39,14 +39,17 @@ Do not alter global `XDG_CONFIG_HOME` or add wrappers.
 ## D005 — Notification ownership follows the graphical session
 
 i3 keeps its existing direct Dunst startup unchanged. In both profiles Mango
-starts the packaged `swaync.service` explicitly; the unit declares
+activates `mango-session.target` (which pulls in
+`graphical-session.target`), then stops any stale D-Bus-activated
+`dunst.service` and restarts the packaged `swaync.service`; the unit declares
 `BusName=org.freedesktop.Notifications`, `Type=dbus`, and
-`PartOf=graphical-session.target`. Mango starts that target at session startup
-and stops it at exit, so the same lifecycle stops SwayNC. Do not switch D-Bus
-service links, start SwayNC directly, globally disable Dunst, add a custom
-service, or rely on duplicate activation-descriptor scan order. Static checks
-prove the rendered design; a live i3 → Mango → i3 test is still required before
-calling session switching verified.
+`PartOf=graphical-session.target`. Mango stops that target at exit, so the same
+lifecycle stops SwayNC. Restarting reattaches a service left from an earlier
+session to the current Wayland display. Do not switch D-Bus service links, start
+SwayNC directly, globally disable Dunst, add a custom service, or rely on
+duplicate activation-descriptor scan order. Static checks prove the rendered
+design; a live i3 → Mango → i3 test is still required before calling session
+switching verified.
 
 ## D011 — Mango launch commands use a profile-rendered import
 
@@ -55,7 +58,7 @@ Mango's documented `source` mechanism imports a profile-rendered launch file.
 Coexist commands specify the Rofi/Kitty config paths; standalone commands use
 normal discovery. Both profiles run the wallpaper and theme pickers through the
 installed `~/.config/mango/cli/mango`, never repository scripts. Both profiles
-render one packaged SwayNC service start and the Super+N toggle. The import
+render one packaged SwayNC service restart and the Super+N toggle. The import
 chain must pass Mango's config parser, including binding-conflict warnings,
 before use.
 

@@ -3,12 +3,14 @@
 SwayNC is the notification provider and compact control centre in Mango,
 in both coexist and standalone. It uses its normal
 `~/.config/swaync/config.json` and `style.css` discovery paths. Mango starts
-the packaged `swaync.service` once through systemd, and `Super+N` toggles the
-panel with `swaync-client --toggle-panel`.
+the Mango session target, stops any stale D-Bus-activated `dunst.service`, and
+restarts the packaged `swaync.service` through systemd, so a service left from
+an earlier session reattaches to the current Wayland display. `Super+N` toggles
+the panel with `swaync-client --toggle-panel`.
 
 i3 is unchanged: it starts Dunst directly and never starts SwayNC. Both daemons
 claim `org.freedesktop.Notifications`, so only the provider belonging to the
-current graphical session should run. Mango's explicit service start makes
+current graphical session should run. Mango's explicit service restart makes
 SwayNC the owner; the service's `PartOf=graphical-session.target` stops it when
 Mango stops that target. See `docs/architecture.md` for the packaged unit and
 activation evidence.
@@ -88,7 +90,7 @@ roots. Mango's own configuration checker parses both rendered profiles and
 rejects binding-conflict warnings.
 
 SwayNC and Dunst are installed locally, but a real i3 → Mango → i3 switch
-has not been performed. Static validation checks the service start command,
+has not been performed. Static validation checks the service command,
 the Super+N binding, the SwayNC package requirement, and the unit ownership
 model. Interactive acceptance still requires a normal logout/login cycle; do
 not simulate it by starting both daemons on the same user bus.

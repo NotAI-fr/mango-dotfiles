@@ -1,8 +1,9 @@
 # Rendered from the deployment manifest for the selected profile.
 # Start exactly one default (Minimal) Waybar for this profile. Coexist uses the
 # named Mango config so an ordinary user Waybar configuration remains untouched.
-# SwayNC is started through its packaged user service so that stopping Mango's
-# graphical-session.target also stops it; do not start it directly here.
+# SwayNC is restarted through its packaged user service after the Mango session
+# target is active, so an already-running service reattaches to this session and
+# stopping the target stops it. Do not start SwayNC directly here.
 @SWAYNC_AUTOSTART@
 exec_once=@WAYBAR_DISPATCH@
 @SWAYNC_TOGGLE_BINDING@

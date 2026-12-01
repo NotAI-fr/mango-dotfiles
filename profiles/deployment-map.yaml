@@ -63,7 +63,7 @@ entries:
         kitty_dispatch: "spawn_shell,exec kitty --config xdg_config://kitty/mango.conf"
         wallpaper_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango wallpaper pick"
         theme_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango theme pick"
-        swaync_autostart: "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'"
+        swaync_autostart: "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'"
         swaync_toggle_binding: "bind=SUPER,n,spawn,swaync-client --toggle-panel"
       standalone:
         waybar_dispatch: "waybar"
@@ -71,7 +71,7 @@ entries:
         kitty_dispatch: "spawn,kitty"
         wallpaper_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango wallpaper pick"
         theme_dispatch: "spawn_shell,exec xdg_config://mango/cli/mango theme pick"
-        swaync_autostart: "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'"
+        swaync_autostart: "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'"
         swaync_toggle_binding: "bind=SUPER,n,spawn,swaync-client --toggle-panel"
     profiles:
       coexist: xdg_config://mango/launch.conf

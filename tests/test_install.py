@@ -273,7 +273,7 @@ class ProfileTreeTests(unittest.TestCase):
             self.assertFalse((root / "config/rmpc").exists())
             launch = (root / "config/mango/launch.conf").read_text()
             self.assertIn(
-                "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'\n", launch
+                "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'\n", launch
             )
             self.assertLess(
                 launch.index("exec_once=sh -c "),
@@ -296,7 +296,7 @@ class ProfileTreeTests(unittest.TestCase):
             launch = (root / "config/mango/launch.conf").read_text()
             self.assertIn("exec_once=waybar\n", launch)
             self.assertIn(
-                "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'\n", launch
+                "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'\n", launch
             )
             self.assertLess(
                 launch.index("exec_once=sh -c "),
@@ -369,7 +369,7 @@ class KeybindingTests(unittest.TestCase):
                     1,
                 )
                 self.assertEqual(
-                    launch.count("exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'"),
+                    launch.count("exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'"),
                     1,
                 )
                 self.assertNotIn("exec_once=swaync", launch)

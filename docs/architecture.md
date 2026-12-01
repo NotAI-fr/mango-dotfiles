@@ -145,28 +145,36 @@ SwayNC unit also has `ConditionEnvironment=WAYLAND_DISPLAY`, so a stray D-Bus
 activation in an X11-only i3 session is skipped rather than starting SwayNC
 there.
 
-In both profiles Mango explicitly starts the packaged service:
+In both profiles Mango activates the session target and then restarts
+the packaged service:
 
 ```
-exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'
+exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'
 ```
 
-Mango imports the session environment, starts `graphical-session.target`, and
-stops that target when Mango exits. The launch command imports the Wayland and
-desktop variables again from its own inherited environment before starting the
-unit, because Mango's initial `systemctl import-environment` is asynchronous and
-`swaync.service` has `ConditionEnvironment=WAYLAND_DISPLAY`. Because the unit is
-`PartOf=graphical-session.target`, the explicit start acquires the notification
-name and the target stop stops SwayNC. SwayNC is also a Wayland client and
-exits when its compositor connection closes. No D-Bus link override, global
-Dunst disable, direct `exec_once=swaync`, custom service, or activation-order
-dependency is used. Super+N remains `swaync-client --toggle-panel`.
+Mango imports the session environment, starts `mango-session.target` (which
+`BindsTo=graphical-session.target`), and stops `graphical-session.target` when
+Mango exits. The launch command imports the Wayland and
+desktop variables again from its own inherited environment and starts
+`mango-session.target` synchronously before touching either notification
+service, because Mango's initial `systemctl import-environment` is asynchronous
+and `swaync.service` has `ConditionEnvironment=WAYLAND_DISPLAY`. It then stops
+any stale, D-Bus-activated `dunst.service` and restarts `swaync.service`.
+Restarting, rather than starting, replaces a service left from an earlier
+session so it reattaches to this session's Wayland display. Because the unit is
+`PartOf=graphical-session.target`, the target stop stops SwayNC. SwayNC is also
+a Wayland client and exits when its compositor connection closes. No D-Bus link
+override, global Dunst disable, direct `exec_once=swaync`, custom service, or
+activation-order dependency is used. Super+N remains
+`swaync-client --toggle-panel`.
 
-If Dunst unexpectedly still owned the name when Mango starts, systemd's
-`Type=dbus` start would fail rather than create a second owner; the normal i3
-logout boundary should have removed Dunst first. Static tests can verify the
-rendered service start and unit ownership model, but they cannot prove
-login/logout timing on the real display manager and persistent user manager.
+If Dunst unexpectedly still owned the name when Mango starts, the explicit
+`stop dunst.service` avoids handing the session to it before SwayNC restarts;
+systemd's `Type=dbus` start would fail rather than create a second owner. The
+normal i3 logout boundary should already have removed Dunst. Static tests can
+verify the rendered service sequence and unit ownership model, but they cannot
+prove login/logout timing on the real display manager and persistent user
+manager.
 
 ### Live acceptance still required
 
@@ -243,7 +251,7 @@ the values for the active profile. Coexist commands point Rofi to
 Standalone commands are plain `rofi` and `kitty`, preserving normal discovery.
 Both profiles run the wallpaper and theme pickers from the installed
 `~/.config/mango/cli/mango` command, not from the repository checkout. Both
-render one SwayNC service start and one Super+N binding.
+render one SwayNC service restart and one Super+N binding.
 The included launch file is profile-rendered, while the main compositor config
 and command source remain shared. Mango documents source imports, optional
 imports, path forms, and variable sharing across imported files; parser-check

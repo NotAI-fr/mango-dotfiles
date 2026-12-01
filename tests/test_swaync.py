@@ -93,14 +93,14 @@ class SwayncConfigTests(unittest.TestCase):
             with self.subTest(profile=profile):
                 self.assertEqual(
                     launch["profile_values"][profile]["swaync_autostart"],
-                    "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'",
+                    "exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'",
                 )
                 self.assertEqual(
                     launch["profile_values"][profile]["swaync_toggle_binding"],
                     "bind=SUPER,n,spawn,swaync-client --toggle-panel",
                 )
 
-    def test_start_command_imports_the_environment_before_starting_swaync(self):
+    def test_start_command_imports_the_environment_and_manages_the_session_service(self):
         manifest = config.load_manifest()
         launch = next(
             entry
@@ -134,7 +134,9 @@ class SwayncConfigTests(unittest.TestCase):
                 log.read_text().splitlines(),
                 [
                     "--user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE",
-                    "--user start swaync.service",
+                    "--user start mango-session.target",
+                    "--user stop dunst.service",
+                    "--user restart swaync.service",
                 ],
             )
 

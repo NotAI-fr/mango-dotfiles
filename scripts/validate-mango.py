@@ -109,7 +109,7 @@ def main() -> int:
                 launch_ok &= f"bind=SUPER,w,spawn_shell,exec {cli} wallpaper pick" in launch
                 launch_ok &= f"bind=SUPER,t,spawn_shell,exec {cli} theme pick" in launch
                 launch_ok &= "bind=SUPER,n,spawn,swaync-client --toggle-panel" in launch
-                launch_ok &= launch.count("exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start swaync.service'") == 1
+                launch_ok &= launch.count("exec_once=sh -c 'systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; systemctl --user start mango-session.target; systemctl --user stop dunst.service 2>/dev/null || true; systemctl --user restart swaync.service'") == 1
                 launch_ok &= "exec_once=swaync" not in launch
                 if profile == "coexist":
                     launch_ok &= "bind=SUPER,q,spawn_shell,exec kitty --config" in launch
