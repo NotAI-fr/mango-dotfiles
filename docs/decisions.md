@@ -69,9 +69,9 @@ are not installer entrypoints or XDG state.
 Luciole's supported color roles inform the canonical palette. Static themes and
 Matugen output validate to the same roles. Matugen produces the canonical
 palette only; one app-template directory and one renderer produce final files.
-The current installer emits Mango, Waybar, Rofi, Kitty, and SwayNC outputs;
-wlogout, Luciole, and rmpc templates remain in Git for later integration and
-are not installed. Canonical colors are opaque `#RRGGBB`;
+The current installer emits Mango, Waybar, Rofi, Kitty, SwayNC, and Luciole
+outputs; wlogout and rmpc templates remain in Git for later integration and are
+not installed. Canonical colors are opaque `#RRGGBB`;
 alpha/opacity values are separate and adapters format them per app. Material
 You status roles are deterministically derived from standard Matugen roles
 where no built-in role exists; required standard roles remain strict
@@ -84,7 +84,7 @@ The active theme, profile, and optional wallpaper reference belong in
 files inside the actual app config directories so native config discovery can
 read them. The user-facing theme command and its helper modules are installed
 as ordinary files under `~/.config/mango/cli`, with their sources kept in Git.
-The installed copy includes the manifest, palettes, and the five used templates
+The installed copy includes the manifest, palettes, and the six used templates
 so it can run without the checkout. No palette snapshot, selection JSON,
 ownership index, or transaction history is kept under XDG state. Wallpaper
 assets stay at user-owned locations. Never deploy whole MPD dirs or overwrite
@@ -93,19 +93,23 @@ Luciole `settings.toml`.
 ## D008 — Retain Mango portal policy and merge FileChooser only
 
 Use the packaged Mango portal preferences, wlr for supported capture, and GTK
-fallback. Add Luciole FileChooser preference only when its installed package
-registers the required portal and D-Bus files. Merge into the Mango-specific
-user portal file; preserve other entries and avoid global replacement. Mango
-already propagates desktop environment variables; do not add obsolete manual
-D-Bus environment update commands. Umbriel is not a generic Luciole dependency.
+fallback. The maintained Mango-specific user file repeats that complete policy
+and adds `FileChooser=luciole;gtk`; it does not edit or replace the generic
+`portals.conf`. Mango's `DesktopNames` makes `mango-portals.conf` the first
+match. GTK remains the fallback when Luciole is absent in coexist. The AUR
+package installs upstream's portal registration and D-Bus service via Meson;
+actual registration, portal restart, and chooser behavior stay live tests.
+Mango already propagates desktop environment variables; do not add obsolete
+manual D-Bus environment update commands. Umbriel is not a generic Luciole
+dependency.
 
 ## D009 — Package provenance and AUR handling are explicit
 
 Prefer current official Arch packages. Matugen is required in standalone for
 Material You. Luciole (`luciole-git`) and wlogout are AUR entries at research
-time. Do not bootstrap helpers or build as root; review the PKGBUILD, build
-unprivileged, install only after explicit selection. Never uninstall packages
-automatically.
+time; Luciole is required in standalone and optional in coexist. Do not
+bootstrap helpers or build as root; review the PKGBUILD, build unprivileged,
+install only after explicit selection. Never uninstall packages automatically.
 
 ## D010 — One-time installer, no persistent ownership or rollback state
 
@@ -166,5 +170,23 @@ Thumbnails are disposable, content-addressed cache entries under
 background indexer. Applying an image uses one detached `swaybg` process with a
 recorded pid and log, never a supervisor or service, and replaces only known
 `swaybg` instances. Static themes apply the image without Matugen. Material You
-plans and renders all five outputs before starting `swaybg`, commits outputs and
+plans and renders all six outputs before starting `swaybg`, commits outputs and
 selection last, and restores the previous image if Matugen or rendering fails.
+
+## D016 — Luciole uses its native declarative and palette files
+
+Luciole's package is required in standalone and optional in coexist, so an
+existing i3 file manager can remain; its base config and palette are still
+prepared in both profiles. The repository owns only
+`~/.config/luciole/config.toml` and the generated `colors.toml`; it never writes
+the GUI-owned `settings.toml`. The base config selects a compact grid, previews,
+tabs, a persistent sidebar, dark colors, reduced animations, and disabled
+background folder-size scans. List and Miller views and split panes remain
+native runtime actions rather than invented config keys. The generated palette
+maps exactly Luciole's 28 supported roles into `[colors]`, `[dark]`, and
+`[light]`; the dark scheme is selected because the canonical palettes are
+dark-only. Luciole has no supported per-app font key: it follows the system GTK
+font, so this repository does not override global GTK settings merely to force
+FiraMono. GVfs is part of the Luciole feature dependencies for Trash and remote
+folders; SMB, DNS-SD, secure WebDAV, and preview codecs remain optional
+utilities.

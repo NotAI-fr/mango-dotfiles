@@ -97,7 +97,9 @@ Inspected on 2026-11-29:
   `graphical-session.target` and ordered after
   `graphical-session-pre.target`.
 - `/usr/share/xdg-desktop-portal/mango-portals.conf` selects GTK by default,
-  wlr for ScreenCast and Screenshot, and no Inhibit backend.
+  wlr for ScreenCast and Screenshot, and no Inhibit backend. Mango's session
+  descriptor declares `DesktopNames=mango;wlroots`, so the maintained user
+  override is `~/.config/xdg-desktop-portal/mango-portals.conf`.
 - The installed parser accepts the repository config/import chain and both
   rendered profile launch includes. It emits no parser `[ERROR]` lines.
 - `config/mango/config.d/keybinds.conf` binds Super+Tab to
@@ -135,7 +137,7 @@ python scripts/install.py --profile standalone --root /tmp/mango-test
 `--root` writes only under `<root>/config`, `<root>/data`, `<root>/state`, and
 `<root>/cache`; the current installer writes application config only, so
 state/data/cache remain absent. Installation order is installer entrypoints
-(including the `mango/cli` runtime), then the five generated theme outputs,
+(including the `mango/cli` runtime), then the six generated theme outputs,
 then `mango/theme.toml` last. Missing
 selection defaults to Monochrome; an existing selection is preserved unless
 `--theme` is supplied. Material You needs `--wallpaper` or a previously stored
@@ -171,8 +173,9 @@ standalone trees, preservation of foreign i3/Waybar/Rofi/Kitty files, install
 and skip behavior, conflict refusal, `--force` scope, dry-run, protected paths,
 traversal, symlinked destinations and ancestors, missing/regular/symlinked/
 dangling/directory Kitty user configs, missing sources, duplicate destinations,
-the four theme outputs, theme preservation and switching, and installed-parser
-checks. Do not point it at the normal home XDG roots.
+the six theme outputs, theme preservation and switching, Luciole config and
+palette roles, portal policy preservation, package profile roles, and
+installed-parser checks. Do not point it at the normal home XDG roots.
 
 ## Manual coexist session test
 
@@ -183,7 +186,7 @@ keeping the i3 installation intact:
    above. Inspect `$test_root/config/mango/config.conf`, `launch.conf`,
    `$test_root/config/rofi/mango.rasi`, and
    `$test_root/config/kitty/mango.conf`; do not copy them to `~/.config`.
-2. The installer already wrote the five generated colour files,
+2. The installer already wrote the six generated colour files,
    `$test_root/config/mango/theme.toml`, and the installed
    `$test_root/config/mango/cli` runtime. Optionally verify a theme refresh
    with:
@@ -215,7 +218,11 @@ keeping the i3 installation intact:
    rendered Rofi and Kitty entrypoints. Confirm the five numbered tags remain
    available when empty and dwindle is active. Super+Tab opens the native
    workspace overview; verify all five previews remain visible while empty, and
-   test selection and window dragging.
+   test selection and window dragging. If Luciole is installed, also launch it,
+   switch Grid/List/Columns and split view, open image/video/text/PDF previews,
+   run `luciole config validate ~/.config/luciole/config.toml`, change a theme,
+   and confirm `settings.toml` changes survive reinstall and theme refresh. Open
+   a portal file dialog and check the screen-capture portal still uses wlr.
 6. Log out of Mango normally and select the existing i3 session at the display
    manager. After returning to i3, remove only the temporary session descriptor
    and delete the disposable temp root. There is no installer transaction or

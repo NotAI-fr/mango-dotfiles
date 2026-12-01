@@ -79,17 +79,22 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
 - Dunst is the only coexist notification provider. SwayNC files may be
   installed there but are never started; it is required and autostarted in
   standalone. Never add an unverified D-Bus override.
-- The current installer integrates Mango, Waybar, SwayNC, Rofi, and Kitty. Do
-  not create wlogout, Luciole, or rmpc config directories merely because their
-  future templates exist under `themes/templates/apps/`.
+- The current installer integrates Mango, Waybar, SwayNC, Rofi, Kitty, and
+  Luciole. Luciole is required in standalone and optional in coexist; install
+  its declarative `config.toml` and generated `colors.toml`, but never its
+  GUI-owned `settings.toml`. Do not create wlogout or rmpc config directories
+  merely because their templates exist under `themes/templates/apps/`.
+- Install only the desktop-specific Mango portal override, with the complete
+  packaged fallback and wlr capture policy plus Luciole FileChooser. Do not
+  overwrite the generic user `portals.conf`.
 - Never modify existing i3 or Dunst configuration.
 
 ## Theme architecture
 
 - Use one validated canonical semantic palette and exactly one application
   template pipeline. The current installer emits theme output for Mango,
-  Waybar, SwayNC, Rofi, and Kitty; templates for deferred applications stay in
-  Git until those integrations are activated.
+  Waybar, SwayNC, Rofi, Kitty, and Luciole; templates for deferred applications
+  stay in Git until those integrations are activated.
 - Static palettes and Matugen output must satisfy the same schema. Matugen
   generates the canonical palette, not app-specific final files.
 - Canonical colors are opaque `#RRGGBB`; opacity is separate. Adapters convert
@@ -100,7 +105,7 @@ and `standalone` for a clean Mango-only installation. Standalone is definitive.
 - Runtime commands and helper modules are installed as ordinary files under
   `$XDG_CONFIG_HOME/mango/cli`. Their version-controlled sources stay under
   `scripts/` and the installer copies them, with the runtime manifest, palettes,
-  and the five used templates, into that tree. Never execute the installed
+  and the six used templates, into that tree. Never execute the installed
   command from the Git checkout, never symlink it to the checkout, and never
   install it into `~/.local/bin` or `~/.local/share`. The installed runtime is
   self-contained and creates no persistent management state. No

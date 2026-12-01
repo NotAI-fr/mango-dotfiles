@@ -1,6 +1,7 @@
 # Dedicated palette file; never replaces Luciole's GUI-managed settings.toml.
-# Luciole's colors.toml has [colors], [dark], and [light] tables. The same
-# canonical dark scheme is used for both app mode and the dark appearance.
+# Luciole's colors.toml has [colors], [dark], and [light] tables. The canonical
+# palette is dark-only, so all three tables carry it; config.toml selects the
+# dark scheme and the [light] table merely keeps the file structurally complete.
 [colors]
 primary = "{{ palette.primary }}"
 on_primary = "{{ palette.on_primary }}"

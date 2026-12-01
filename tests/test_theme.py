@@ -138,7 +138,8 @@ class ManifestOutputTests(unittest.TestCase):
         self.assertEqual(
             {entry["id"] for entry in entries},
             {"mango-generated-colors", "waybar-generated-colors",
-             "rofi-generated-colors", "kitty-generated-colors", "swaync-generated-colors"},
+             "rofi-generated-colors", "kitty-generated-colors", "swaync-generated-colors",
+             "luciole-generated-colors"},
         )
         for entry in entries:
             self.assertIs(entry["theme_output"], True)
@@ -163,6 +164,7 @@ class ManifestOutputTests(unittest.TestCase):
                     root / "config/rofi/mango-generated/colors.rasi",
                     root / "config/kitty/mango-generated/colors.conf",
                     root / "config/swaync/generated/colors.css",
+                    root / "config/luciole/colors.toml",
                 },
                 "standalone": {
                     root / "config/mango/generated/colors.conf",
@@ -170,6 +172,7 @@ class ManifestOutputTests(unittest.TestCase):
                     root / "config/rofi/generated/colors.rasi",
                     root / "config/kitty/generated/colors.conf",
                     root / "config/swaync/generated/colors.css",
+                    root / "config/luciole/colors.toml",
                 },
             }
             for profile, destinations in expected.items():
@@ -255,8 +258,8 @@ class ThemeApplicationTests(unittest.TestCase):
                 return original(path, data, mode)
             with mock.patch.object(theme, "atomic_write", side_effect=recording):
                 paths, selected = theme.apply_theme("monochrome", "coexist", env=env)
-            self.assertEqual(len(paths), 5)
-            self.assertEqual(len(calls), 6)
+            self.assertEqual(len(paths), 6)
+            self.assertEqual(len(calls), 7)
             self.assertEqual(calls[-1], selected)
             self.assertEqual(selected, root / "config/mango/theme.toml")
             self.assertEqual(tomllib.loads(selected.read_text()), {
@@ -272,7 +275,7 @@ class ThemeApplicationTests(unittest.TestCase):
                 with self.subTest(theme=slug, profile=profile), tempfile.TemporaryDirectory() as temporary:
                     root = Path(temporary)
                     paths, _ = theme.apply_theme(slug, profile, env=make_env(root))
-                    self.assertEqual(len(paths), 5)
+                    self.assertEqual(len(paths), 6)
                     for path in paths:
                         content = path.read_text()
                         self.assertNotIn("{{", content)
@@ -292,7 +295,7 @@ class ThemeApplicationTests(unittest.TestCase):
             with mock.patch.object(theme, "run_matugen", return_value=palette) as run:
                 paths, selected = theme.apply_theme("material_you", "standalone", wallpaper, env=env)
             run.assert_called_once_with(wallpaper)
-            self.assertEqual(len(paths), 5)
+            self.assertEqual(len(paths), 6)
             self.assertEqual(tomllib.loads(selected.read_text())["theme"], "material_you")
             for path in paths:
                 self.assertTrue(path.read_text().strip())
@@ -382,7 +385,7 @@ class ThemeApplicationTests(unittest.TestCase):
             root = Path(temporary)
             env = make_env(root)
             paths, selected = theme.apply_theme("monochrome", "standalone", env=env, dry_run=True)
-            self.assertEqual(len(paths), 5)
+            self.assertEqual(len(paths), 6)
             self.assertEqual(selected, root / "config/mango/theme.toml")
             self.assertFalse((root / "config").exists())
             self.assertFalse(Path(env["XDG_STATE_HOME"]).exists())
@@ -397,7 +400,7 @@ class ThemeApplicationTests(unittest.TestCase):
             with mock.patch.object(theme, "run_matugen", return_value=palette) as run:
                 paths, selected = theme.apply_theme("material_you", "coexist", wallpaper, env=env)
             run.assert_called_once()
-            self.assertEqual(len(paths), 5)
+            self.assertEqual(len(paths), 6)
             self.assertEqual(load_selection(env), {
                 "profile": "coexist", "theme": "material_you",
                 "wallpaper": str(wallpaper.resolve()),

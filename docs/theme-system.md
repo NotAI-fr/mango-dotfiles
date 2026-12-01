@@ -61,7 +61,7 @@ Matugen is not installed on the development machine. Its CLI invocation and
 role normalization are checked against the current upstream v4 documentation,
 and the shared adapter is exercised with deterministic fixtures, but a real
 image-to-JSON run remains a runtime acceptance check. The fixture exercises
-the same canonical validation and four-app renderer used for static themes.
+the same canonical validation and shared app renderer used for static themes.
 
 ## One application renderer
 
@@ -69,7 +69,7 @@ All application adapters live in `themes/templates/apps/`; one strict
 placeholder engine renders them. An unknown placeholder or an unresolved
 `{{...}}` token is an error. Adapters exist for Mango, Waybar, SwayNC, wlogout,
 Rofi, Luciole, Kitty, and rmpc, but the current installer and theme backend
-emit output only for the five integrated apps:
+emit output only for the six integrated apps:
 
 | App | Generated destination |
 | --- | --- |
@@ -78,10 +78,13 @@ emit output only for the five integrated apps:
 | Rofi | coexist `~/.config/rofi/mango-generated/colors.rasi`; standalone `~/.config/rofi/generated/colors.rasi` |
 | Kitty | coexist `~/.config/kitty/mango-generated/colors.conf`; standalone `~/.config/kitty/generated/colors.conf` |
 | SwayNC | `~/.config/swaync/generated/colors.css` |
+| Luciole | `~/.config/luciole/colors.toml` |
 
-wlogout, Luciole, and rmpc templates stay in Git for later integration. The
-installer does not create their app directories or theme files, even in
-standalone. SwayNC's maintained stylesheet imports the generated CSS adapter.
+wlogout and rmpc templates stay in Git for later integration. SwayNC's
+maintained stylesheet imports the generated CSS adapter. Luciole's generated
+palette maps exactly its 28 roles into `[colors]`, `[dark]`, and `[light]`;
+`config.toml` selects the dark scheme and remains separate from GUI-owned
+`settings.toml`.
 
 The active theme preference is the ordinary file
 `~/.config/mango/theme.toml`, for example:
@@ -99,7 +102,7 @@ it writes the selection last. The theme runtime is installed as ordinary files
 under `$XDG_CONFIG_HOME/mango/cli`; it is not executed from the Git checkout,
 symlinked to it, or copied into `~/.local/bin`, `~/.local/share`, or another
 install location. The installed copy includes the manifest, static palettes,
-and the five used templates so it is self-contained.
+and the six used templates so it is self-contained.
 
 Generated app outputs are written only to manifest entries declared with
 `theme_output: true`, using atomic replacement and ordinary `0644` application
@@ -130,11 +133,12 @@ maintained static baseline with `source_optional`, so first-run development
 without a generated palette remains parseable. Waybar's shared stylesheet
 imports its generated CSS file. Rofi consumes generated colors by import.
 Kitty imports generated color overrides. SwayNC imports its generated CSS
-adapter through the maintained stylesheet. The dormant Luciole template is
-designed to write its dedicated `colors.toml` while retaining GUI-owned
-`settings.toml`. wlogout, Luciole, and rmpc templates remain prepared for later
-integration; their exact app-format acceptance still requires the matching
-installed app versions before activation.
+adapter through the maintained stylesheet. Luciole consumes its generated
+`colors.toml` while retaining GUI-owned `settings.toml`; the maintained base
+config contains no unsupported font key, so Luciole follows the system GTK font.
+wlogout and rmpc templates remain prepared for later integration. Luciole's
+actual config validator, palette reload, and portal chooser still require the
+matching installed app and a live session before acceptance.
 
 ## CLI
 

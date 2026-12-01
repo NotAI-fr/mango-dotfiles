@@ -61,11 +61,11 @@ file path, while using the normal existing rmpc config. No wrappers or global
 `XDG_CONFIG_HOME` are introduced.
 
 **standalone** copies the currently integrated files to conventional XDG
-locations and relies on normal discovery: Mango, Waybar, SwayNC, Rofi, and
-Kitty under their respective `~/.config/<app>/` paths. wlogout, Luciole, rmpc,
-and MPD are not installed by the current one-time installer. This is the
-definitive target direction, but “standalone” does not imply permission to
-erase pre-existing data: differing destinations stop before any write.
+locations and relies on normal discovery: Mango, Waybar, SwayNC, Rofi, Kitty,
+and Luciole under their respective `~/.config/<app>/` paths. wlogout, rmpc, and
+MPD are not installed by the current one-time installer. This is the definitive
+target direction, but “standalone” does not imply permission to erase
+pre-existing data: differing destinations stop before any write.
 
 | App | Standalone destination/discovery | Coexist behavior |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ erase pre-existing data: differing destinations stop before any write.
 | Waybar | `~/.config/waybar/config.jsonc`, module file(s), CSS. | `~/.config/waybar/mango/` with explicit `--config` and `--style`; ordinary user Waybar files are untouched. Each rendered entry point includes the home-resolved absolute path to the copied module definitions. |
 | SwayNC | `~/.config/swaync/config.json`, `style.css`, and generated `generated/colors.css`; standalone startup is in Mango's rendered launch include. | Files may be copied to normal paths, but SwayNC is not started. Dunst remains the sole provider until activation switching passes tests. |
 | wlogout | Not installed by the current one-time installer; future `~/.config/wlogout/` sources and template only. | Deferred; no directory is created. |
-| Luciole | Not installed by the current one-time installer; future `~/.config/luciole/config.toml` and generated palette, with app-written `settings.toml` remaining app-owned. | Deferred; preserve `settings.toml`, state, bookmarks, and data. |
+| Luciole | `~/.config/luciole/config.toml` plus generated `~/.config/luciole/colors.toml`; app-written `settings.toml` remains app-owned. | Package optional when i3 keeps its existing file manager, but the same base config and palette are prepared; neither touches `settings.toml`, state, bookmarks, or data. |
 | Rofi | `~/.config/rofi/config.rasi`, normal discovery. | `~/.config/rofi/mango.rasi`; launch Mango's Rofi with documented `-config`. Theme imports/generated files remain file-level copies under the Rofi config directory. |
 | Kitty | `~/.config/kitty/kitty.conf`, normal discovery. | `~/.config/kitty/mango.conf`; launch with documented `--config`. Include the conventional user `kitty.conf` when present, omit it when absent, then import generated colors; rerun the installer after creating it. Includes/generated colors remain under Kitty's actual config directory. Preserve graphics protocol support. |
 | rmpc | Not installed by the current one-time installer; template only. | Do not install config. Preserve all existing MPD/rmpc settings. |
@@ -82,8 +82,9 @@ erase pre-existing data: differing destinations stop before any write.
 
 Documented options are not runtime proof. Mango import syntax and parser check
 are upstream-documented. Waybar's Mango modules, Waybar absolute include path
-rendering, wlogout config layout, portal precedence, notification service
-switching, and package behavior still require acceptance tests.
+rendering, wlogout config layout, Luciole config/validation and palette reload,
+portal precedence and registration, notification service switching, and package
+behavior still require acceptance tests.
 
 ### Waybar entry point
 
@@ -167,14 +168,22 @@ current docs explicitly say Mango propagates `WAYLAND_DISPLAY` and
 `dbus-update-activation-environment` commands.
 
 Luciole's current FileChooser guide requires its installed portal registration
-file and D-Bus service, plus `xdg-desktop-portal`. Add
-`org.freedesktop.impl.portal.FileChooser=luciole;gtk` to the existing
-Mango-specific user portal config only when the installed Luciole package
-registers those files. Preserve `default=gtk`, wlr screen-capture entries, and
-all other existing portal preferences. Do not replace global portal config or
-add `xdg-desktop-portal-umbriel` as a generic Luciole dependency. If an existing
-user Mango portal override exists, merge the single FileChooser preference
-after conflict review and backup.
+file and D-Bus service, plus `xdg-desktop-portal`. The maintained
+`~/.config/xdg-desktop-portal/mango-portals.conf` therefore carries the complete
+packaged Mango policy: `default=gtk`, wlr ScreenCast and Screenshot,
+`Inhibit=none`, and `org.freedesktop.impl.portal.FileChooser=luciole;gtk`.
+Mango's session entry declares `DesktopNames=mango;wlroots`, so the lowercase
+desktop name makes this file the first match. It overrides the generic user `portals.conf` without
+editing it; the generic file remains for other sessions. If Luciole is not
+installed in coexist, the chooser preference falls back to GTK. Upstream's
+Meson rules install `/usr/share/xdg-desktop-portal/portals/luciole.portal`
+(`FileChooser`, D-Bus name `org.freedesktop.impl.portal.desktop.luciole`) and
+`/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.luciole.service`
+(`Exec=luciole --file-chooser-service`); the AUR `package()` runs that Meson
+install. The installed files, portal restart, and chooser behavior remain live
+acceptance checks because Luciole is not installed here. Do not
+replace the global portal config or add `xdg-desktop-portal-umbriel` as a
+generic Luciole dependency.
 
 ## Theme architecture
 
@@ -262,7 +271,12 @@ ArchWiki. Both are explicit AUR exceptions until official packages appear.
 SwayNC is required for standalone but excluded from coexist's required package
 set; Dunst remains coexist's sole notification provider until switching passes
 the acceptance tests. Matugen is required for complete standalone because
-Material You is committed.
+Material You is committed. Luciole is required in standalone and optional in
+coexist, where i3 may retain its existing file manager. Its feature group pulls
+`gvfs` for Trash and remote folders; `luciole-git` itself already declares it as
+a hard dependency. `gvfs-smb`, `gvfs-dnssd`, and `glib-networking` remain
+optional network backends, while `ffmpeg`/`ffmpegthumbnailer` and `poppler` stay
+optional utilities for video and PDF previews.
 
 The AUR process is explicit: do not bootstrap an AUR helper; fetch the AUR
 PKGBUILD/.SRCINFO, inspect the build recipe and source URLs/checksums, build
@@ -293,7 +307,7 @@ framework. It consumes a profile and the file map, then:
    conflict stops the whole install before a write; `--force` is the only way
    to overwrite declared installer targets. Generated theme files are
    intentionally refreshed rather than conflict-checked.
-4. Writes installer entrypoints, then refreshes the five generated theme
+4. Writes installer entrypoints, then refreshes the six generated theme
    outputs, then writes the ordinary theme selection file last.
 5. Creates no persistent ownership index, transaction history, rollback
    archive, backup folder, or Mango Dotfiles XDG state directory.
@@ -310,14 +324,15 @@ rejected before writes. The read-only coexist Kitty user include is the sole
 exception: a final symlink to a regular file is accepted, including a dotfiles
 target outside the XDG root; dangling symlinks, directories, and symlinked
 ancestors are rejected. Theme rendering uses the same config-only destination
-checks and writes only Mango, Waybar, Rofi, Kitty, and SwayNC outputs. Dry-run
-performs all checks and reports the plan without creating directories or files.
+checks and writes only Mango, Waybar, Rofi, Kitty, SwayNC, and Luciole outputs.
+The dry run performs all checks and reports the plan without creating
+directories or files.
 
 ## Scripts
 
 User-facing commands are versioned under `scripts/` and share code through
 `scripts/lib/`. The installer copies the current Mango command, `lib/`,
-the manifest, palettes, and the five used templates into
+the manifest, palettes, and the six used templates into
 `$XDG_CONFIG_HOME/mango/cli`; the installed command resolves that tree, never
 the Git checkout. `scripts/mango theme list|set|pick` drives the existing
 renderer, with Material You reading the selected wallpaper and the best-effort
@@ -341,8 +356,8 @@ implementation.
 | Waybar | [Arch package](https://archlinux.org/packages/extra/x86_64/waybar/), [upstream manual](https://github.com/Alexays/Waybar/blob/master/man/waybar.5.scd.in), [Mango configuration basics](https://github.com/mangowm/mango/wiki/basics). Local package is 0.16.0-3; its packaged man pages document JSONC includes, Mango workspace/layout modules, workspace click actions, and the native app modules used here. Both rendered profile paths are statically checked; GTK imports and visual behavior need a graphical check. |
 | SwayNC and Dunst | [SwayNC activation descriptor](https://github.com/ErikReider/SwayNotificationCenter/blob/main/services/dbus/org.erikreider.swaync.service.in), [Arch SwayNC package](https://archlinux.org/packages/extra/x86_64/swaync/), [Arch SwayNC manual](https://man.archlinux.org/man/swaync.1.en), [Dunst FAQ](https://dunst-project.org/documentation/faq/), [Dunst Arch package files](https://archlinux.org/packages/extra/x86_64/dunst/files/). Both claim the standard notifications name. SwayNC descriptor ties to `swaync.service`; Dunst FAQ documents the user D-Bus override location and service selection. Actual persistent-user-manager switching has not been tested. |
 | D-Bus activation | [D-Bus daemon manual](https://dbus.freedesktop.org/doc/dbus-daemon.1.html). User `$XDG_DATA_HOME/dbus-1/services` precedes system service directories; first matching service wins; user-bus implementations monitor service directories subject to implementation behavior. Reload/activation must be tested on Arch's active broker/systemd setup. |
-| Portals | [Mango portal guide](https://github.com/mangowm/mango/blob/main/docs/configuration/xdg-portals.md), [Luciole FileChooser guide](https://docs.noctalia.dev/luciole/file-picker/), [ArchWiki portal](https://wiki.archlinux.org/title/XDG_Desktop_Portal). Mango has a per-session user preference file and auto-propagates env; Luciole supports a FileChooser preference merged into existing portal settings. |
-| Luciole | [Config](https://docs.noctalia.dev/luciole/configuration/), [settings/state paths](https://docs.noctalia.dev/luciole/settings/), [Arch install guide](https://docs.noctalia.dev/luciole/installation/), [official Luciole palette template](https://github.com/noctalia-dev/noctalia/blob/main/assets/templates/luciole/colors.toml). `config.toml` is declarative; UI writes `settings.toml`; palette is `colors.toml`; state paths are separate. AUR package currently documented as `luciole-git`. |
+| Portals | [Mango portal guide](https://github.com/mangowm/mango/blob/main/docs/configuration/xdg-portals.md), [Luciole FileChooser guide](https://docs.noctalia.dev/luciole/file-picker/), [ArchWiki portal](https://wiki.archlinux.org/title/XDG_Desktop_Portal). Mango has a per-session desktop-specific preference file and auto-propagates env; Luciole adds a FileChooser backend while GTK remains the fallback. The maintained file preserves wlr capture and Inhibit policy. |
+| Luciole | [Config](https://docs.noctalia.dev/luciole/configuration/), [settings/state paths](https://docs.noctalia.dev/luciole/settings/), [Arch install guide](https://docs.noctalia.dev/luciole/installation/), [official Luciole palette template](https://github.com/noctalia-dev/noctalia/blob/main/assets/templates/luciole/colors.toml). `config.toml` is declarative; UI writes `settings.toml`; palette is `colors.toml` with exactly 28 supported roles; state paths are separate. No per-app font key is supported: Luciole follows the GNOME/GTK system font. AUR package currently documented as `luciole-git` and hard-depends on `gvfs`; preview codecs remain optional. |
 | rmpc | [Config](https://rmpc.mierak.dev/configuration/), [theme path precedence](https://rmpc.mierak.dev/configuration/theme/), [CLI](https://rmpc.mierak.dev/reference/cli-command-mode/), [Arch package files](https://archlinux.org/packages/extra/x86_64/rmpc/files/). Theme path checks config `themes/<name>.ron` variants, then other paths; `--theme` supports an explicit file. rmpc is official Extra. |
 | Kitty/Rofi/SwayNC | [Kitty config and invocation](https://sw.kovidgoyal.net/kitty/conf/), [Rofi upstream](https://github.com/davatorium/rofi), [Rofi Arch package](https://archlinux.org/packages/extra/x86_64/rofi/), [SwayNC manual](https://man.archlinux.org/man/swaync.1.en). Documented config selectors support per-invocation isolation. Verify on installed builds. |
 | Matugen | [Arch Extra package](https://archlinux.org/packages/extra/x86_64/matugen/), [upstream v4 releases](https://github.com/InioX/matugen/releases), [upstream README](https://github.com/InioX/Matugen). Arch offers 4.2.0-1. The CLI uses `--old-json-output` to select the pre-v4 JSON shape and `--source-color-index 0` to avoid an interactive picker; the parser strictly validates `colors.dark`. Wallpaper setting is disabled in the adapter config. |
@@ -354,9 +369,11 @@ implementation.
 
 Documentation confirms conventional discovery, documented explicit selectors,
 Mango config import/check options, Waybar 0.16.0 module and include syntax,
-current portal/environment behavior, Luciole palette/settings paths, rmpc theme
-lookup/override, and package sources. Static checks are not live desktop tests.
+current portal/environment behavior, Luciole config/palette/settings paths and
+its 28 color roles, rmpc theme lookup/override, and package sources. Static checks are not live desktop tests.
 Waybar geometry, GTK theme imports, and device/service module behavior still
 need a graphical session. Portal file registration and merged priority,
-notification switching, and application-native rendering also need acceptance
-tests. No packages, live paths, or desktop services were changed in this task.
+notification switching, Luciole's config validator and palette reload, portal
+registration/chooser behavior, and application-native rendering also need
+acceptance tests. No packages, live paths, or desktop services were changed in
+this task.

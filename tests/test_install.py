@@ -46,6 +46,9 @@ COEXIST_TREE = {
     "swaync/config.json",
     "swaync/style.css",
     "swaync/generated/colors.css",
+    "luciole/config.toml",
+    "luciole/colors.toml",
+    "xdg-desktop-portal/mango-portals.conf",
     "mango/cli/night-light",
     "mango/cli/mango",
     "mango/cli/backup",
@@ -65,6 +68,7 @@ COEXIST_TREE = {
     "mango/cli/themes/templates/apps/rofi/colors.rasi.in",
     "mango/cli/themes/templates/apps/kitty/colors.conf.in",
     "mango/cli/themes/templates/apps/swaync/colors.css.in",
+    "mango/cli/themes/templates/apps/luciole/colors.toml.in",
     "mango/scripts/weather-tui.sh",
     "fish/config.fish",
     "fish/conf.d/mango-shortcuts.fish",
@@ -93,6 +97,9 @@ STANDALONE_TREE = {
     "swaync/config.json",
     "swaync/style.css",
     "swaync/generated/colors.css",
+    "luciole/config.toml",
+    "luciole/colors.toml",
+    "xdg-desktop-portal/mango-portals.conf",
     "mango/cli/night-light",
     "mango/cli/mango",
     "mango/cli/backup",
@@ -112,6 +119,7 @@ STANDALONE_TREE = {
     "mango/cli/themes/templates/apps/rofi/colors.rasi.in",
     "mango/cli/themes/templates/apps/kitty/colors.conf.in",
     "mango/cli/themes/templates/apps/swaync/colors.css.in",
+    "mango/cli/themes/templates/apps/luciole/colors.toml.in",
     "mango/scripts/weather-tui.sh",
     "fish/config.fish",
     "fish/conf.d/mango-shortcuts.fish",
@@ -144,7 +152,7 @@ class ManifestTests(unittest.TestCase):
         for obsolete in ("ownership_records", "backup_root", "operations"):
             self.assertNotIn(obsolete, self.manifest)
         entries = self.manifest["entries"]
-        self.assertEqual(len(entries), 44)
+        self.assertEqual(len(entries), 48)
         expected_ids = {
             "mango-main-config", "mango-settings", "mango-layout", "mango-keybinds",
             "mango-profile-launch-include", "mango-generated-colors",
@@ -165,6 +173,8 @@ class ManifestTests(unittest.TestCase):
             "mango-cli-template-mango", "mango-cli-template-waybar",
             "mango-cli-template-rofi", "mango-cli-template-kitty",
             "mango-cli-template-swaync",
+            "luciole-config", "luciole-generated-colors", "xdg-portal-mango",
+            "mango-cli-template-luciole",
             "fish-config", "fish-shortcuts", "fish-backup-function",
             "fish-package-cache-function",
         }
@@ -186,12 +196,13 @@ class ManifestTests(unittest.TestCase):
             self.assertIn(entry["file_type"], {"maintained", "rendered"})
             self.assertRegex(entry["expected_permissions"], r"^0[0-7]{3}$")
 
-    def test_theme_outputs_are_only_the_five_integrated_apps(self):
+    def test_theme_outputs_are_only_the_six_integrated_apps(self):
         entries = [entry for entry in self.manifest["entries"] if entry.get("theme_output")]
         self.assertEqual(
             {entry["id"] for entry in entries},
             {"mango-generated-colors", "waybar-generated-colors",
-             "rofi-generated-colors", "kitty-generated-colors", "swaync-generated-colors"},
+             "rofi-generated-colors", "kitty-generated-colors", "swaync-generated-colors",
+             "luciole-generated-colors"},
         )
         for entry in entries:
             self.assertEqual(entry["file_type"], "rendered")
@@ -206,8 +217,17 @@ class ManifestTests(unittest.TestCase):
             ]
             self.assertEqual(len(destinations), len(set(destinations)))
             for destination in destinations:
-                for app in ("wlogout", "luciole", "rmpc"):
+                for app in ("wlogout", "rmpc"):
                     self.assertNotIn(f"xdg_config://{app}", destination)
+            for required in (
+                "xdg_config://luciole/config.toml",
+                "xdg_config://luciole/colors.toml",
+                "xdg_config://xdg-desktop-portal/mango-portals.conf",
+            ):
+                self.assertIn(required, destinations)
+            self.assertNotIn(
+                "xdg_config://xdg-desktop-portal/portals.conf", destinations
+            )
 
     def test_manifest_has_no_legacy_state_or_transaction_machinery(self):
         text = (REPO / "profiles/deployment-map.yaml").read_text()
@@ -228,6 +248,8 @@ class ProfileTreeTests(unittest.TestCase):
                 "kitty/kitty.conf": "font_size 12\n",
                 "rofi/config.rasi": "rofi user config\n",
                 "waybar/config.jsonc": "{\"name\": \"user\"}\n",
+                "xdg-desktop-portal/portals.conf": "[preferred]\ndefault=gtk\n",
+                "luciole/settings.toml": "schema_version = 1\n",
             }
             for relative, content in foreign.items():
                 path = root / "config" / relative
@@ -239,7 +261,15 @@ class ProfileTreeTests(unittest.TestCase):
                 self.assertEqual((root / "config" / relative).read_text(), content)
             self.assertTrue(no_symlinks(root))
             self.assertFalse((root / "config/wlogout").exists())
-            self.assertFalse((root / "config/luciole").exists())
+            self.assertTrue((root / "config/luciole/config.toml").is_file())
+            self.assertTrue((root / "config/luciole/colors.toml").is_file())
+            self.assertEqual(
+                (root / "config/luciole/settings.toml").read_text(),
+                "schema_version = 1\n",
+            )
+            self.assertTrue(
+                (root / "config/xdg-desktop-portal/mango-portals.conf").is_file()
+            )
             self.assertFalse((root / "config/rmpc").exists())
             launch = (root / "config/mango/launch.conf").read_text()
             self.assertNotIn("exec_once=swaync", launch)

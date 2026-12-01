@@ -50,7 +50,10 @@ package_sources:
     otf-firamono-nerd: { repository: extra, purpose: Kitty-terminal-typography }
     papirus-icon-theme: { repository: extra, purpose: file-and-application-icons }
     adwaita-icon-theme: { repository: extra, purpose: GTK-icon-fallback }
-    gvfs: { repository: extra, purpose: optional-Luciole-trash-and-remote-files }
+    gvfs: { repository: extra, purpose: required-Luciole-trash-and-remote-files }
+    gvfs-smb: { repository: extra, purpose: optional-Luciole-SMB-network-locations }
+    gvfs-dnssd: { repository: extra, purpose: optional-Luciole-network-discovery }
+    glib-networking: { repository: extra, purpose: optional-Luciole-secure-WebDAV }
     ffmpeg: { repository: extra, purpose: optional-Luciole-video-previews-and-recording-codecs }
     poppler: { repository: extra, purpose: optional-Luciole-PDF-previews }
     ffmpegthumbnailer: { repository: extra, purpose: optional-video-thumbnails }
@@ -60,6 +63,7 @@ package_sources:
     luciole-git:
       purpose: Luciole-file-manager-and-FileChooser-backend
       required_for_standalone_applications: true
+      optional_in_coexist: true
       upstream_arch_package: https://aur.archlinux.org/packages/luciole-git
     wlogout:
       purpose: Wayland-logout-menu
@@ -97,7 +101,6 @@ groups:
       - mpd
       - rmpc
     aur:
-      - luciole-git
       - wlogout
 
   profile_specific_required_applications:
@@ -138,14 +141,17 @@ groups:
       - xdg-desktop-portal
       - luciole-git
       - xdg-desktop-portal-gtk
+      - gvfs
     material_you:
       - matugen
 
-  optional_coexist_applications: [swaync]
+  optional_coexist_applications: [swaync, luciole-git]
 
   optional_utilities:
     - pavucontrol
-    - gvfs
+    - gvfs-smb
+    - gvfs-dnssd
+    - glib-networking
     - ffmpeg
     - poppler
     - ffmpegthumbnailer
@@ -172,8 +178,8 @@ profiles:
       - adwaita-icon-theme
     required_applications:
       official_arch: [waybar, rofi, kitty, mpd, rmpc]
-      aur: [luciole-git, wlogout]
-    optional_applications: [swaync]
+      aur: [wlogout]
+    optional_applications: [swaync, luciole-git]
     required_feature_dependencies:
       - audio
       - bluetooth
@@ -183,8 +189,8 @@ profiles:
       - lock_and_idle
       - brightness
       - calculator
-      - luciole_file_picker
     optional_features:
+      - luciole_file_picker
       - material_you
       - optional_utilities
     external_existing_requirements: [dunst]

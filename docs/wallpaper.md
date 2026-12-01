@@ -118,12 +118,12 @@ clear error and leaves the state file unchanged.
 
 Applying a wallpaper with a static theme (Monochrome, Catppuccin, Gruvbox)
 only applies the image and records history. It does not invoke Matugen and
-does not rewrite any of the five application color outputs or `theme.toml`.
+does not rewrite any of the six application color outputs or `theme.toml`.
 
 When the active selection is Material You, applying a wallpaper validates the
-image, runs the existing Matugen pipeline, renders all five application outputs
-(Mango, Waybar, Rofi, Kitty, SwayNC) through the existing single renderer,
-applies the image, and commits the outputs before recording state. The
+image, runs the existing Matugen pipeline, renders all six application outputs
+(Mango, Waybar, Rofi, Kitty, SwayNC, Luciole) through the existing single
+renderer, applies the image, and commits the outputs before recording state. The
 `wallpaper` key in `theme.toml` is updated to the applied path because Material
 You requires it; a failure in Matugen or rendering restores the previous
 `swaybg` instance and leaves `theme.toml` and `wallpaper.toml` untouched.

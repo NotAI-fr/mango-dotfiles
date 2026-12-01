@@ -8,12 +8,16 @@ The core Mango compositor configuration and Waybar's Minimal/Floating source
 configurations are implemented. Mango autostarts one Minimal Waybar instance.
 The canonical theme system supports Monochrome, Catppuccin Mocha, Gruvbox Dark,
 and Material You through one validated palette schema and one app renderer. The
-current installer integrates Mango, Waybar, SwayNC, Rofi, and Kitty, plus
-the maintained Fish files and runtime helpers. SwayNC starts only in
-standalone; coexist remains Dunst-only. Templates for wlogout,
-Luciole, and rmpc remain in the repository for later work and are not
-installed or rendered yet. No files have been installed to live XDG
-locations, and no packages or desktop services have been changed.
+current installer integrates Mango, Waybar, SwayNC, Rofi, Kitty, and Luciole,
+plus the maintained Fish files and runtime helpers. SwayNC starts only in
+standalone; coexist remains Dunst-only. Luciole is required in standalone, and
+its package is optional in coexist so an existing i3 file manager can remain.
+Its base config and generated palette are installed in both profiles without
+touching GUI-owned settings. The
+Mango-specific portal file preserves wlr capture and adds Luciole FileChooser.
+Templates for wlogout and rmpc remain in the repository for later work. No
+files have been installed to live XDG locations, and no packages or desktop
+services have been changed.
 
 ## Repository
 
@@ -22,6 +26,10 @@ locations, and no packages or desktop services have been changed.
 - `config/waybar/` — shared Waybar modules, two profile-rendered layout entry
   points, and common CSS.
 - `config/fish/` — maintained Fish startup, shortcuts, and user functions.
+- `config/luciole/` — declarative Luciole base config; the generated palette
+  lives beside it at runtime, while GUI-owned `settings.toml` stays untouched.
+- `config/xdg-desktop-portal/` — Mango-specific portal preferences with GTK
+  fallback, wlr capture, and the Luciole FileChooser backend.
 - `themes/palettes/` and `themes/templates/apps/` — static canonical palettes
   and the single application adapter tree.
 - `scripts/` — the one-time installer, `backup` and `foldersync`
@@ -72,7 +80,7 @@ live paths during validation.
 
 The installer also copies the self-contained theme command to
 `~/.config/mango/cli`, including its helper modules, manifest, static palettes,
-and the five templates it uses. It does not execute from this Git checkout and
+and the six templates it uses. It does not execute from this Git checkout and
 does not use `~/.local/bin` or `~/.local/share`.
 
 The installed Fish configuration puts `~/.config/mango/cli` first on
@@ -161,7 +169,7 @@ separate from `theme.toml`. Thumbnails are content-addressed and disposable
 under `$XDG_CACHE_HOME/mango/wallpapers/thumbnails`. A static theme applies the
 image and records state without touching Matugen or the generated palettes.
 Material You validates the image, runs the existing Matugen pipeline, renders
-all five application outputs, and updates the `wallpaper` key in `theme.toml`;
+all six application outputs, and updates the `wallpaper` key in `theme.toml`;
 a failure leaves the previous image and theme selection intact.
 `theme set Material-You` falls back to the current image in `wallpaper.toml`
 when `theme.toml` has no wallpaper key.

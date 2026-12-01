@@ -211,6 +211,36 @@ entries:
       coexist: xdg_config://swaync/generated/colors.css
       standalone: xdg_config://swaync/generated/colors.css
 
+  # The maintained base file never includes or overwrites Luciole's GUI-owned
+  # settings.toml; the generated palette is a separate app-owned file.
+  - id: luciole-config
+    source: config/luciole/config.toml
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://luciole/config.toml
+      standalone: xdg_config://luciole/config.toml
+
+  - id: luciole-generated-colors
+    source: themes/templates/apps/luciole/colors.toml.in
+    file_type: rendered
+    theme_output: true
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://luciole/colors.toml
+      standalone: xdg_config://luciole/colors.toml
+
+  # Desktop-specific name because Mango's session advertises DesktopNames=mango.
+  # It takes precedence over the generic user portals.conf and preserves the
+  # packaged Mango fallback and wlr capture choices.
+  - id: xdg-portal-mango
+    source: config/xdg-desktop-portal/mango-portals.conf
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://xdg-desktop-portal/mango-portals.conf
+      standalone: xdg_config://xdg-desktop-portal/mango-portals.conf
+
   - id: mango-night-light-helper
     source: scripts/night-light
     file_type: maintained
@@ -362,6 +392,14 @@ entries:
     profiles:
       coexist: xdg_config://mango/cli/themes/templates/apps/swaync/colors.css.in
       standalone: xdg_config://mango/cli/themes/templates/apps/swaync/colors.css.in
+
+  - id: mango-cli-template-luciole
+    source: themes/templates/apps/luciole/colors.toml.in
+    file_type: maintained
+    expected_permissions: "0644"
+    profiles:
+      coexist: xdg_config://mango/cli/themes/templates/apps/luciole/colors.toml.in
+      standalone: xdg_config://mango/cli/themes/templates/apps/luciole/colors.toml.in
 
   - id: rofi-wallpaper-picker
     source: config/rofi/wallpaper.rasi.in
