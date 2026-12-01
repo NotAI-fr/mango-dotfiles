@@ -205,7 +205,7 @@ check_unpushed_commits() {
     if [[ "$path" != "$BACKUP_REL/"* ]]; then
       die "local commits ahead of $upstream touch non-backup paths; refusing to publish: $path"
     fi
-  done < <(git -C "$REPO" diff --name-only -z "$upstream..HEAD")
+  done < <(git -C "$REPO" log --format= --name-only -z "$upstream..HEAD")
 }
 
 maybe_publish_pull() {
@@ -261,7 +261,7 @@ push_snapshot() {
     if [[ "$path" != "$BACKUP_REL/"* ]]; then
       die "refusing to push commits that touch non-backup paths: $path"
     fi
-  done < <(git -C "$REPO" diff --name-only -z "$upstream..HEAD")
+  done < <(git -C "$REPO" log --format= --name-only -z "$upstream..HEAD")
 
   printf 'Pushing %s to %s...\n' "$BRANCH" "$upstream"
   if ! GIT_TERMINAL_PROMPT=0 git -C "$REPO" push -- "$remote" "HEAD:$merge"; then
@@ -291,6 +291,13 @@ publish_snapshot() {
   for path in "${staged[@]}"; do
     [[ "$path" == "$BACKUP_REL/"* ]] || die "refusing to commit changes outside $BACKUP_REL: $path"
   done
+
+  while IFS= read -r -d '' path; do
+    [[ "$path" == "$BACKUP_REL/"* ]] || die "working tree changed outside $BACKUP_REL while preparing the snapshot: $path"
+  done < <(
+    git -C "$REPO" diff --name-only -z
+    git -C "$REPO" ls-files --others --exclude-standard -z
+  )
 
   if ((${#staged[@]})); then
     printf '\nCommitting snapshot...\n'

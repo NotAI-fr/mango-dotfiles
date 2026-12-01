@@ -332,6 +332,20 @@ class BackupCommandTests(unittest.TestCase):
         )
         self.assertIn("Backup published successfully", retry.stdout)
 
+    def test_publish_refuses_reverted_non_backup_commit_history(self) -> None:
+        _remote, _seed, clone = self.make_remote_clone()
+        (clone / "notes.txt").write_text("temporary local work\n")
+        self.git("add", "notes.txt", cwd=clone)
+        self.git("commit", "-qm", "local work", cwd=clone)
+        self.git("rm", "-q", "notes.txt", cwd=clone)
+        self.git("commit", "-qm", "revert local work", cwd=clone)
+        self.write_config("fish/config.fish", "set -gx EDITOR nvim\n")
+
+        result = self.run_backup("--publish", repo=clone)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("non-backup paths", result.stderr)
+        self.assertFalse((clone / "backups/live-config/.config/fish/config.fish").exists())
+
     def test_publish_pushes_only_the_current_branch(self) -> None:
         remote, _seed, clone = self.make_remote_clone()
         self.git("checkout", "-qb", "other", cwd=clone)
