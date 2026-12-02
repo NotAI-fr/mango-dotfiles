@@ -203,7 +203,12 @@ color_folders() {
     mkdir -p "$mine"
     touch "$mine/.made-by-theme"
     ln -s "$system/index.theme" "$mine/index.theme"
-    for size in 22x22 24x24 32x32 48x48 64x64; do
+    # Every size Papirus has folder icons in (16x16 up to 128x128, and the @2x
+    # ones): apps pick the size nearest what they draw, so a missing size
+    # (Luciole's 80px grid uses 96x96) would show the default colour.
+    for size in "$system"/*/places/; do
+        size=${size%/places/}
+        size=${size##*/}
         for file in "$system/$size/places/"{folder,user}-"$color"{-*,}.svg; do
             [[ -e $file ]] || continue
             base=${file##*/}
