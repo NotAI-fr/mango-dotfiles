@@ -1,0 +1,289 @@
+#!/usr/bin/env bash
+# install.sh: turn a fresh, minimal Arch install into the Mango desktop.
+#
+#   ./install.sh            install everything
+#   ./install.sh --dry-run  only show what would happen; changes nothing
+#
+# Run it as your normal user (not root), from the cloned repo. It asks for
+# your password (sudo) when it installs packages. It is safe to run again:
+# every step skips what is already done.
+#
+# Keep the repo where you cloned it (for example ~/mango-dotfiles): your
+# configs become links pointing into it, so moving it breaks them.
+#
+# The steps:
+#   1. Official packages from packages/pacman.txt, with pacman.
+#   2. paru, the helper that builds AUR packages, if it is missing.
+#   3. AUR packages from packages/aur.txt, with paru, after showing the list.
+#   4. Link every config into your home folder with GNU Stow.
+#   5. Colours (`theme`), and the GTK theme, icons, cursor and font.
+#   6. Background services: network, Bluetooth, sound, mpd, Syncthing.
+#   7. fish as your shell. Logging in on tty1 then starts Mango.
+
+set -euo pipefail
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+
+dry_run=false
+case ${1:-} in
+    --dry-run) dry_run=true ;;
+    "") ;;
+    *) echo "usage: $0 [--dry-run]" >&2; exit 1 ;;
+esac
+
+not_found=() # package names nobody could find, listed at the end
+notes=()     # warnings, repeated at the end so they aren't missed
+
+step() { printf '\n==> %s\n' "$*"; }
+info() { printf '    %s\n' "$*"; }
+warn() { printf '    WARNING: %s\n' "$*"; notes+=("$*"); }
+
+# Every command that changes the system goes through `run`. In a dry run it is
+# only printed. Read-only checks (is this installed? is that file in the way?)
+# run for real in both modes, so a dry run still finds problems.
+run() {
+    if $dry_run; then
+        printf '    would run:'
+        printf ' %q' "$@"
+        printf '\n'
+    else
+        "$@"
+    fi
+}
+
+# Print a package list file without comments and blank lines.
+read_list() { sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$1"; }
+
+if [[ $(id -u) -eq 0 ]]; then
+    echo "Run this as your normal user, not as root. It uses sudo when needed." >&2
+    exit 1
+fi
+if ! command -v pacman >/dev/null; then
+    echo "pacman not found: this script is for Arch Linux." >&2
+    exit 1
+fi
+if $dry_run; then
+    echo "DRY RUN: nothing will be changed. 'would run' lines show what a real run does."
+fi
+
+# ---------------------------------------------------------------------------
+step "1/7 Official packages (packages/pacman.txt)"
+
+# Refresh the package lists first so the name check below is up to date.
+run sudo pacman -Sy
+
+mapfile -t wanted < <(read_list "$repo/packages/pacman.txt")
+official=()
+for_paru=() # names pacman doesn't know; paru gets a go at them in step 3
+if ! pacman -Si pacman >/dev/null 2>&1; then
+    # pacman doesn't even know itself: its package lists are missing.
+    if ! $dry_run; then
+        echo "    pacman's package lists are empty. Check the internet connection" >&2
+        echo "    and try 'sudo pacman -Sy' by hand." >&2
+        exit 1
+    fi
+    warn "pacman's package lists are empty here, so names can't be checked in a dry run (a real run refreshes them first)."
+    official=("${wanted[@]}")
+else
+    for pkg in "${wanted[@]}"; do
+        if pacman -Si "$pkg" >/dev/null 2>&1; then
+            official+=("$pkg")
+        else
+            for_paru+=("$pkg")
+        fi
+    done
+fi
+if ((${#for_paru[@]})); then
+    warn "Not in the official repos, trying them with paru instead: ${for_paru[*]}"
+fi
+# -Syu also updates what is already installed (Arch doesn't support mixing
+# old and new packages). --needed skips packages that are already installed.
+if ((${#official[@]})); then
+    run sudo pacman -Syu --needed "${official[@]}"
+fi
+
+# ---------------------------------------------------------------------------
+step "2/7 AUR helper (paru)"
+
+# paru, because it shows each AUR package's build file before building it
+# (an AUR package is a recipe written by another user, so it is worth a look)
+# and it is the most widely used helper. paru-bin is the ready-made version:
+# no 15-minute compile on the ThinkPad.
+if command -v paru >/dev/null; then
+    info "paru is already installed."
+else
+    build_dir="${TMPDIR:-/tmp}/paru-bin-build"
+    run rm -rf "$build_dir"
+    run git clone https://aur.archlinux.org/paru-bin.git "$build_dir"
+    run env -C "$build_dir" makepkg -si --noconfirm
+    run rm -rf "$build_dir"
+fi
+
+# ---------------------------------------------------------------------------
+step "3/7 AUR packages (packages/aur.txt)"
+
+mapfile -t aur_wanted < <(read_list "$repo/packages/aur.txt")
+aur_wanted+=("${for_paru[@]}")
+
+to_build=()
+for pkg in "${aur_wanted[@]}"; do
+    pacman -Q "$pkg" >/dev/null 2>&1 || to_build+=("$pkg")
+done
+
+if command -v paru >/dev/null; then
+    checked=()
+    for pkg in "${to_build[@]}"; do
+        if paru -Si "$pkg" >/dev/null 2>&1; then
+            checked+=("$pkg")
+        else
+            not_found+=("$pkg")
+        fi
+    done
+    to_build=("${checked[@]}")
+else
+    info "(paru isn't installed yet, so these names can't be checked in a dry run.)"
+fi
+
+if ((${#to_build[@]} == 0)); then
+    info "Nothing to build: everything in the list is installed."
+else
+    info "These will be downloaded and built on this computer:"
+    printf '      %s\n' "${to_build[@]}"
+    info "paru shows each build file (PKGBUILD) first: read or press q, then confirm."
+    if $dry_run; then
+        run paru -S --needed "${to_build[@]}"
+    else
+        read -rp "    Build them now? [Y/n] " answer
+        if [[ $answer == [nN]* ]]; then
+            warn "AUR packages skipped. Run the script again to build them."
+        else
+            paru -S --needed "${to_build[@]}"
+        fi
+    fi
+fi
+
+# ---------------------------------------------------------------------------
+step "4/7 Link the configs into $HOME (GNU Stow)"
+
+# The usual home folders (Music for mpd, Pictures for screenshots and walls).
+run xdg-user-dirs-update
+run mkdir -p "$HOME/.config/mpd/playlists"
+
+# Every top-level folder is a stow package, except these three.
+packages=()
+for dir in "$repo"/*/; do
+    name=$(basename "$dir")
+    case $name in packages | themes | tests) continue ;; esac
+    packages+=("$name")
+done
+info "Packages: ${packages[*]}"
+
+# --no-folding links single files, never whole folders, so files apps write
+# for themselves stay out of the repo. --restow also removes links to files
+# that have since been deleted from the repo.
+stow_args=(--no-folding --restow --dir "$repo" --target "$HOME")
+
+if ! command -v stow >/dev/null; then
+    info "(stow isn't installed yet, so files in the way can't be checked in a dry run.)"
+    run stow "${stow_args[@]}" "${packages[@]}"
+# Try it first without touching anything. Stow refuses to replace a real
+# file with a link, and so does this script: you decide what happens to it.
+elif ! conflicts=$(stow --simulate "${stow_args[@]}" "${packages[@]}" 2>&1); then
+    echo
+    echo "    These files in your home folder are in the way (stow's words below):"
+    printf '%s\n' "$conflicts" | sed 's/^/      /'
+    echo "    Nothing was linked. Move each file somewhere safe (or delete it if you"
+    echo "    don't need it), then run this script again."
+    if ! $dry_run; then
+        exit 1
+    fi
+    warn "Files in the way (see above): a real run would stop here."
+else
+    run stow "${stow_args[@]}" "${packages[@]}"
+fi
+
+# ---------------------------------------------------------------------------
+step "5/7 Colours, icons, cursor and font"
+
+# The theme script writes every app's colours file. On a re-run, keep the
+# theme you picked rather than going back to Monochrome.
+theme="$repo/bin/.local/bin/theme"
+first_time=true
+if [[ -f $HOME/.config/current-theme ]]; then
+    first_time=false
+    run "$theme" "$(<"$HOME/.config/current-theme")"
+else
+    run "$theme" monochrome
+fi
+
+# GTK apps on Wayland read these settings, not settings.ini.
+gset() {
+    run gsettings set org.gnome.desktop.interface "$1" "$2" ||
+        warn "Could not set GTK setting $1 (run the script again from inside Mango)."
+}
+gset gtk-theme 'adw-gtk3-dark'
+gset color-scheme 'prefer-dark'
+gset icon-theme 'Papirus-Dark'
+gset cursor-theme 'Bibata-Modern-Classic'
+gset cursor-size 24
+gset font-name 'JetBrainsMono Nerd Font 10'
+gset monospace-font-name 'JetBrainsMono Nerd Font 10'
+
+# Grey folder icons to match Monochrome. Only the first time, so a later
+# choice of yours isn't undone.
+if $first_time; then
+    run sudo papirus-folders -C grey --theme Papirus-Dark ||
+        warn "papirus-folders failed (is it installed? see step 3)."
+fi
+
+# ---------------------------------------------------------------------------
+step "6/7 Background services"
+
+run sudo systemctl enable --now bluetooth.service ||
+    warn "Could not turn on Bluetooth."
+
+# NetworkManager runs Wi-Fi (the Super+W menu talks to it). If the network
+# was set up another way during the Arch install, turning NetworkManager on
+# now could cut the connection mid-install, so it only starts after a reboot.
+if systemctl is-enabled --quiet NetworkManager.service 2>/dev/null; then
+    info "NetworkManager is already on."
+else
+    run sudo systemctl enable NetworkManager.service
+    warn "NetworkManager starts after a reboot. If the Arch install set up iwd or systemd-networkd, turn those off so they don't fight: sudo systemctl disable iwd systemd-networkd"
+fi
+
+# Sound (normally on already; this just makes sure), the music server rmpc
+# talks to, and Syncthing. These run as you, not as root.
+run systemctl --user enable pipewire.socket pipewire-pulse.socket wireplumber.service ||
+    warn "Could not turn on the sound services."
+run systemctl --user enable --now mpd.service syncthing.service ||
+    warn "Could not turn on mpd and Syncthing."
+
+# ---------------------------------------------------------------------------
+step "7/7 Shell and login"
+
+fish_path=$(command -v fish || echo /usr/bin/fish)
+if [[ $(getent passwd "$(id -un)" | cut -d: -f7) == "$fish_path" ]]; then
+    info "fish is already your shell."
+else
+    run chsh -s "$fish_path"
+fi
+info "No login manager: log in on the first text screen (tty1) and Mango starts"
+info "by itself (fish/.config/fish/conf.d/start-mango.fish)."
+
+# ---------------------------------------------------------------------------
+step "Summary"
+
+if ((${#not_found[@]})); then
+    echo "    These packages were not found. Fix the names in packages/aur.txt"
+    echo "    (or install them another way), then run the script again:"
+    printf '      %s\n' "${not_found[@]}"
+fi
+for note in "${notes[@]}"; do
+    info "- $note"
+done
+if $dry_run; then
+    echo "    Dry run finished. Nothing was changed."
+else
+    echo "    Done. Reboot, log in on tty1, and Mango starts."
+fi

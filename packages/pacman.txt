@@ -1,0 +1,73 @@
+# Official Arch packages, installed by install.sh with pacman.
+# One name per line. Anything after a # is a comment.
+# A name pacman can't find is not fatal: install.sh hands it to paru, which
+# also searches the AUR, and lists any name nobody can find at the end.
+
+# Tools the installer itself needs (base-devel and git build AUR packages)
+base-devel
+git
+stow
+
+# Desktop pieces
+waybar
+swaync
+rofi                    # rofi 2.0 or newer runs on Wayland
+kitty
+hyprlock
+hypridle
+xdg-desktop-portal
+xdg-desktop-portal-wlr  # screen sharing and screenshots for apps
+xdg-desktop-portal-gtk  # fallback file dialog, and tells apps "dark mode"
+xorg-xwayland           # for the odd app that only speaks X11
+qt6-wayland             # Qt apps (Kate) run natively on Wayland
+mesa                    # graphics drivers (Intel and Radeon)
+libnotify               # notify-send, used by the scripts
+xdg-user-dirs           # creates ~/Music, ~/Pictures, ~/Downloads ...
+
+# Look
+adw-gtk-theme
+qt6ct
+ttf-jetbrains-mono-nerd
+noto-fonts              # normal fonts for web pages
+noto-fonts-emoji
+papirus-icon-theme
+gsettings-desktop-schemas  # the GTK settings install.sh writes
+
+# Wayland tools used by the scripts and menus
+grim
+slurp
+wf-recorder
+wl-clipboard
+cliphist
+wlsunset
+playerctl
+networkmanager
+bluez
+bluez-utils
+bc
+rsync
+curl
+
+# Sound
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol
+
+# Music and video
+mpd
+rmpc
+mpv
+
+# Shell and terminal tools
+fish
+starship
+zoxide
+fastfetch
+btop
+
+# Apps
+kate
+syncthing
+gthumb
+fragments

@@ -1,0 +1,20 @@
+# Packages built by paru (the AUR helper). Mostly AUR packages: made by other
+# Arch users, not by Arch itself, and built on your computer. install.sh shows
+# this list and asks before building anything.
+# One name per line. Anything after a # is a comment.
+#
+# These names could not be checked from where they were written (no access to
+# the AUR). install.sh checks every name first and lists any it can't find at
+# the end, so a wrong name never stops the install. Fix it here and run again.
+
+mangowc                 # the compositor. If not found, try mangowc-git
+wlogout                 # power menu
+papirus-folders         # folder colours for the Papirus icons
+bibata-cursor-theme-bin # cursor (ready-made, no build tools needed)
+mpd-mpris               # lets the Waybar music module see mpd
+luciole-git             # file manager (name from the portal config)
+ox-bin                  # Ox text editor
+helium-browser-bin      # Helium browser
+proton-pass-bin         # Proton Pass
+vesktop                 # Discord client (paru also finds it if it is official)
+budslink                # earbuds app
