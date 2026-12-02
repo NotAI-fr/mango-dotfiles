@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# music-sync: make the USB stick's music folder an exact copy of ~/Music.
+# Files you deleted from ~/Music are deleted from the stick too.
+#
+#   music-sync            copy
+#   music-sync --dry-run  only show what would be copied and deleted
+#
+# Change these two lines to match your stick. When a stick is mounted from
+# the file manager it usually appears at /run/media/<you>/<stick's name>.
+usb_mount="/run/media/$USER/USB"
+usb_music="$usb_mount/Music"
+
+set -euo pipefail
+
+# Refuse to run unless the stick is really there. Without this check, --delete
+# could empty a plain folder that just happens to have the same name.
+if ! mountpoint -q "$usb_mount"; then
+    echo "music-sync: no USB stick mounted at $usb_mount (edit usb_mount at the top of $0)" >&2
+    exit 1
+fi
+
+dry=()
+[[ ${1:-} == --dry-run ]] && dry=(--dry-run)
+
+mkdir -p "$usb_music"
+# -r folders, -t keep dates (so unchanged songs are skipped next time),
+# --modify-window=1 because FAT/exFAT sticks store times to 2 seconds.
+# No -a: USB sticks can't hold Linux owners and permissions.
+rsync -rt --modify-window=1 --delete --info=progress2 "${dry[@]}" "$HOME/Music/" "$usb_music/"
+echo "music-sync: done"
