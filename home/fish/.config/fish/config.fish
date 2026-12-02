@@ -14,15 +14,7 @@ if not contains -- $HOME/.cargo/bin $PATH
     end
 end
 
-# Remove duplicate PATH entries inherited from the session. Add the Mango
-# runtime before system paths. The runtime contains the `mango` CLI, which
-# intentionally shadows /usr/sbin/mango in interactive Fish; the graphical
-# session still starts the packaged compositor itself.
-set -l config_home $HOME/.config
-if set -q XDG_CONFIG_HOME; and test -n "$XDG_CONFIG_HOME"
-    set config_home $XDG_CONFIG_HOME
-end
-
+# Remove duplicate PATH entries inherited from the session.
 set -l deduped_path
 for entry in $PATH
     if not contains -- $entry $deduped_path
@@ -31,11 +23,10 @@ for entry in $PATH
 end
 set -gx PATH $deduped_path
 
-if test -d $HOME/.local/bin
-    fish_add_path --path --prepend $HOME/.local/bin
-end
-if test -d $config_home/mango/cli
-    fish_add_path --path --prepend --move $config_home/mango/cli
+# ~/.local/bin (theme, bar-layout, music-sync) is added by conf.d/local-bin.fish.
+# Mango's own scripts (night-light, caffeine) also work as plain commands:
+if test -d $HOME/.config/mango/cli
+    fish_add_path --path --prepend --move $HOME/.config/mango/cli
 end
 
 if command -q starship

@@ -54,6 +54,9 @@ pipewire-pulse
 wireplumber
 pavucontrol
 
+# Package cache cleanup (paccache, used by the `p` command in fish)
+pacman-contrib
+
 # Music and video
 mpd
 rmpc

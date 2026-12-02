@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (install script fixes after David's dry run).
+Last updated: 2026-12-02 (fish config reviewed).
 
 ## 1. Direction
 
@@ -257,7 +257,8 @@ The 9 Everforest wallpapers are left behind, along with the Everforest theme.
 
 Do these on the current PC, in order, before wiping anything.
 
-1. **fish config into the repo.** Copy `~/.config/fish/config.fish` and the
+1. ~~**fish config into the repo.**~~ Done 2026-12-02 (commit 47f975f, then
+   reviewed). Copy `~/.config/fish/config.fish` and the
    `functions/`, `conf.d/` and `completions/` folders into
    `home/fish/.config/fish/` (keep the two files already in `conf.d/`:
    `local-bin.fish` and `start-mango.fish`). Leave out `fish_variables`:
@@ -266,7 +267,9 @@ Do these on the current PC, in order, before wiping anything.
    `fish_variables`; copy the ones you want into `config.fish` as plain
    `abbr -a ...` lines. If `config.fish` starts a desktop (`startx`, i3),
    take that part out: `start-mango.fish` does the job now.
-2. **Material You wallpapers into the repo.** Copy
+2. **Material You wallpapers into the repo.** Still to do: the first try
+   copied nothing (`~/Pictures/Walls/material-you/*` matched no files; check
+   the folder's real name with `ls ~/Pictures/Walls`). Copy
    `~/Pictures/Walls/material-you` (its name on the old PC) to
    `home/wallpapers/Pictures/Wallpapers/material-you`.
 3. **Save the package list** for reference (the install script doesn't read
@@ -734,6 +737,30 @@ live, and what is left.
   message); shellcheck clean. Verified live by David: the dry run itself
   (all other names found, NetworkManager already on).
 
+- **2026-12-02:** David's fish config reviewed (he committed it as
+  47f975f). No secrets in it. Changes, keeping his behaviour:
+  `conf.d/termplay.env.fish` sourced `~/.cargo/env.fish` without checking,
+  which would print an error on every new shell until Rust is installed; it
+  now checks first. `config.fish` had a stale comment about a `mango` command
+  in `mango/cli` shadowing the real Mango (that was the old Python CLI; the
+  folder now only holds night-light, caffeine and the weather script, which
+  stay on the PATH), and added `~/.local/bin` a second time
+  (`conf.d/local-bin.fish` does it); both tidied. `functions/backup.fish`
+  called `~/.config/mango/cli/backup --publish`, the old design's helper,
+  which no longer exists; with stow the repo *is* the live config, so
+  `backup` now shows what changed in `~/mango-dotfiles`, asks, then commits
+  and pushes (`backup "message"` sets the message). `pacman-contrib`
+  (paccache, used by `p`) added to `packages/pacman.txt`.
+  How it fits `start-mango.fish`: fish reads `conf.d/` before `config.fish`,
+  and `start-mango.fish` replaces the login shell with Mango, so Mango (and
+  apps it starts) get the PATH from `local-bin.fish` but not cargo or
+  `mango/cli`; terminals opened inside Mango run the whole config as usual.
+  Checked by Claude: `fish -n` on every file; `termplay.env.fish` runs
+  without error when Rust is missing; `backup` tried against a throwaway
+  repo and remote (commits and pushes on "y", nothing on "nothing
+  changed"). The other tests still pass. Not checked: anything on the PC.
+  Left: the Material You wallpapers (see "Before you reinstall").
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -774,7 +801,7 @@ stay out of the repo.
 | `home/luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
 | `home/portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
-| `home/fish/` | `~/.config/fish/conf.d/` | `start-mango.fish` (logging in on tty1 starts Mango) and `local-bin.fish` (puts `~/.local/bin` on the PATH). The rest of the fish config comes from the PC before the reinstall | new |
+| `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
 | `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), and the Waybar layout switcher | new |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
