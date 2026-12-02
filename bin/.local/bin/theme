@@ -98,20 +98,47 @@ done < <(find "$scratch" -type f -print0)
 echo "$name" >"$current_file"
 
 running() { pgrep -x "$1" >/dev/null 2>&1; }
+have() { command -v "$1" >/dev/null; }
 
-if running mango && command -v mmsg >/dev/null; then
-    mmsg dispatch reload_config >/dev/null || true  # window borders
+# Mango window borders.
+if running mango && have mmsg; then
+    mmsg dispatch reload_config >/dev/null || true
 fi
+# Waybar reloads its style on signal USR2.
 if running waybar; then
-    pkill -USR2 -x waybar || true                   # bar reloads its style
+    pkill -USR2 -x waybar || true
 fi
-if running swaync && command -v swaync-client >/dev/null; then
-    swaync-client --reload-css >/dev/null || true   # notifications panel
+# SwayNC notifications and panel.
+if running swaync && have swaync-client; then
+    swaync-client --reload-css >/dev/null || true
 fi
+# Every open kitty window reloads its config on signal USR1.
 if running kitty; then
-    pkill -USR1 -x kitty || true                    # every open terminal
+    pkill -USR1 -x kitty || true
 fi
+# GTK apps (Luciole, gThumb, ...) only re-read gtk.css when the GTK theme or
+# the dark/light setting changes. So flip each one away and straight back.
+# This also leaves both settings at the values this desktop wants.
+if have gsettings; then
+    gtk=org.gnome.desktop.interface
+    {
+        gsettings set "$gtk" gtk-theme Adwaita
+        gsettings set "$gtk" color-scheme prefer-light
+        sleep 0.3
+        gsettings set "$gtk" gtk-theme adw-gtk3-dark
+        gsettings set "$gtk" color-scheme prefer-dark
+    } 2>/dev/null || true
+fi
+# Qt apps using qt6ct watch qt6ct.conf; touching it makes them re-read the palette.
+if [[ -e $HOME/.config/qt6ct/qt6ct.conf ]]; then
+    touch "$HOME/.config/qt6ct/qt6ct.conf"
+fi
+# KDE apps (Kate) re-read kdeglobals when told the palette changed.
+if have dbus-send; then
+    dbus-send --session --type=signal /KGlobalSettings \
+        org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null || true
+fi
+# rmpc reloads by itself: its config has enable_config_hot_reload: true.
 # Rofi, wlogout and hyprlock read their colours each time they open.
-# GTK, Qt, Kate, Luciole and rmpc pick up new colours when you reopen them.
 
 echo "Theme: $name"

@@ -3,7 +3,8 @@
 # Run from anywhere:  bash tests/theme-test.sh
 #
 # It runs `theme` with HOME pointing at a throwaway folder and with fake
-# pgrep/pkill/mmsg/swaync-client, so no real app gets a signal.
+# pgrep, pkill, mmsg, swaync-client, gsettings and dbus-send, so no real app
+# gets a signal and your real GTK settings are not touched.
 # Passing here does NOT prove the desktop looks right or reloads live.
 
 set -uo pipefail
@@ -28,7 +29,7 @@ same() { [[ $1 == "$2" ]]; }
 # Fake commands. FAKE_RUNNING lists the apps pgrep should say are running;
 # every call is written to FAKE_LOG.
 mkdir -p "$work/fakebin"
-for cmd in pgrep pkill mmsg swaync-client; do
+for cmd in pgrep pkill mmsg swaync-client gsettings dbus-send; do
     cat >"$work/fakebin/$cmd" <<'EOF'
 #!/usr/bin/env bash
 echo "$(basename "$0") $*" >>"$FAKE_LOG"
@@ -74,7 +75,7 @@ for palette in "$repo"/themes/palettes/*.colors; do
         check "$name: $rel.tmp was left behind" not test -e "$home/$rel.tmp"
     done < <(templates_list)
     check "$name: current-theme not recorded" same "$(cat "$home/.config/current-theme")" "$name"
-    check "$name: tried to reload apps that were not running" not grep -qv '^pgrep' "$home/calls.log"
+    check "$name: tried to reload apps that were not running" not grep -qvE "^(pgrep|gsettings|dbus-send) " "$home/calls.log"
 done
 
 # 4. A value really lands: monochrome's accent is #FFFFFF.
@@ -89,11 +90,25 @@ check "the two gtk.css templates differ" cmp -s "$templates/.config/gtk-3.0/gtk.
 
 # 6. Running apps are told to reload.
 home="$work/home-running"
-mkdir -p "$home"
+mkdir -p "$home/.config/qt6ct"
+touch -d '2020-01-01' "$home/.config/qt6ct/qt6ct.conf"
 run_theme "$theme" "$home" "mango waybar swaync kitty" monochrome >/dev/null
-for expected in "mmsg dispatch reload_config" "pkill -USR2 -x waybar" "swaync-client --reload-css" "pkill -USR1 -x kitty"; do
+for expected in \
+    "mmsg dispatch reload_config" \
+    "pkill -USR2 -x waybar" \
+    "swaync-client --reload-css" \
+    "pkill -USR1 -x kitty" \
+    "gsettings set org.gnome.desktop.interface gtk-theme Adwaita" \
+    "gsettings set org.gnome.desktop.interface color-scheme prefer-light" \
+    "dbus-send --session --type=signal /KGlobalSettings org.kde.KGlobalSettings.notifyChange int32:0 int32:0"; do
     check "did not run: $expected" grep -qxF "$expected" "$home/calls.log"
 done
+# The GTK settings must end on the values this desktop wants.
+check "GTK theme not set back to adw-gtk3-dark" \
+    same "$(grep 'gtk-theme' "$home/calls.log" | tail -1)" "gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark"
+check "colour scheme not set back to dark" \
+    same "$(grep 'color-scheme' "$home/calls.log" | tail -1)" "gsettings set org.gnome.desktop.interface color-scheme prefer-dark"
+check "qt6ct.conf was not touched" not test "$home/.config/qt6ct/qt6ct.conf" -ot "$home/.config/current-theme"
 
 # 7. An unknown theme fails and writes nothing.
 home="$work/home-unknown"
