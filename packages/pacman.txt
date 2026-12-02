@@ -59,6 +59,9 @@ pavucontrol
 # GitHub login for git push and pull requests (gh)
 github-cli
 
+# Calculator in rofi (Super+X)
+rofi-calc
+
 # Package cache cleanup (paccache, used by the `p` command in fish)
 pacman-contrib
 

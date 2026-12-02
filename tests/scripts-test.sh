@@ -16,7 +16,7 @@ repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 rofi_dir="$repo/home/rofi/.config/rofi"
 cli_dir="$repo/home/mango/.config/mango/cli"
 scripts=(
-    "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$cli_dir/reload"
+    "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$cli_dir/reload" "$cli_dir/scratchpad"
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
@@ -168,6 +168,10 @@ check "reload: reloads Mango" logged "mmsg dispatch reload_config"
 check "reload: restarts Waybar" logged "bar-layout"
 check "reload: reloads SwayNC" logged "swaync-client --reload-config"
 check "reload: reloads SwayNC style" logged "swaync-client --reload-css"
+
+# Scratchpad: one key hides the focused window, or brings a hidden one back.
+run "$cli_dir/scratchpad"
+check "scratchpad: hides the focused window" logged "mmsg dispatch minimized"
 
 # 5. Clipboard.
 ANSWERS=($'2\tworld')
