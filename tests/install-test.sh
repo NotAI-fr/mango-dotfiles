@@ -51,7 +51,8 @@ case $1 in
     -Si) grep -qx -- "$2" "$FAKE_STATE/official" ;;
     -Q) grep -qx -- "$2" "$FAKE_STATE/installed" ;;
     -Sy) '"$log_line"' ;;
-    -Syu) '"$log_line"'; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
+    -Syu) '"$log_line"' ;;
+    -S) '"$log_line"'; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
     *) echo "fake pacman: unexpected $*" >&2; exit 2 ;;
 esac'
 cat >"$stash/paru" <<'EOF'
@@ -103,7 +104,7 @@ installer --dry-run
 check "dry run failed" test $? -eq 0
 check "dry run left files in the home folder" test -z "$(find "$home" -mindepth 1 -print -quit)"
 check "dry run ran a changing command: $(cat "$FAKE_LOG")" test ! -s "$FAKE_LOG"
-check "dry run doesn't show the pacman install" said "would run: sudo pacman -Syu --needed base-devel git stow waybar"
+check "dry run doesn't show the pacman install" said "would run: sudo pacman -S --needed base-devel git stow waybar"
 check "dry run doesn't show paru being installed" said "would run: git clone https://aur.archlinux.org/paru-bin.git"
 check "dry run doesn't show stow" said "would run: stow --no-folding --restow"
 check "dry run doesn't show the theme" said "/bin/.local/bin/theme monochrome"
@@ -114,11 +115,12 @@ check "dry run doesn't say it changed nothing" said "Dry run finished. Nothing w
 new_home fresh
 installer
 check "fresh run failed: $(tail -5 "$out")" test $? -eq 0
-check "pacman -Sy missing" logged "sudo pacman -Sy"
-check "official packages not installed" logged "pacman -Syu --needed base-devel git stow waybar"
-check "rmpc (not official here) went to pacman" not grep -q "pacman -Syu.* rmpc" "$FAKE_LOG"
+check "system update missing" logged "sudo pacman -Syu"
+check "lone pacman -Sy (partial-upgrade risk)" not grep -qx "sudo pacman -Sy" "$FAKE_LOG"
+check "official packages not installed" logged "pacman -S --needed base-devel git stow waybar"
+check "rmpc (not official here) went to pacman" not grep -q "pacman -S .* rmpc" "$FAKE_LOG"
 check "paru-bin was not built" logged "makepkg -si --noconfirm"
-check "AUR packages not built" logged "paru -S --needed mangowc wlogout"
+check "AUR packages not built" logged "paru -S --needed mangowm wlogout"
 check "rmpc was not handed to paru" grep -q "paru -S --needed .* rmpc" "$FAKE_LOG"
 check "unknown budslink was passed to paru" not grep -q "paru -S .*budslink" "$FAKE_LOG"
 check "unknown budslink not reported" grep -A3 "were not found" "$out" -q
@@ -143,7 +145,7 @@ check "Bluetooth not enabled" logged "sudo systemctl enable --now bluetooth.serv
 check "NetworkManager not enabled" logged "sudo systemctl enable NetworkManager.service"
 check "NetworkManager started mid-install" not logged "enable --now NetworkManager"
 check "mpd/Syncthing not enabled" logged "systemctl --user enable --now mpd.service syncthing.service"
-check "shell not changed" logged "chsh -s"
+check "shell not changed to /usr/bin/fish" logged "chsh -s /usr/bin/fish"
 check "the install changed files in the repo" test "$(git -C "$repo" status --porcelain --ignored)" = "$repo_before"
 
 # 4. Re-run after switching theme: keeps the theme, builds nothing again.
@@ -200,8 +202,18 @@ check "no-db dry run didn't explain" said "package lists are empty"
 check "no-db dry run sent official packages to paru" not said "trying them with paru instead"
 installer
 check "no-db real run carried on" test $? -ne 0
-check "no-db real run did more than refresh: $(cat "$FAKE_LOG")" test "$(cat "$FAKE_LOG")" = "sudo pacman -Sy
-pacman -Sy"
+check "no-db real run did more than refresh: $(cat "$FAKE_LOG")" test "$(cat "$FAKE_LOG")" = "sudo pacman -Syu
+pacman -Syu"
+
+# 9. A name nobody knows, everything else installed: "nothing to build" must
+#    not claim everything is installed.
+new_home missing-only
+installer
+sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/aur.txt" | grep -vx budslink >>"$FAKE_STATE/installed"
+echo rmpc >>"$FAKE_STATE/installed"
+installer --dry-run
+check "missing-only: claimed everything is installed" not said "everything in the list is installed"
+check "missing-only: didn't point at the missing name" said "were not found"
 
 echo "$passes passed, $failures failed"
 ((failures == 0))

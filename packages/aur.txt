@@ -7,7 +7,7 @@
 # the AUR). install.sh checks every name first and lists any it can't find at
 # the end, so a wrong name never stops the install. Fix it here and run again.
 
-mangowc                 # the compositor. If not found, try mangowc-git
+mangowm                 # the compositor (Mango); the name installed on the old PC
 wlogout                 # power menu
 papirus-folders         # folder colours for the Papirus icons
 bibata-cursor-theme-bin # cursor (ready-made, no build tools needed)

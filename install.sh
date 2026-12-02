@@ -69,8 +69,10 @@ fi
 # ---------------------------------------------------------------------------
 step "1/7 Official packages (packages/pacman.txt)"
 
-# Refresh the package lists first so the name check below is up to date.
-run sudo pacman -Sy
+# Update the whole system first. This also refreshes pacman's package lists,
+# so the name check below is up to date. (Never refresh the lists without
+# updating: Arch doesn't support mixing old and new packages.)
+run sudo pacman -Syu
 
 mapfile -t wanted < <(read_list "$repo/packages/pacman.txt")
 official=()
@@ -79,7 +81,7 @@ if ! pacman -Si pacman >/dev/null 2>&1; then
     # pacman doesn't even know itself: its package lists are missing.
     if ! $dry_run; then
         echo "    pacman's package lists are empty. Check the internet connection" >&2
-        echo "    and try 'sudo pacman -Sy' by hand." >&2
+        echo "    and try 'sudo pacman -Syu' by hand." >&2
         exit 1
     fi
     warn "pacman's package lists are empty here, so names can't be checked in a dry run (a real run refreshes them first)."
@@ -96,10 +98,9 @@ fi
 if ((${#for_paru[@]})); then
     warn "Not in the official repos, trying them with paru instead: ${for_paru[*]}"
 fi
-# -Syu also updates what is already installed (Arch doesn't support mixing
-# old and new packages). --needed skips packages that are already installed.
+# --needed skips packages that are already installed.
 if ((${#official[@]})); then
-    run sudo pacman -Syu --needed "${official[@]}"
+    run sudo pacman -S --needed "${official[@]}"
 fi
 
 # ---------------------------------------------------------------------------
@@ -145,7 +146,11 @@ else
 fi
 
 if ((${#to_build[@]} == 0)); then
-    info "Nothing to build: everything in the list is installed."
+    if ((${#not_found[@]})); then
+        info "Nothing to build: the rest is installed, but ${#not_found[@]} name(s) were not found (see the summary)."
+    else
+        info "Nothing to build: everything in the list is installed."
+    fi
 else
     info "These will be downloaded and built on this computer:"
     printf '      %s\n' "${to_build[@]}"
@@ -261,7 +266,10 @@ run systemctl --user enable --now mpd.service syncthing.service ||
 # ---------------------------------------------------------------------------
 step "7/7 Shell and login"
 
-fish_path=$(command -v fish || echo /usr/bin/fish)
+# Use fish's path exactly as /etc/shells lists it (chsh only accepts those).
+# On Arch /usr/sbin is a link to /usr/bin, so `command -v` can say /usr/sbin.
+fish_path=$(grep -m1 -x '/usr/bin/fish' /etc/shells 2>/dev/null ||
+    grep -m1 '/fish$' /etc/shells 2>/dev/null || echo /usr/bin/fish)
 if [[ $(getent passwd "$(id -un)" | cut -d: -f7) == "$fish_path" ]]; then
     info "fish is already your shell."
 else
