@@ -12,6 +12,9 @@
     "printRemaining": false
 },
 
+    // Labels cycle through the terminal's blue, magenta and cyan ({#34} {#35}
+    // {#36}): the three colours every theme sets to suit it (under Material
+    // You they are the wallpaper's own colours).
     "display": {
         "separator": " "
     },
@@ -23,19 +26,19 @@
         },
 
         {
-            "key": "│ {#31} user    {#keys}│",
+            "key": "│ {#34} user    {#keys}│",
             "type": "title",
             "format": "{user-name}"
         },
 
         {
-            "key": "│ {#32}󰇅 host    {#keys}│",
+            "key": "│ {#35}󰇅 host    {#keys}│",
             "type": "title",
             "format": "{host-name}"
         },
 
         {
-            "key": "│ {#33}󰅐 uptime  {#keys}│",
+            "key": "│ {#36}󰅐 uptime  {#keys}│",
             "type": "uptime"
         },
 
@@ -55,17 +58,17 @@
         },
 
         {
-            "key": "│ {#31}󰇄 desktop {#keys}│",
+            "key": "│ {#34}󰇄 desktop {#keys}│",
             "type": "de"
         },
 
         {
-            "key": "│ {#32} wm      {#keys}│",
+            "key": "│ {#35} wm      {#keys}│",
             "type": "wm"
         },
 
         {
-            "key": "│ {#33} term    {#keys}│",
+            "key": "│ {#36} term    {#keys}│",
             "type": "terminal"
         },
 
@@ -87,12 +90,12 @@
         },
 
         {
-            "key": "│ {#31} memory  {#keys}│",
+            "key": "│ {#34} memory  {#keys}│",
             "type": "memory"
         },
 
         {
-            "key": "│ {#32}󰩟 network {#keys}│",
+            "key": "│ {#35}󰩟 network {#keys}│",
             "type": "localip",
             "format": "{ipv4} ({ifname})"
         },

@@ -14,15 +14,14 @@
   "mango/layout": {
     "format": "{symbol}"
   },
-  "mpris": {
-    "format": "{status_icon} {artist} - {title}",
-    "format-stopped": "",
-    "status-icons": {
-      "playing": "󰐊",
-      "paused": "󰏤"
-    },
+  "custom/music": {
+    // music.sh prints the song (or a stop square) whenever the player changes.
+    "exec": "$HOME/.config/waybar/music.sh",
+    "return-type": "json",
+    "escape": true,
+    "restart-interval": 5,
     "max-length": 40,
-    "tooltip-format": "{player}: {artist} — {title}\n{album}",
+    "tooltip": false,
     "on-click": "playerctl previous",
     "on-click-middle": "playerctl play-pause",
     "on-click-right": "playerctl next"
@@ -155,7 +154,7 @@
     "tooltip": false
   },
   "tray": {
-    "icon-size": 15,
+    "icon-size": 20,
     "spacing": 8,
     "tooltip": false
   }

@@ -239,7 +239,9 @@ matugen_names=" primary on_primary primary_container on_primary_container second
  surface_container surface_container_high surface_container_highest on_surface on_surface_variant
  outline outline_variant shadow $custom "
 matugen_names=${matugen_names//$'\n'/ }
-check "config.toml lost its six custom colours" same "$custom" "red green yellow blue magenta cyan "
+check "config.toml lost its three custom colours" same "$custom" "red green yellow "
+# theme swaps blue, magenta and cyan for primary, secondary and tertiary.
+matugen_names+=" blue magenta cyan "
 while IFS= read -r key; do
     check "templates use $key, which Matugen does not make" eval "[[ '$matugen_names' == *' $key '* ]]"
 done < <(grep -rhoE '[{][{]colors[.][a-z_]+[.]default[.]hex(_stripped)?[}][}]' "$templates" | sed -E 's/^[{][{]colors[.]([a-z_]+)[.].*/\1/' | sort -u)
@@ -282,6 +284,9 @@ check "a theme without a wallpaper folder changed the wallpaper" same "$(cat "$h
 papirus="$work/papirus/Papirus-Dark"
 mkdir -p "$papirus/22x22/places" "$work/papirus/Papirus/48x48/places"
 ln -s ../Papirus/48x48 "$papirus/48x48"
+# 96x96 like the real one: its places folder is a link to 48x48's.
+mkdir -p "$papirus/96x96"
+ln -s ../48x48/places "$papirus/96x96/places"
 touch "$papirus/index.theme"
 for c in grey yellow indigo blue bluegrey; do
     for d in "$papirus/22x22/places" "$work/papirus/Papirus/48x48/places"; do
@@ -298,6 +303,7 @@ touch "$home/.cache/icon-cache.kcache"
 run_theme "$theme" "$home" "" monochrome >/dev/null
 check "monochrome folders are not grey" folder_is 22x22 "" "$papirus/22x22/places/folder-grey.svg"
 check "monochrome music folder is not grey" folder_is 48x48 -music "$work/papirus/Papirus/48x48/places/folder-grey-music.svg"
+check "96x96 folders (Luciole's grid) are not grey" folder_is 96x96 "" "$work/papirus/Papirus/48x48/places/folder-grey.svg"
 check "home folder icon not linked" test -L "$mine/22x22/places/user-home.svg"
 check "index.theme not linked" test -L "$mine/index.theme"
 check "KDE icon cache not dropped" not test -e "$home/.cache/icon-cache.kcache"
@@ -328,6 +334,10 @@ if [[ -n $real_matugen ]]; then
             check "real matugen: $rel was not written" test -f "$home/$rel"
             check "real matugen: $rel still has a placeholder" not grep -q '{{' "$home/$rel"
         done < <(templates_list)
+        kitty="$home/.config/kitty/colors.conf"
+        accent=$(awk '$1 == "cursor" {print $2}' "$kitty")
+        check "real matugen: terminal blue is not the wallpaper's primary" \
+            eval "[[ \$(awk '\$1 == \"color4\" {print \$2}' '$kitty') == '$accent' ]]"
     done
 else
     echo "skip: matugen not installed, the real Material You run was not tried"

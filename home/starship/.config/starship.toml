@@ -282,3 +282,9 @@ format = '\[[$symbol($version)]($style)\]'
 
 [python]
 detect_extensions = [] # Stops it from triggering just because a .py file is in the folder
+
+# The prompt sign in the terminal's blue, which every theme sets to a colour
+# that suits it (the accent under Material You); red after a failed command.
+[character]
+success_symbol = '[❯](bold blue)'
+error_symbol = '[❯](bold red)'
