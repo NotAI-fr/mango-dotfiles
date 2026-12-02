@@ -29,7 +29,7 @@ matugen                 # Material You: makes the colours from the wallpaper
 swaybg                  # draws the wallpaper
 adw-gtk-theme
 qt6ct
-ttf-jetbrains-mono-nerd
+otf-firamono-nerd
 noto-fonts              # normal fonts for web pages
 noto-fonts-emoji
 papirus-icon-theme
