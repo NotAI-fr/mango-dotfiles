@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016  # the fakes are single-quoted code on purpose
+# Checks install.sh against a throwaway home folder.
+# Run from anywhere:  bash tests/install-test.sh   (needs GNU Stow installed)
+#
+# pacman, paru, sudo, systemctl, gsettings, chsh and the rest are replaced by
+# fakes that only write down how they were called, so nothing is installed or
+# switched on. Stow and the theme script are real. This proves the script's
+# logic (what it runs, in which order, what it skips, when it stops); it does
+# NOT prove a real install on Arch works.
+
+set -uo pipefail
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+if ! command -v stow >/dev/null; then
+    echo "skip: stow not installed"
+    exit 0
+fi
+
+repo_before=$(git -C "$repo" status --porcelain --ignored)
+passes=0
+failures=0
+check() {
+    local message=$1
+    shift
+    if "$@"; then passes=$((passes + 1)); else failures=$((failures + 1)); echo "FAIL: $message"; fi
+}
+not() { ! "$@"; }
+logged() { grep -qF -- "$1" "$FAKE_LOG"; }
+said() { grep -qF -- "$1" "$out"; }
+
+# --- Fakes ------------------------------------------------------------------
+# Official repo: every name in pacman.txt except "rmpc" (to test the hand-over
+# to paru). The AUR: everything except "budslink" (to test "not found").
+# "Installed" packages are lines in $FAKE_STATE/installed.
+fakes="$work/fakes"
+stash="$work/stash"
+mkdir -p "$fakes" "$stash"
+
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$fakes/$1"; chmod +x "$fakes/$1"; }
+log_line='echo "$(basename "$0") $*" >>"$FAKE_LOG"'
+
+fake sudo 'echo "sudo $*" >>"$FAKE_LOG"; "$@"'
+fake id 'case $1 in -u) echo "${FAKE_UID:-1000}" ;; -un) echo david ;; *) /usr/bin/id "$@" ;; esac'
+fake getent 'echo "david:x:1000:1000::/home/david:${FAKE_SHELL:-/bin/bash}"'
+fake pacman '
+case $1 in
+    -Si) grep -qx -- "$2" "$FAKE_STATE/official" ;;
+    -Q) grep -qx -- "$2" "$FAKE_STATE/installed" ;;
+    -Sy) '"$log_line"' ;;
+    -Syu) '"$log_line"'; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
+    *) echo "fake pacman: unexpected $*" >&2; exit 2 ;;
+esac'
+cat >"$stash/paru" <<'EOF'
+#!/usr/bin/env bash
+case $1 in
+    -Si) [[ $2 != budslink ]] ;;
+    -S) echo "paru $*" >>"$FAKE_LOG"; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
+    *) echo "fake paru: unexpected $*" >&2; exit 2 ;;
+esac
+EOF
+chmod +x "$stash/paru"
+fake git "$log_line"'; mkdir -p "${@: -1}"'
+fake makepkg "$log_line"'; cp "'"$stash"'/paru" "'"$fakes"'/paru"'
+for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep; do
+    fake "$name" "[[ \$1 == is-enabled ]] && exit 1; $log_line; [[ \$(basename \$0) == pgrep ]] && exit 1; exit 0"
+done
+
+# One full run: fresh_home <name>, then installer [--dry-run] with $answer on stdin.
+new_home() {
+    home="$work/$1"
+    rm -rf "$home"
+    mkdir -p "$home"
+    export FAKE_STATE="$work/state-$1" FAKE_LOG="$work/log-$1"
+    rm -rf "$FAKE_STATE"
+    mkdir -p "$FAKE_STATE"
+    : >"$FAKE_LOG"
+    : >"$FAKE_STATE/installed"
+    sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/pacman.txt" |
+        grep -vx rmpc >"$FAKE_STATE/official"
+    echo pacman >>"$FAKE_STATE/official"
+    rm -f "$fakes/paru"
+}
+installer() {
+    out="$work/out"
+    echo "${answer:-y}" | HOME="$home" PATH="$fakes:$PATH" TMPDIR="$work" \
+        bash "$repo/install.sh" "$@" >"$out" 2>&1
+}
+links_to_repo() { [[ -L $1 && $(readlink -f "$1") == "$repo"/* ]]; }
+
+# 1. Refuses to run as root.
+new_home root
+FAKE_UID=0 installer
+check "root was not refused" test $? -ne 0
+check "root run changed something" test ! -s "$FAKE_LOG"
+
+# 2. Dry run on an empty home: prints the plan, changes nothing.
+new_home dry
+installer --dry-run
+check "dry run failed" test $? -eq 0
+check "dry run left files in the home folder" test -z "$(find "$home" -mindepth 1 -print -quit)"
+check "dry run ran a changing command: $(cat "$FAKE_LOG")" test ! -s "$FAKE_LOG"
+check "dry run doesn't show the pacman install" said "would run: sudo pacman -Syu --needed base-devel git stow waybar"
+check "dry run doesn't show paru being installed" said "would run: git clone https://aur.archlinux.org/paru-bin.git"
+check "dry run doesn't show stow" said "would run: stow --no-folding --restow"
+check "dry run doesn't show the theme" said "/bin/.local/bin/theme monochrome"
+check "dry run doesn't show chsh" said "would run: chsh -s"
+check "dry run doesn't say it changed nothing" said "Dry run finished. Nothing was changed."
+
+# 3. Real run on a fresh home (fakes for everything but stow and theme).
+new_home fresh
+installer
+check "fresh run failed: $(tail -5 "$out")" test $? -eq 0
+check "pacman -Sy missing" logged "sudo pacman -Sy"
+check "official packages not installed" logged "pacman -Syu --needed base-devel git stow waybar"
+check "rmpc (not official here) went to pacman" not grep -q "pacman -Syu.* rmpc" "$FAKE_LOG"
+check "paru-bin was not built" logged "makepkg -si --noconfirm"
+check "AUR packages not built" logged "paru -S --needed mangowc wlogout"
+check "rmpc was not handed to paru" grep -q "paru -S --needed .* rmpc" "$FAKE_LOG"
+check "unknown budslink was passed to paru" not grep -q "paru -S .*budslink" "$FAKE_LOG"
+check "unknown budslink not reported" grep -A3 "were not found" "$out" -q
+check "budslink not named in the report" said "      budslink"
+check "kitty.conf not linked" links_to_repo "$home/.config/kitty/kitty.conf"
+check "theme script not linked" links_to_repo "$home/.local/bin/theme"
+check "fish start file not linked" links_to_repo "$home/.config/fish/conf.d/start-mango.fish"
+check "cursor default not linked" links_to_repo "$home/.icons/default/index.theme"
+check "walls not linked" links_to_repo "$(find "$home/Pictures/Walls/monochrome" -mindepth 1 -print -quit)"
+check "a folder was linked whole (needs --no-folding)" not test -L "$home/.config/kitty"
+check "packages/ was stowed" not test -e "$home/pacman.txt"
+check "themes/ or tests/ was stowed" not test -e "$home/palettes"
+check "Monochrome not applied" test "$(cat "$home/.config/current-theme" 2>/dev/null)" = monochrome
+check "kitty colours not written" test -f "$home/.config/kitty/colors.conf"
+check "mpd playlists folder missing" test -d "$home/.config/mpd/playlists"
+check "GTK theme not set" logged "gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3-dark"
+check "dark mode not set" logged "gsettings set org.gnome.desktop.interface color-scheme prefer-dark"
+check "cursor not set" logged "gsettings set org.gnome.desktop.interface cursor-theme Bibata-Modern-Classic"
+check "folder colour not set" logged "sudo papirus-folders -C grey --theme Papirus-Dark"
+check "Bluetooth not enabled" logged "sudo systemctl enable --now bluetooth.service"
+check "NetworkManager not enabled" logged "sudo systemctl enable NetworkManager.service"
+check "NetworkManager started mid-install" not logged "enable --now NetworkManager"
+check "mpd/Syncthing not enabled" logged "systemctl --user enable --now mpd.service syncthing.service"
+check "shell not changed" logged "chsh -s"
+check "the install changed files in the repo" test "$(git -C "$repo" status --porcelain --ignored)" = "$repo_before"
+
+# 4. Re-run after switching theme: keeps the theme, builds nothing again.
+HOME="$home" PATH="$fakes:$PATH" "$home/.local/bin/theme" gruvbox >/dev/null 2>&1
+: >"$FAKE_LOG"
+FAKE_SHELL=$(command -v fish || echo /usr/bin/fish) installer
+check "re-run failed: $(tail -5 "$out")" test $? -eq 0
+check "re-run went back to Monochrome" test "$(cat "$home/.config/current-theme")" = gruvbox
+check "re-run built paru again" not logged "makepkg"
+check "re-run rebuilt AUR packages" not logged "paru -S"
+check "re-run didn't say nothing to build" said "Nothing to build"
+check "re-run reset the folder colour" not logged "papirus-folders"
+check "re-run changed the shell again" not logged "chsh"
+check "re-run broke a link" links_to_repo "$home/.config/kitty/kitty.conf"
+
+# 5. A real file in the way: stop before linking anything, keep the file.
+new_home conflict
+mkdir -p "$home/.config/kitty"
+echo "my old kitty config" >"$home/.config/kitty/kitty.conf"
+installer
+check "conflict did not stop the script" test $? -ne 0
+check "conflict file was changed" test "$(cat "$home/.config/kitty/kitty.conf")" = "my old kitty config"
+check "conflict: something was linked anyway" not test -e "$home/.config/waybar/modules.jsonc"
+check "conflict: theme ran anyway" not test -e "$home/.config/current-theme"
+check "conflict not explained" said "are in the way"
+check "conflict doesn't name the file" said "kitty.conf"
+
+# 6. Same, as a dry run: reports it, carries on, still changes nothing.
+new_home conflict-dry
+mkdir -p "$home/.config/kitty"
+echo "my old kitty config" >"$home/.config/kitty/kitty.conf"
+installer --dry-run
+check "conflict dry run failed" test $? -eq 0
+check "conflict dry run didn't warn" said "a real run would stop here"
+check "conflict dry run didn't carry on" said "Dry run finished"
+check "conflict dry run changed the file" test "$(cat "$home/.config/kitty/kitty.conf")" = "my old kitty config"
+
+# 7. Saying "n" to the AUR list builds nothing and says so.
+new_home say-no
+answer=n installer
+check "say-no run failed" test $? -eq 0
+check "AUR built after saying no" not logged "paru -S"
+check "saying no not reported" said "AUR packages skipped"
+answer=y
+
+# 8. pacman's package lists are empty (never synced): a dry run says it can't
+#    check names instead of sending everything to paru; a real run stops
+#    before installing anything.
+new_home no-db
+: >"$FAKE_STATE/official"
+installer --dry-run
+check "no-db dry run failed" test $? -eq 0
+check "no-db dry run didn't explain" said "package lists are empty"
+check "no-db dry run sent official packages to paru" not said "trying them with paru instead"
+installer
+check "no-db real run carried on" test $? -ne 0
+check "no-db real run did more than refresh: $(cat "$FAKE_LOG")" test "$(cat "$FAKE_LOG")" = "sudo pacman -Sy
+pacman -Sy"
+
+echo "$passes passed, $failures failed"
+((failures == 0))

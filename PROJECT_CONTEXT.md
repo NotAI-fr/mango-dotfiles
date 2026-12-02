@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (Waybar minimal layout and layout switcher).
+Last updated: 2026-12-02 (install script).
 
 ## 1. Direction
 
@@ -37,8 +37,20 @@ These are agreed. Don't reopen them without new evidence.
 - **GNU Stow puts configs in place.** The repo holds one folder per app,
   shaped like your home folder. Stow creates links from `~/.config/...` back
   into the repo, so editing a file in the repo edits the live config.
-- **One plain bash install script.** It installs the package list and runs
-  stow. Nothing else.
+- **One plain bash install script**, `install.sh` at the top of the repo. It
+  installs the package lists (`packages/pacman.txt`, `packages/aur.txt`), runs
+  stow, and does the few one-off setup steps listed in section 6 item 3
+  (first theme, GTK settings, services, shell). `./install.sh --dry-run` shows
+  everything it would do and changes nothing. Safe to run again.
+- **AUR helper: paru** (installed as `paru-bin`, the ready-made build). It
+  shows each AUR package's build file before building, and it is the most
+  common helper. The `-bin` version avoids a long Rust compile on the
+  ThinkPad.
+- **No login manager.** You log in on the first text screen (tty1) and
+  `fish/.config/fish/conf.d/start-mango.fish` starts Mango. Nothing extra to
+  install or keep running, and the other text screens (Ctrl+Alt+F2...) stay
+  plain logins for repairs. Quitting Mango logs you out; Mango's messages go
+  to `~/.cache/mango.log`.
 - **No i3 coexistence.** After the reinstall the system is Mango only. Until
   then, the current i3 setup stays untouched.
 
@@ -216,15 +228,15 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 2. ~~Monochrome theme plus the theme switcher skeleton.~~ Done 2026-12-02,
    see the progress log. Its live checks are still owed (see "Theme: still to
    check live" below).
-3. Install script. It should install the package list below ("Packages the
-   install script needs"), run stow with `--no-folding` (see the map), stow
-   the new `bin`, `gtk` and `qt6ct` packages, install `adw-gtk-theme`,
-   `qt6ct`, `ttf-jetbrains-mono-nerd`, `papirus-icon-theme` and
-   `bibata-cursor-theme`, and then run `~/.local/bin/theme monochrome` once.
-   `~/.local/bin` must be on the PATH (fish: `fish_add_path ~/.local/bin`).
-   Also set, once: `gsettings set org.gnome.desktop.interface gtk-theme
-   adw-gtk3-dark` and `... color-scheme prefer-dark` (GTK on Wayland reads
-   these, not settings.ini).
+3. ~~Install script.~~ Done 2026-12-02 (`install.sh`, see the progress
+   log). It installs the package lists, installs paru, stows every package
+   with `--no-folding`, runs `theme monochrome` (or re-applies the current
+   theme on a re-run), sets the GTK theme, dark mode, icons, cursor and font
+   through gsettings (GTK on Wayland reads these, not settings.ini), sets
+   grey Papirus folders, turns on Bluetooth, NetworkManager, the sound
+   services, mpd and Syncthing, and makes fish the shell. `~/.local/bin` is
+   put on the PATH by `fish/.config/fish/conf.d/local-bin.fish`. Live checks
+   owed (see "Install script: still to check live" below).
 4. ~~Waybar minimal layout.~~ Done 2026-12-02, with the layout switcher (see
    the progress log). Its live checks are still owed (see "Waybar: still to
    check live" below).
@@ -233,17 +245,58 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 6. ~~Wayland tool scripts, including the ports.~~ Done 2026-12-02 (see the
    progress log). Their live checks are still owed (see "Wayland tools: still
    to check live" below).
-7. Dry-run review of the whole thing.
-8. Before the reinstall, copy from the PC into the repo: `~/.config/fish`
-   (as a `fish/` package) and `~/Pictures/Walls/material-you` (into
-   `walls/Pictures/Walls/material-you`).
+7. Dry-run review of the whole thing: run `./install.sh --dry-run` on the
+   current PC (it changes nothing; it will list the i3-era files in the way,
+   which is expected there).
+8. Work through "Before you reinstall" below.
 9. Reinstall Arch.
 10. Material You, then Catppuccin, then Gruvbox, then the notch layout.
 
+### Before you reinstall
+
+Do these on the current PC, in order, before wiping anything.
+
+1. **fish config into the repo.** Copy `~/.config/fish/config.fish` and the
+   `functions/`, `conf.d/` and `completions/` folders into
+   `fish/.config/fish/` (keep the two files already in `conf.d/`:
+   `local-bin.fish` and `start-mango.fish`). Leave out `fish_variables`:
+   fish rewrites that file itself and would break the link. If you set
+   abbreviations or colours with `abbr`/`set -U`, they live in
+   `fish_variables`; copy the ones you want into `config.fish` as plain
+   `abbr -a ...` lines. If `config.fish` starts a desktop (`startx`, i3),
+   take that part out: `start-mango.fish` does the job now.
+2. **Material You walls into the repo.** Copy
+   `~/Pictures/Walls/material-you` to `walls/Pictures/Walls/material-you`.
+3. **Save the package list** for reference (the install script doesn't read
+   these): `pacman -Qqen > packages/old-pc-official.txt` and
+   `pacman -Qqem > packages/old-pc-aur.txt`. Look through them for anything
+   missing from `packages/pacman.txt` or `packages/aur.txt`.
+4. **Commit and push** all of the above, then check on GitHub that the files
+   are there.
+5. **Try the script:** `./install.sh --dry-run` from the repo. Look at the
+   package names in the summary ("not found"); fix any in
+   `packages/aur.txt`. Files "in the way" are expected on the old system.
+6. **Personal files** to a USB drive or Syncthing: `~/Documents`,
+   `~/Pictures`, `~/Music` (if not already on the stick), `~/Downloads`
+   anything worth keeping, `~/.ssh` (keys), `~/.gnupg` if you use GPG.
+7. **Syncthing identity** (optional): copy `~/.local/state/syncthing` (or
+   `~/.config/syncthing` on older setups) to keep the same device ID, so other
+   devices don't need re-pairing.
+8. **Logins:** browser bookmarks/profile (Helium can export bookmarks), and
+   make sure Proton Pass, Vesktop and the like are logins you know.
+9. **Security:** the old public `dotfiles` repo holds PlayStation Network
+   tokens; revoke them and make that repo private, if not done yet.
+10. **During the Arch install** (archinstall): profile "minimal", audio
+    "pipewire", network "NetworkManager", and a user account with sudo
+    (administrator). Then: `git clone https://github.com/NotAI-fr/mango-dotfiles
+    ~/mango-dotfiles`, `cd ~/mango-dotfiles`, `./install.sh`, reboot, log in
+    on tty1. Keep the repo in that folder: your configs link into it.
+
 ### Packages the install script needs
 
-Kept here so the install script can copy the list. Everything is in the
-official Arch repos unless marked AUR.
+The real lists now live in `packages/pacman.txt` (official) and
+`packages/aur.txt` (built by paru); this section explains them. Everything is
+in the official Arch repos unless marked AUR.
 
 - Desktop: `mangowc` (AUR), `waybar`, `swaync`, `rofi` (Wayland-capable;
   rofi 2.0 or newer), `kitty`, `hyprlock`, `hypridle`, `wlogout` (AUR),
@@ -263,8 +316,43 @@ official Arch repos unless marked AUR.
 - No longer needed (X11 or replaced): `xclip`, `slop`, `xorg-xdpyinfo`,
   `gammastep`, `mpc`.
 
-The AUR marks are from memory and should be checked when the install script
-is written.
+Added with the install script: `base-devel` and `git` (to build AUR
+packages), `xdg-desktop-portal`, `xdg-desktop-portal-gtk` (the portal file's
+fallback and the "dark mode" answer for browsers), `xorg-xwayland`,
+`qt6-wayland`, `mesa`, `xdg-user-dirs`, `noto-fonts`, `noto-fonts-emoji`,
+`gsettings-desktop-schemas`, `bluez`, `curl`, `pipewire`, `wireplumber`,
+`mpv`, the apps from section 2 (`fish`, `starship`, `zoxide`, `fastfetch`,
+`btop`, `kate`, `syncthing`, `gthumb`, `fragments`), and in the AUR list
+`luciole-git`, `ox-bin`, `helium-browser-bin`, `proton-pass-bin`, `vesktop`,
+`budslink`. The cursor is `bibata-cursor-theme-bin` (ready-made).
+
+**The names were not checked against Arch or the AUR** (the cloud machine
+can't reach them). The script copes: a name pacman doesn't know is handed to
+paru (which searches both), and a name nobody knows is listed at the end
+instead of stopping the install. Least certain: `mangowc` (may be
+`mangowc-git`), `ox-bin`, `budslink`, `luciole-git`, `rmpc` (may be AUR).
+
+### Install script: still to check live
+
+Nothing below has run on real Arch. The test (`bash tests/install-test.sh`)
+runs the script with fake pacman, paru, sudo, systemctl and so on; only stow
+and `theme` are real.
+
+- A real install from a fresh archinstall: do all packages install, which
+  names come up "not found", does paru-bin build?
+- After reboot: logging in on tty1 starts Mango (fish's `status is-login`
+  and `$XDG_VTNR` = 1). If not, log in on tty2 and read `~/.cache/mango.log`.
+- `gsettings` works from the tty before Mango is running (it needs the
+  session bus; if it fails the script says so, and running the script again
+  from inside Mango fixes it).
+- Cursor: Bibata shows in Mango itself (`~/.icons/default/index.theme` plus
+  `XCURSOR_THEME` in `env.conf`), in GTK and in Qt apps.
+- The portal: screen sharing in a browser and Luciole as the "Open file"
+  dialog. This relies on the new first line of `launch.conf`
+  (`dbus-update-activation-environment`) and on `XDG_CURRENT_DESKTOP=mango`
+  from `start-mango.fish`.
+- Sound, Bluetooth, Wi-Fi (NetworkManager), mpd (rmpc plays) and Syncthing
+  (http://127.0.0.1:8384) all run after the reboot.
 
 ### Wayland tools: still to check live
 
@@ -562,9 +650,50 @@ live, and what is left.
   Verified live by David: nothing yet. See "Waybar: still to check live" in
   section 6.
 
+- **2026-12-02:** Install script.
+  `install.sh` (about 290 lines, half of them plain-language comments) plus `packages/pacman.txt`
+  and `packages/aur.txt`, one package per line. Seven steps: official
+  packages (`pacman -Syu --needed`), paru-bin if missing, AUR packages (shown
+  first, asks before building, skips what is installed), stow every package
+  (`--no-folding --restow`, after a simulated run; if a real file is in the
+  way it lists it and stops before linking anything), `theme monochrome` (a
+  re-run keeps the current theme), gsettings for GTK theme, dark mode, icons,
+  cursor and font, grey Papirus folders (first run only), services
+  (Bluetooth now, NetworkManager after the reboot so the install can't lose
+  its connection, the PipeWire sockets, mpd and Syncthing as user services),
+  and fish as the shell. `--dry-run` only prints the commands that change
+  something; checks such as "is this file in the way?" still run, so a dry
+  run finds problems. Missing package names are collected and listed at the
+  end instead of stopping the install.
+  Login: no display manager; new `fish` package with `conf.d/start-mango.fish`
+  (starts Mango on tty1) and `conf.d/local-bin.fish` (puts `~/.local/bin` on
+  the PATH). For the desktop portal (screen sharing, Luciole file dialog),
+  `launch.conf` now first runs `dbus-update-activation-environment --systemd
+  WAYLAND_DISPLAY XDG_CURRENT_DESKTOP`; without it the portal can't find
+  Mango. Cursor: `gtk/.icons/default/index.theme` and `XCURSOR_THEME`/`SIZE`
+  in `env.conf`, so Mango itself and X11 apps use Bibata too.
+  Checked by Claude: `bash tests/install-test.sh` passes (68 checks): dry run
+  on an empty home changes nothing and prints every step; a full run with
+  fakes links every package as single-file links, applies Monochrome,
+  installs paru, hands an unknown official name to paru, reports an unknown
+  AUR name, and leaves the repo untouched; a re-run keeps a switched theme
+  and rebuilds/re-asks nothing; a real file in the way stops the run with the
+  file untouched and nothing linked (a dry run reports it and carries on);
+  answering "n" builds nothing; root is refused; empty pacman package lists
+  stop a real run before it installs anything. Removing `--no-folding` or the
+  conflict stop made the test fail, as it should. shellcheck is clean. The
+  dry run also ran in an `archlinux:latest` container (real pacman, bash,
+  coreutils, no network): it finished, explained it could not check names
+  offline, and created nothing. `bash tests/scripts-test.sh` and
+  `bash tests/theme-test.sh` still pass.
+  Not checked: a real install (no Arch mirrors or AUR reachable from the
+  cloud), and every package name. See "Install script: still to check live"
+  in section 6.
+  Verified live by David: nothing yet.
+
 ## 9. Where things live
 
-Every top-level folder except `themes/` and `tests/` is one **stow package**: a small copy of your home
+Every top-level folder except `packages/`, `themes/` and `tests/` is one **stow package**: a small copy of your home
 folder holding only that app's files. Running `stow --no-folding -t ~ kitty`
 makes `~/.config/kitty/kitty.conf` a link pointing back into the repo, so
 editing either one edits the same file. `--no-folding` links single files, not
@@ -576,10 +705,10 @@ stay out of the repo.
 | `mango/` | `~/.config/mango/` | The window manager. `config.conf` only pulls in the files in `config.d/` | `archive/old-design` |
 | | `config.d/settings.conf` | Monitor (HDMI-A-2 on, eDP-1 off), gaps, borders, corner radius, animations | |
 | | `config.d/colors.conf` | Window colours. **Not in the repo:** written by `theme` | generated |
-| | `config.d/env.conf` | Environment variables for apps (tells Qt apps to use qt6ct) | new |
+| | `config.d/env.conf` | Environment variables for apps (tells Qt apps to use qt6ct; cursor theme and size) | new |
 | | `config.d/layout.conf` | Five workspaces, dwindle tiling | |
 | | `config.d/keybinds.conf` | Every key: windows, workspaces, apps, rofi menus, toggles | |
-| | `config.d/launch.conf` | What starts at login: SwayNC, Waybar, the clipboard watcher, hypridle, night-light restore, mpd-mpris | rebuilt from the old template |
+| | `config.d/launch.conf` | What starts at login: tells the desktop portal about Mango's screen, then SwayNC, Waybar, the clipboard watcher, hypridle, night-light restore, mpd-mpris | rebuilt from the old template |
 | | `scripts/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
 | | `cli/night-light` | Night light on/off and temperature (runs wlsunset), used by the Waybar button, Super+Shift+N and the SwayNC panel | gammastep version ported 2026-12-02 |
 | | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button, Super+Shift+C and the SwayNC panel | new |
@@ -601,7 +730,8 @@ stay out of the repo.
 | `wlogout/` | `~/.config/wlogout/` | Power menu opened from the Waybar power button | old `dotfiles` repo |
 | `luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
 | `portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
-| `gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini` | GTK theme (adw-gtk3-dark), icons, cursor, font | new |
+| `gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
+| `fish/` | `~/.config/fish/conf.d/` | `start-mango.fish` (logging in on tty1 starts Mango) and `local-bin.fish` (puts `~/.local/bin` on the PATH). The rest of the fish config comes from the PC before the reinstall | new |
 | `qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
 | `bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), and the Waybar layout switcher | new |
 | `walls/` | `~/Pictures/Walls/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
@@ -618,6 +748,13 @@ Not stowed:
   GTK 3 and GTK 4 (`gtk.css`), Qt (`qt6ct/colors/theme.conf`), Kate
   (`kdeglobals`) and rmpc (`rmpc/colors.ron`, its whole theme file). To change
   how an app is coloured, edit its template, then run `theme <name>`.
+- `install.sh`: the install script (see section 2 and section 6 item 3).
+  Run `./install.sh --dry-run` to see what it would do.
+- `packages/pacman.txt`, `packages/aur.txt`: the packages it installs, one
+  per line.
+- `tests/install-test.sh`: checks `install.sh` with fake pacman, paru, sudo
+  and so on against a throwaway home folder. Run it with
+  `bash tests/install-test.sh`.
 - `tests/theme-test.sh`: checks the `theme` script against a throwaway home
   folder. Run it with `bash tests/theme-test.sh`.
 - `tests/scripts-test.sh`: checks the Wayland tool scripts with fake
@@ -626,6 +763,13 @@ Not stowed:
 - `PROJECT_CONTEXT.md` (this file) and `.gitignore`.
 
 How the pieces talk to each other:
+
+- **Logging in:** on tty1, fish reads `conf.d/start-mango.fish`, which sets
+  `XDG_CURRENT_DESKTOP=mango` and replaces the shell with Mango. Mango's first
+  `launch.conf` line passes its screen name (`WAYLAND_DISPLAY`) to the
+  background services, so the desktop portal (screen sharing, file dialogs)
+  can find it; the portal then reads `mango-portals.conf` because of that
+  desktop name.
 
 - **Waybar** is started by `~/.local/bin/bar-layout`, which runs
   `waybar -c ~/.config/waybar/layouts/<name>/config.jsonc -s .../style.css`
