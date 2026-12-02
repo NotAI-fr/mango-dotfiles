@@ -24,13 +24,35 @@ row=0
 for i in "${!files[@]}"; do
     [[ ${files[i]} == "$current" ]] && row=$i
 done
+# Small previews, so rofi does not load every full-size picture (a 3000px
+# picture takes it a while). Made once with ffmpeg into
+# ~/.cache/wallpaper-thumbs, and made again when the picture is newer than
+# its preview. All missing ones are made at the same time. If ffmpeg is
+# missing or fails, the picture itself is the preview.
+thumbs="$HOME/.cache/wallpaper-thumbs"
+mkdir -p "$thumbs"
+thumb_of() {   # one preview per picture path: slashes become %
+    local path=${1#"$HOME"/}
+    printf '%s/%s.jpg' "$thumbs" "${path//\//%}"
+}
+if command -v ffmpeg >/dev/null; then
+    for file in "${files[@]}"; do
+        thumb=$(thumb_of "$file")
+        [[ -s $thumb && ! $file -nt $thumb ]] && continue
+        ffmpeg -v error -y -i "$file" -vf "scale=520:-2" -frames:v 1 -q:v 3 \
+            "$thumb" </dev/null >/dev/null 2>&1 || rm -f "$thumb" &
+    done
+    wait
+fi
 rows() {
-    local file name
+    local file name icon
     for file in "${files[@]}"; do
         name=${file##*/}
         name=${name%.*}
         name=${name//[-_]/ }
-        printf '%s\0icon\x1f%s\n' "$name" "$file"
+        icon=$(thumb_of "$file")
+        [[ -s $icon ]] || icon=$file
+        printf '%s\0icon\x1f%s\n' "$name" "$icon"
     done
 }
 

@@ -1165,9 +1165,17 @@ live, and what is left.
   Checked by Claude: all tests pass (dots 35, install 94, scripts 170,
   theme 1037); a screenshot of the picker open on the PC showed the grid,
   title, count, scrollbar and the current wallpaper framed; the bar line
-  showed pink on Material You. Noted: the picker takes a few seconds to
-  appear, because rofi loads every full-size picture as its preview; a
-  thumbnail cache would fix that (not done).
+  showed pink on Material You.
+  Picker previews: rofi loaded every full-size picture, so it took a few
+  seconds to open. Now each picture gets a 520px-wide JPEG preview in
+  `~/.cache/wallpaper-thumbs` (ffmpeg, already installed as a dependency of
+  mpd and mpv; all missing ones made at the same time), made again only
+  when the picture is newer than its preview; without ffmpeg, or for a
+  picture it cannot read, the picture itself is shown. Measured live: rofi
+  started 3.4s after the first open (making 14 previews, 524K in all),
+  0.12s after the second. Tests: scripts 175 (preview made, shown, made
+  again for a newer picture, kept otherwise). Not seen by eye after this
+  change: the second screenshot caught David's browser, not the picker.
   Verified live by David: not yet.
 
 ## 9. Where things live
