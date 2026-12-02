@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-02 (configs and walls imported).
 
 ## 1. Direction
 
@@ -172,15 +172,48 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 
 ## 6. Remaining work (in order)
 
-1. Bring the pieces above into stow folders (no Python), plus the walls.
+1. ~~Bring the pieces above into stow folders (no Python), plus the walls.~~
+   Done 2026-12-02, see the "Where things live" map below and the progress log.
 2. Monochrome theme plus the theme switcher skeleton.
-3. Install script.
+3. Install script. It should run stow with `--no-folding` (see the map).
 4. Waybar minimal layout.
 5. SwayNC panel.
-6. Wayland tool scripts.
+6. Wayland tool scripts, including the ports listed under "Needs Wayland
+   porting" below.
 7. Dry-run review of the whole thing.
-8. Reinstall Arch.
-9. Material You, then Catppuccin, then Gruvbox, then the notch layout.
+8. Before the reinstall, copy from the PC into the repo: `~/.config/fish`
+   (as a `fish/` package) and `~/Pictures/Walls/material-you` (into
+   `walls/Pictures/Walls/material-you`).
+9. Reinstall Arch.
+10. Material You, then Catppuccin, then Gruvbox, then the notch layout.
+
+### Needs Wayland porting (imported as-is, will not work yet)
+
+| File | Problem | Fix planned |
+| --- | --- | --- |
+| `rofi/.config/rofi/rofi-record.sh` | Records with `ffmpeg -f x11grab` (X11 only) | Rewrite around wf-recorder + slurp |
+| `rofi/.config/rofi/clipboard-menu.sh` | Pastes with `xclip` (X11 only) | Swap `xclip -selection clipboard` for `wl-copy`; Mango also needs `exec_once=wl-paste --watch cliphist store` so history gets recorded |
+| `wlogout/.config/wlogout/layout` | "Logout" runs `hyprctl dispatch exit` (Hyprland only) | Use Mango's quit command |
+| `mango/.config/mango/cli/night-light` | Uses gammastep; the agreed tool is wlsunset | Port when building the SwayNC panel |
+| `waybar/.config/waybar/modules.jsonc` | Media module is the `mpd` one; the agreed one is MPRIS (left prev, middle play/pause, right next) | Change when building the Waybar minimal layout |
+
+### Known loose ends (not broken, just noted)
+
+- **Fonts are mixed:** kitty, rofi and SwayNC use FiraMono Nerd Font;
+  Waybar and wlogout use JetBrainsMono. Pick one during the Monochrome theme
+  task.
+- **Not imported on purpose:** the old rofi theme switcher, wallpaper picker,
+  bar-layout switcher, system menu and power menu (all X11/Polybar, and all
+  being rebuilt), the rofi config menu (points at i3/Polybar files), the
+  `cliphist-watch.sh` X11 clipboard watcher, rmpc's `config-cava.ron`, the
+  fastfetch GIF folders (30 MB, not used by `config.jsonc`), the old
+  `foldersync` script (replaced by the planned rsync music script) and Luciole's
+  colour file (comes with the theme switcher).
+- **btop:** there is no btop config in the old repo, so btop runs with its
+  defaults until one is added.
+- **Wayland-only Hyprland files:** only `hypridle.conf`, `hyprlock.conf` and
+  the two scripts hyprlock uses were taken. Mango does not start hypridle yet;
+  add `exec_once=hypridle` when the lock/idle task comes up.
 
 ## 7. Testing rule
 
@@ -200,3 +233,82 @@ live, and what is left.
 - **2026-12-02:** Fresh start. Created this file and removed everything else
   from `main`. The old work was kept on `archive/old-design`.
   Verified live: nothing (documentation only).
+- **2026-12-02:** Imported the proven configs and the walls as stow
+  packages (see section 9). Configs were copied as they were, with only these
+  changes: Mango's installer template became a plain `config.d/launch.conf`
+  (SwayNC now starts with `exec_once=swaync` instead of the old systemd
+  target; the wallpaper and theme keys were dropped because they called the
+  removed Python CLI); kitty and rofi colour files now hold the Monochrome
+  colours directly instead of pointing at the old `~/.config/colorschemes`
+  folder; Waybar and SwayNC got a plain `colors.css` with the Monochrome values
+  the old Python renderer used to produce; `/home/nobloat/` paths in mpd and
+  rmpc became `~/`; stale installer comments were removed.
+  Checked by Claude: `stow -n` (dry run) and a real `stow --no-folding` into a
+  throwaway home folder linked all 110 files with no conflicts and no broken
+  links, and `stow -D` removed them cleanly; stow refuses (and changes
+  nothing) when a real file is already in the way; every script passes
+  `bash -n`; the Waybar, fastfetch and SwayNC JSON files parse.
+  Verified live by David: nothing yet. No config has been run on a real Mango
+  session, so whether Mango, Waybar, SwayNC, rofi, hyprlock and the rest
+  start and look right is unverified.
+  Left: the ports and loose ends listed in section 6, plus fish and the
+  Material You walls from the PC.
+
+## 9. Where things live
+
+Every top-level folder is one **stow package**: a small copy of your home
+folder holding only that app's files. Running `stow --no-folding -t ~ kitty`
+makes `~/.config/kitty/kitty.conf` a link pointing back into the repo, so
+editing either one edits the same file. `--no-folding` links single files, not
+whole folders, so files an app writes for itself (mpd's database, state files)
+stay out of the repo.
+
+| Package | Ends up at | What it is | Came from |
+| --- | --- | --- | --- |
+| `mango/` | `~/.config/mango/` | The window manager. `config.conf` only pulls in the files in `config.d/` | `archive/old-design` |
+| | `config.d/settings.conf` | Monitor (HDMI-A-2 on, eDP-1 off), colours, gaps, borders, animations | |
+| | `config.d/layout.conf` | Five workspaces, dwindle tiling | |
+| | `config.d/keybinds.conf` | Window and workspace keys | |
+| | `config.d/launch.conf` | Starts SwayNC and Waybar at login; Super+Space rofi, Super+Q kitty, Super+N panel | rebuilt from the old template |
+| | `scripts/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
+| | `cli/night-light` | Night-light on/off and temperature, used by the SwayNC panel | |
+| `waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
+| | `modules.jsonc` | What every module shows and where it sits (shared by all layouts) | |
+| | `colors.css` | Colours (Monochrome for now; the switcher will write this) | |
+| | `minimal/config.jsonc`, `minimal/style.css` | The minimal layout's size and look | |
+| `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel; `colors.css` holds its colours | `archive/old-design` |
+| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `colors.rasi`, `fonts.rasi`) and the Bluetooth, clipboard and recorder scripts | old `dotfiles` repo |
+| `kitty/` | `~/.config/kitty/` | Terminal; `colors.conf` holds its colours | old `dotfiles` repo |
+| `starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
+| `ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
+| `rmpc/` | `~/.config/rmpc/` | Music player; `colors.ron` holds its colours | old `dotfiles` repo |
+| `mpd/` | `~/.config/mpd/mpd.conf` | Music server that rmpc talks to (reads `~/Music`) | old `dotfiles` repo |
+| `mpv/` | `~/.config/mpv/` | Video player with the ModernZ controls | old `dotfiles` repo |
+| `fastfetch/` | `~/.config/fastfetch/config.jsonc` | System info shown in the terminal | old `dotfiles` repo |
+| `hypr/` | `~/.config/hypr/` | Lock screen (`hyprlock.conf`), idle timer (`hypridle.conf`), and two small scripts the lock screen shows (weather, now playing) | old `dotfiles` repo |
+| `wlogout/` | `~/.config/wlogout/` | Power menu opened from the Waybar power button | old `dotfiles` repo |
+| `luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
+| `portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
+| `walls/` | `~/Pictures/Walls/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
+
+Not stowed:
+
+- `themes/palettes/` holds the Monochrome, Catppuccin and Gruvbox colour lists
+  from `archive/old-design`, kept for the theme switcher. They are still in the
+  old TOML layout and get converted to plain `name = #hex` lines in that task.
+- `PROJECT_CONTEXT.md` (this file) and `.gitignore`.
+
+How the pieces talk to each other:
+
+- Mango starts **SwayNC** and **Waybar** (`launch.conf`).
+- **Waybar** buttons open other things: weather opens `weather-tui.sh` in
+  kitty, power opens **wlogout**, the music module talks to **mpd**, network
+  and Bluetooth open their settings apps.
+- The **SwayNC** night-light button and slider run `mango/cli/night-light`.
+- **wlogout**'s lock button runs **hyprlock**; **hypridle** also runs it after
+  5 minutes (once Mango starts hypridle).
+- **rmpc** is a front end for **mpd**; both read `~/Music`.
+- Colours sit in one small file per app (`kitty/colors.conf`,
+  `rofi/colors.rasi`, `waybar/colors.css`, `swaync/colors.css`,
+  `rmpc/colors.ron`, Mango's `settings.conf`). Those are the files the theme
+  switcher will swap.

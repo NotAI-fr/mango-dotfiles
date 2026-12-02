@@ -1,0 +1,47 @@
+schema_version = 1
+theme = "monochrome"
+
+[colors]
+primary = "#D3D3D3"
+on_primary = "#1E1E1E"
+primary_container = "#343434"
+on_primary_container = "#F0F0F0"
+secondary = "#888888"
+on_secondary = "#1E1E1E"
+secondary_container = "#292929"
+on_secondary_container = "#E5E5E5"
+tertiary = "#D3D3D3"
+on_tertiary = "#1E1E1E"
+tertiary_container = "#3B3B3B"
+on_tertiary_container = "#F0F0F0"
+error = "#FF5555"
+on_error = "#1E1E1E"
+error_container = "#4A2424"
+on_error_container = "#FFD9D9"
+surface = "#1E1E1E"
+on_surface = "#FFFFFF"
+on_surface_variant = "#D0D0D0"
+surface_container_low = "#101010"
+surface_container = "#171717"
+surface_container_high = "#202020"
+surface_container_highest = "#292929"
+outline = "#808080"
+outline_variant = "#3A3A3A"
+shadow = "#000000"
+scrim = "#000000"
+hover = "#343434"
+on_hover = "#FFFFFF"
+success = "#D8DDD5"
+on_success = "#1E1E1E"
+warning = "#C4C4C4"
+on_warning = "#1E1E1E"
+info = "#B2B2B2"
+on_info = "#1E1E1E"
+muted = "#808080"
+
+[opacity]
+panel = 0.75
+floating_surface = 0.96
+overlay = 0.72
+shadow = 0.28
+disabled_content = 0.50
