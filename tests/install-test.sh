@@ -120,7 +120,7 @@ check "lone pacman -Sy (partial-upgrade risk)" not grep -qx "sudo pacman -Sy" "$
 check "official packages not installed" logged "pacman -S --needed base-devel git stow waybar"
 check "rmpc (not official here) went to pacman" not grep -q "pacman -S .* rmpc" "$FAKE_LOG"
 check "paru-bin was not built" logged "makepkg -si --noconfirm"
-check "AUR packages not built" logged "paru -S --needed mangowc-git wlogout"
+check "AUR packages not built" logged "paru -S --needed mangowm wlogout"
 check "rmpc was not handed to paru" grep -q "paru -S --needed .* rmpc" "$FAKE_LOG"
 check "unknown budslink was passed to paru" not grep -q "paru -S .*budslink" "$FAKE_LOG"
 check "unknown budslink not reported" grep -A3 "were not found" "$out" -q

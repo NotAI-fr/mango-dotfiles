@@ -300,7 +300,7 @@ The real lists now live in `packages/pacman.txt` (official) and
 `packages/aur.txt` (built by paru); this section explains them. Everything is
 in the official Arch repos unless marked AUR.
 
-- Desktop: `mangowc-git` (AUR), `waybar`, `swaync`, `rofi` (Wayland-capable;
+- Desktop: `mangowm` (AUR or official, see below), `waybar`, `swaync`, `rofi` (Wayland-capable;
   rofi 2.0 or newer), `kitty`, `hyprlock`, `hypridle`, `wlogout` (AUR),
   `xdg-desktop-portal-wlr`, `libnotify` (`notify-send`).
 - Theme (from the theme task): `adw-gtk-theme`, `qt6ct`,
@@ -332,8 +332,10 @@ fallback and the "dark mode" answer for browsers), `xorg-xwayland`,
 can't reach them). The script copes: a name pacman doesn't know is handed to
 paru (which searches both), and a name nobody knows is listed at the end
 instead of stopping the install. David's dry run on his PC (2026-12-02)
-found every name except `mangowc`, now `mangowc-git` (not yet confirmed by a
-run; if paru doesn't find it either, `paru -Ss mango` lists the real name).
+found every name except `mangowc`. David's PC has Mango installed as
+`mangowm` 0.19.6-1, so the list now says `mangowm`. It sits in `aur.txt`
+because paru finds it whether it comes from the AUR or the official repos
+(`pacman -Si mangowm` on the PC would tell which).
 
 ### Install script: still to check live
 
@@ -718,7 +720,8 @@ live, and what is left.
   existing links need redoing).
 
 - **2026-12-02:** Install script fixes after David's first dry run on his
-  PC. `mangowc` was not found; the list now says `mangowc-git`. The lone
+  PC. `mangowc` was not found; the list now says `mangowm`, the name
+  installed on David's PC. The lone
   `pacman -Sy` (refreshing package lists without updating risks a half-updated
   system) became a full `pacman -Syu` first, then `pacman -S --needed` for the
   list. chsh now uses fish's path as `/etc/shells` lists it (`/usr/bin/fish`);
