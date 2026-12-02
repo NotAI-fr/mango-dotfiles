@@ -990,13 +990,16 @@ live, and what is left.
   recording, Super+arrows focus with Shift to move, caffeine on
   Super+Shift+C; Wi-Fi only in the SwayNC panel; drop brightness, Super+D,
   Super+A, Super+Shift+E. Added: Super+Alt+Left/Right/Space previous/next/
-  play-pause (playerctl); the keyboard's volume keys (up to 150%, wpctl) and
-  media keys; Super+X calculator (`rofi-calc`, added to the packages);
+  play-pause (playerctl); the keyboard's volume keys (wpctl) and media keys; Super+X calculator (`rofi-calc`, added to the packages);
   Super+minus, one key that hides the focused window and brings it back
   (`mango/cli/scratchpad`: restores a minimised window if there is one,
   otherwise minimises the focused one; Mango has no single built-in toggle
   for this). Reloaded live; tests: scripts 151, install 94, theme 579.
   Verified live by David: not yet (these keys).
+  Volume, at David's request: every control stops at 100% (volume keys
+  `wpctl set-volume -l 1.0`, Waybar `"max-volume": 100`; SwayNC's slider
+  already ends at 100), and scrolling on the Waybar volume steps by 5%
+  (`"scroll-step": 5`). pavucontrol can still go past 100% on purpose.
 
 ## 9. Where things live
 
