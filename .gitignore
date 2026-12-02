@@ -1,23 +1,23 @@
 # Files apps write next to their configs. If stow ever links a whole folder
 # (instead of single files), these would land in the repo; keep them out.
-mpd/.config/mpd/*
-!mpd/.config/mpd/mpd.conf
-mango/.config/mango/cli/*.state
-mango/.config/mango/cli/.night-light.state.*
-waybar/.config/waybar/current-layout
+home/mpd/.config/mpd/*
+!home/mpd/.config/mpd/mpd.conf
+home/mango/.config/mango/cli/*.state
+home/mango/.config/mango/cli/.night-light.state.*
+home/waybar/.config/waybar/current-layout
 
 # Files the `theme` script writes into ~/.config. They come from
 # themes/templates/ and must never be committed inside a stow package.
-mango/.config/mango/config.d/colors.conf
-waybar/.config/waybar/colors.css
-swaync/.config/swaync/colors.css
-rofi/.config/rofi/colors.rasi
-kitty/.config/kitty/colors.conf
-luciole/.config/luciole/colors.toml
-hypr/.config/hypr/colors.conf
-wlogout/.config/wlogout/colors.css
-rmpc/.config/rmpc/colors.ron
-gtk/.config/gtk-3.0/gtk.css
-gtk/.config/gtk-4.0/gtk.css
-qt6ct/.config/qt6ct/colors/
+home/mango/.config/mango/config.d/colors.conf
+home/waybar/.config/waybar/colors.css
+home/swaync/.config/swaync/colors.css
+home/rofi/.config/rofi/colors.rasi
+home/kitty/.config/kitty/colors.conf
+home/luciole/.config/luciole/colors.toml
+home/hypr/.config/hypr/colors.conf
+home/wlogout/.config/wlogout/colors.css
+home/rmpc/.config/rmpc/colors.ron
+home/gtk/.config/gtk-3.0/gtk.css
+home/gtk/.config/gtk-4.0/gtk.css
+home/qt6ct/.config/qt6ct/colors/
 *.tmp

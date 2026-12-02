@@ -12,13 +12,13 @@
 set -uo pipefail
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
-rofi_dir="$repo/rofi/.config/rofi"
-cli_dir="$repo/mango/.config/mango/cli"
+rofi_dir="$repo/home/rofi/.config/rofi"
+cli_dir="$repo/home/mango/.config/mango/cli"
 scripts=(
     "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh"
-    "$rofi_dir/clipboard-menu.sh" "$rofi_dir/rofi-wifi.sh"
-    "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/bin/.local/bin/music-sync"
-    "$repo/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
+    "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
+    "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
+    "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
 )
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -108,7 +108,7 @@ for s in "${scripts[@]}"; do check "$s is not executable" test -x "$s"; done
 # 2. No X11-only or replaced tools are left in configs and scripts.
 check "an X11 tool or gammastep is still used" \
     not grep -rlE 'xclip|x11grab|xdpyinfo|\bslop\b|gammastep|hyprctl' \
-    "$repo/rofi" "$repo/mango" "$repo/waybar" "$repo/wlogout" "$repo/swaync" "$repo/hypr" "$repo/bin"
+    "$repo/home/rofi" "$repo/home/mango" "$repo/home/waybar" "$repo/home/wlogout" "$repo/home/swaync" "$repo/home/hypr" "$repo/home/bin"
 
 # 3. Recorder.
 ANSWERS=("󰆏  Select Region" "󰍭  Muted (No Audio)"); RUNNING=""
@@ -164,11 +164,11 @@ check "screenshot: Escape takes nothing" not logged "grim"
 
 # 5. Clipboard.
 ANSWERS=($'2\tworld')
-run "$rofi_dir/clipboard-menu.sh"
+run "$rofi_dir/rofi-clipboard.sh"
 check "clipboard: decodes the pick" logged "cliphist decode"
 check "clipboard: copies with wl-copy" logged "wl-copy"
 ANSWERS=($'CLEAR\t Clear clipboard history')
-run "$rofi_dir/clipboard-menu.sh"
+run "$rofi_dir/rofi-clipboard.sh"
 check "clipboard: clear wipes" logged "cliphist wipe"
 check "clipboard: clear copies nothing" not logged "wl-copy"
 
@@ -257,7 +257,7 @@ check "caffeine: bad word refused" grep -q "usage: caffeine toggle" "$home/out"
 check "caffeine: bad word changes nothing" not logged "hypridle"
 
 # 9. Music sync.
-ms="$repo/bin/.local/bin/music-sync"
+ms="$repo/home/bin/.local/bin/music-sync"
 MOUNTED=0
 run "$ms"
 check "music-sync: refuses without a stick" not logged "rsync"
@@ -270,10 +270,10 @@ MOUNTED=0
 
 # 10. Bar layout switcher. A home with the real minimal layout plus a made-up
 # "notch" folder, linked the way stow would.
-bl="$repo/bin/.local/bin/bar-layout"
+bl="$repo/home/bin/.local/bin/bar-layout"
 blhome="$work/barhome"
 mkdir -p "$blhome/.config/waybar/layouts/notch" "$blhome/.config/waybar/layouts/broken" "$blhome/.local/bin"
-ln -s "$repo/waybar/.config/waybar/layouts/minimal" "$blhome/.config/waybar/layouts/minimal"
+ln -s "$repo/home/waybar/.config/waybar/layouts/minimal" "$blhome/.config/waybar/layouts/minimal"
 touch "$blhome/.config/waybar/layouts/notch/config.jsonc" "$blhome/.config/waybar/layouts/notch/style.css"
 touch "$blhome/.config/waybar/layouts/broken/config.jsonc" # no style.css: not a layout
 ln -s "$bl" "$blhome/.local/bin/bar-layout"
@@ -316,15 +316,15 @@ check "bar menu: Escape changes nothing" not logged "setsid"
 # 11. Config files that call the scripts.
 # Waybar files are JSONC (JSON with // comments); drop comment lines for jq.
 jsonc() { sed -E 's#^[[:space:]]*//.*##' "$1"; }
-modules="$repo/waybar/.config/waybar/modules.jsonc"
-minimal="$repo/waybar/.config/waybar/layouts/minimal/config.jsonc"
+modules="$repo/home/waybar/.config/waybar/modules.jsonc"
+minimal="$repo/home/waybar/.config/waybar/layouts/minimal/config.jsonc"
 if command -v jq >/dev/null; then
     check "modules.jsonc is not valid JSONC" eval "jsonc '$modules' | jq -e . >/dev/null"
     check "minimal config.jsonc is not valid JSONC" eval "jsonc '$minimal' | jq -e . >/dev/null"
     check "modules.jsonc holds no placement (layouts do that)" eval "jsonc '$modules' | jq -e 'has(\"modules-left\") or has(\"modules-center\") or has(\"modules-right\") | not' >/dev/null"
     check "minimal includes the shared modules" eval "jsonc '$minimal' | jq -e '.include == [\"~/.config/waybar/modules.jsonc\"]' >/dev/null"
     # Every module a layout places must be defined in modules.jsonc.
-    for cfg in "$repo"/waybar/.config/waybar/layouts/*/config.jsonc; do
+    for cfg in "$repo"/home/waybar/.config/waybar/layouts/*/config.jsonc; do
         while read -r m; do
             check "$(basename "$(dirname "$cfg")") places undefined module $m" \
                 eval "jsonc '$modules' | jq -e --arg m '$m' 'has(\$m)' >/dev/null"
@@ -340,21 +340,21 @@ if command -v jq >/dev/null; then
 else
     echo "skip: jq not installed"
 fi
-check "wlogout logout uses Mango's quit" grep -q '"mmsg dispatch quit"' "$repo/wlogout/.config/wlogout/layout"
-launch="$repo/mango/.config/mango/config.d/launch.conf"
+check "wlogout logout uses Mango's quit" grep -q '"mmsg dispatch quit"' "$repo/home/wlogout/.config/wlogout/layout"
+launch="$repo/home/mango/.config/mango/config.d/launch.conf"
 check "Mango starts the clipboard watcher" grep -qx 'exec_once=wl-paste --watch cliphist store' "$launch"
 check "Mango starts hypridle" grep -qx 'exec_once=hypridle' "$launch"
 check "Mango starts Waybar through bar-layout" grep -qxF "exec_once=\$HOME/.local/bin/bar-layout" "$launch"
 # Every script a keybind points at exists in the repo.
-keybinds="$repo/mango/.config/mango/config.d/keybinds.conf"
+keybinds="$repo/home/mango/.config/mango/config.d/keybinds.conf"
 while read -r path; do
     rel=${path#\$HOME/}
-    pkg=$(cd "$repo" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
+    pkg=$(cd "$repo/home" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
     check "keybind points at a missing file: $path" test -n "$pkg"
 done < <(grep -hoE "^[^#]*,spawn,[$]HOME/[^ ]+|^exec_once=[$]HOME/[^ ]+" "$keybinds" "$launch" | grep -oE "[$]HOME/[^ ]+" | sort -u)
 check "no keybind is bound twice" eval "[[ -z \$(grep -E '^bind=' '$keybinds' '$launch' | cut -d: -f2- | cut -d, -f1,2 | sort | uniq -d) ]]"
 # The SwayNC panel: valid JSON, every script it runs exists, no fixed colours.
-swaync_config="$repo/swaync/.config/swaync/config.json"
+swaync_config="$repo/home/swaync/.config/swaync/config.json"
 if command -v jq >/dev/null; then
     check "SwayNC config.json is not valid JSON" jq -e . "$swaync_config" >/dev/null
     check "SwayNC panel has its widgets in order" eval "jq -e '.widgets == [\"buttons-grid\",\"volume\",\"slider\",\"mpris\",\"title\",\"notifications\"]' '$swaync_config' >/dev/null"
@@ -362,11 +362,11 @@ if command -v jq >/dev/null; then
 fi
 while read -r path; do
     rel=${path#\$HOME/}
-    pkg=$(cd "$repo" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
+    pkg=$(cd "$repo/home" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
     check "SwayNC points at a missing file: $path" test -n "$pkg"
 done < <(grep -oE "[$]HOME/[^ \"]+" "$swaync_config" | sort -u)
-check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/swaync/.config/swaync/style.css"
-for css in "$repo"/waybar/.config/waybar/layouts/*/style.css; do
+check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/home/swaync/.config/swaync/style.css"
+for css in "$repo"/home/waybar/.config/waybar/layouts/*/style.css; do
     check "$css has hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$css"
     check "$css does not import the theme colours" grep -qx '@import "../../colors.css";' "$css"
 done
