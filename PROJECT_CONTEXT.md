@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (Material You, wallpaper picker, theme menu, folder colours).
+Last updated: 2026-12-02 (first live session: keys, reload, FiraMono font, rofi icons).
 
 ## 1. Direction
 
@@ -132,13 +132,13 @@ These are agreed. Don't reopen them without new evidence.
 ### Wallpaper picker
 
 - A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/`, as a grid
-  of previews (Super+Shift+W, `rofi-wallpaper.sh`).
+  of previews (Super+W, `rofi-wallpaper.sh`; was Super+Shift+W until 2026-12-02).
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
 
 ### Theme menu
 
-- A rofi menu listing the themes (Super+Shift+T, `rofi-theme.sh`), the
+- A rofi menu listing the themes (Super+T, `rofi-theme.sh`; was Super+Shift+T), the
   active one preselected; it runs `theme <name>` and shows an error as a
   notification. It lists every theme `theme --list` knows: one per palette
   file, plus Material You when Matugen is installed.
@@ -153,7 +153,7 @@ These are agreed. Don't reopen them without new evidence.
   - *minimal:* slim, border underneath, slightly transparent. **Modelled on
     David's old Polybar bar, not on the earlier Waybar attempt** (David,
     2026-12-02: the old Waybar config was "a failed attempt"). Same module
-    order as Polybar's minimal layout, flat strip, bold JetBrainsMono, plain
+    order as Polybar's minimal layout, flat strip, bold FiraMono, plain
     text with a thin "|" line between modules, active workspace underlined.
   - *notch:* a centred pill attached to the top edge.
   - a third layout is undecided.
@@ -199,8 +199,10 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 
 ### Look
 
-- Font: JetBrainsMono Nerd Font everywhere (chosen 2026-12-02 in the
-  Monochrome task; FiraMono is gone).
+- Font: FiraMono Nerd Font everywhere (package `otf-firamono-nerd`).
+  Changed back from JetBrainsMono on 2026-12-02 at David's request, after
+  the reinstall: FiraMono was his font in i3. Fonts are named only in the
+  app configs, never in the theme templates, so a theme switch keeps it.
 - Corner radius: 10px for windows and panels (Mango windows, rofi, SwayNC,
   notifications, wlogout buttons), 6px for buttons and widgets inside them,
   fully round for sliders and the lock-screen password box.
@@ -288,7 +290,8 @@ The 9 Everforest wallpapers are left behind, along with the Everforest theme.
    current PC (it changes nothing; it will list the i3-era files in the way,
    which is expected there).
 8. Work through "Before you reinstall" below.
-9. Reinstall Arch.
+9. ~~Reinstall Arch.~~ Done 2026-12-02; David now lives in Mango. The
+   "still to check live" lists below are being worked through.
 10. ~~Material You, the wallpaper picker and the theme menu.~~ Built
     2026-12-02 (see the progress log); live checks owed (see "Material You,
     wallpapers, theme menu: still to check live").
@@ -359,7 +362,7 @@ in the official Arch repos unless marked AUR.
   rofi 2.0 or newer), `kitty`, `hyprlock`, `hypridle`, `wlogout` (AUR),
   `xdg-desktop-portal-wlr`, `libnotify` (`notify-send`).
 - Theme (from the theme task): `adw-gtk-theme`, `qt6ct`,
-  `ttf-jetbrains-mono-nerd`, `papirus-icon-theme`,
+  `otf-firamono-nerd` (was `ttf-jetbrains-mono-nerd` until 2026-12-02), `papirus-icon-theme`,
   `bibata-cursor-theme` (AUR).
 - Wayland tools (this task): `grim`, `slurp`, `wf-recorder`, `wl-clipboard`
   (`wl-copy`, `wl-paste`), `cliphist`, `wlsunset`, `playerctl`,
@@ -424,14 +427,15 @@ and `theme` are real.
 Nothing below has been run on the real desktop. The automatic test only
 proves each script calls the right programs with the right options.
 
-- Recorder (Super+R): does wf-recorder record the region, the full screen and
+- Recorder (Super+P since 2026-12-02; was Super+R): does wf-recorder record the region, the full screen and
   each sound choice? "Mic + PC Audio" builds a temporary PipeWire mix
   (`module-null-sink` + two `module-loopback`); check both sounds are heard
   and that pressing Super+R again removes the mix.
-- Screenshot (Super+Shift+S or Print): copy and save, region and full screen.
-- Clipboard (Super+Shift+V): history fills up as you copy, picking an entry
+- Screenshot (Super+S, one key since 2026-12-02): drag an area; it is saved
+  to ~/Pictures/Screenshots and copied at the same time. Escape takes nothing.
+- Clipboard (Super+V since 2026-12-02): history fills up as you copy, picking an entry
   pastes it, images too, and "Clear" empties it.
-- Wi-Fi menu (Super+W): connect to a saved network, a new one with a
+- Wi-Fi menu (SwayNC panel button; no key since 2026-12-02): connect to a saved network, a new one with a
   password, an open one; disconnect and forget; Wi-Fi on/off.
 - Night light (Waybar button, Super+Shift+N, SwayNC panel): wlsunset is run
   with a fixed temperature (`-t T -T T+1 -S 06:00 -s 18:00`). Check it
@@ -443,8 +447,7 @@ proves each script calls the right programs with the right options.
   from `launch.conf`) and other players; left = previous, middle =
   play/pause, right = next.
 - wlogout "Logout" runs `mmsg dispatch quit`.
-- Mango keybinds: `bind=NONE,Print,...` and `$HOME` in `spawn` commands are
-  taken from Mango's own docs, not seen working here.
+- Mango keybinds: `$HOME` in `spawn` commands is taken from Mango's own docs, not seen working here.
 - music-sync: set `usb_mount` at the top of `~/.local/bin/music-sync` to
   where the stick really mounts (`/run/media/<you>/<stick name>` when the
   file manager mounts it), then try `music-sync --dry-run` first.
@@ -523,14 +526,16 @@ at the result.
 
 - At login the wallpaper shows (Mango runs `~/.local/bin/wallpaper`). If not,
   run `wallpaper` in a terminal and read its message.
-- Super+Shift+W: the grid of previews opens quickly (rofi loads the pictures
+- Super+W: the grid of previews opens quickly (rofi loads the pictures
   itself; large PNGs may pop in a moment later), lists only the active
   theme's folder, the current wallpaper is preselected, and picking one
   changes it without the screen flashing black (the new swaybg starts before
   the old one stops).
-- Super+Shift+T: the menu lists monochrome, catppuccin, gruvbox and
+- Super+T: the menu lists monochrome, catppuccin, gruvbox and
   material-you; switching changes colours and moves the wallpaper to the new
   theme's folder.
+- Material You: David (2026-12-02) finds it good but wants a few fixes; to
+  be gone through with him.
 - Material You: do the colours look good on each wallpaper? Picking another
   Material You wallpaper should re-colour everything (it takes about a
   second). Are the terminal colours (red, green, ... nudged towards the
@@ -933,6 +938,69 @@ live, and what is left.
   Verified live by David: nothing yet. See "Material You, wallpapers, theme
   menu: still to check live" in section 6.
 
+- **2026-12-02:** First live session after the reinstall (Claude, on the PC).
+  David's own edits (faster animations, wider horizontal gaps, cursor 20,
+  Vesktop at login) committed as they were, in their own commit.
+  Reload: Super+Shift+R runs the new `mango/cli/reload` instead of Mango's
+  plain `reload_config`, because Mango's reload only re-reads Mango's files;
+  it also restarts Waybar through `bar-layout` and reloads SwayNC's config
+  and style. Keys David asked for: Super+E Luciole, Super+R Helium, Super+T
+  theme menu, Super+W wallpapers, Super+V clipboard, Super+L hyprlock,
+  Super+Esc wlogout. One screenshot key, Super+S as in his i3 (drag an area,
+  saved and copied, like his old `maim | tee | xclip` line): new
+  `mango/cli/screenshot`; `rofi-screenshot.sh`, Print and Super+Shift+S are
+  gone and the SwayNC button runs the new script. Moved off the keys David
+  took, to their i3 keys: floating to Super+Shift+F, recording to Super+P.
+  Wi-Fi lost its key (the SwayNC panel button stays). The Super+Shift+T/W/V
+  duplicates were removed. A table comparing his old i3 keys (media keys,
+  volume keys, scratchpad, calculator, arrows) was sent to David for him to
+  choose; nothing there is changed until he answers.
+  Font: back to FiraMono Nerd Font (`otf-firamono-nerd`) in every config
+  that names one; see section 2, "Look".
+  Rofi: `icon-theme: "Papirus-Dark"` set, so rofi looks up icons in Papirus
+  instead of its fallback themes first (suspected cause of the slow opening;
+  not measured, because measuring means opening rofi on David's screen).
+  RAM at the time (rough, RSS counts shared memory more than once): Helium
+  about 2 GB, Claude desktop 1.9 GB, Vesktop 1.3 GB, Proton Pass 1 GB; the
+  desktop itself is small (SwayNC 220 MB, kitty 200 MB, Mango 90 MB, Waybar
+  60 MB). 7.7 GB total, 3.4 GB available, swap unused.
+  Also fixed: `tests/theme-test.sh` hid matugen by dropping its PATH folder,
+  which on Arch is `/usr/bin`, taking bash with it (96 failures on the PC,
+  none in the cloud). It now uses a copy of that folder without matugen.
+  Checked by Claude: `bash tests/scripts-test.sh` 148 passed (new checks for
+  the screenshot and reload scripts), `tests/theme-test.sh` 579 passed with
+  the real Matugen, `tests/install-test.sh` 94 passed; shellcheck and jq are
+  not installed on the PC, so those checks were skipped. Ran
+  `mango/cli/reload` live: Mango answered `success`, Waybar came back with a
+  new process, SwayNC kept running.
+  Verified live by David: nothing yet from this session (the new keys, the
+  screenshot, the font once installed, rofi's speed).
+  Same evening: the wallpaper "sometimes switching to a gruvbox one" was the
+  tests. `tests/install-test.sh` ran `theme` and `wallpaper` with the real
+  `WAYLAND_DISPLAY` and no fake swaybg, so every run started real swaybg
+  processes (22 were running, some showing `gruvbox/bears-oil-painting.png`
+  from a throwaway home) on David's screen. They were stopped; the install
+  and theme tests now unset `WAYLAND_DISPLAY`, and the install test fakes
+  swaybg. All three tests run with exactly one swaybg before and after.
+  GTK font set to FiraMono with gsettings (David said "install font"); the
+  package itself needs his password (`sudo pacman -S otf-firamono-nerd`).
+  Material You: David says it is good but needs a few fixes, to go over with
+  him later (not listed yet).
+  Key table answered by David: keep Super+Shift+F floating, Super+P
+  recording, Super+arrows focus with Shift to move, caffeine on
+  Super+Shift+C; Wi-Fi only in the SwayNC panel; drop brightness, Super+D,
+  Super+A, Super+Shift+E. Added: Super+Alt+Left/Right/Space previous/next/
+  play-pause (playerctl); the keyboard's volume keys (wpctl) and media keys; Super+X calculator (`rofi-calc`, added to the packages);
+  Super+minus, one key that hides the focused window and brings it back
+  (`mango/cli/scratchpad`: restores a minimised window if there is one,
+  otherwise minimises the focused one; Mango has no single built-in toggle
+  for this). Reloaded live; tests: scripts 151, install 94, theme 579.
+  Verified live by David: not yet (these keys).
+  Volume, at David's request: every control stops at 100% (volume keys
+  `wpctl set-volume -l 1.0`, Waybar `"max-volume": 100`; SwayNC's slider
+  already ends at 100), and scrolling on the Waybar volume steps by 5%
+  (`"scroll-step": 5`). pavucontrol can still go past 100% on purpose.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -954,13 +1022,16 @@ stay out of the repo.
 | | `cli/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
 | | `cli/night-light` | Night light on/off and temperature (runs wlsunset), used by the Waybar button, Super+Shift+N and the SwayNC panel | gammastep version ported 2026-12-02 |
 | | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button, Super+Shift+C and the SwayNC panel | new |
+| | `cli/screenshot` | Screenshot of a dragged area, saved to `~/Pictures/Screenshots` and copied (Super+S and the SwayNC button) | new 2026-12-02 |
+| | `cli/reload` | Super+Shift+R: reloads Mango, restarts Waybar (through `bar-layout`), reloads SwayNC's config and style | new 2026-12-02 |
+| | `cli/scratchpad` | Super+minus: hides the focused window, or brings a hidden one back | new 2026-12-02 |
 | `home/waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
 | | `modules.jsonc` | What every module shows and what clicking it does (shared by all layouts; no placement) | |
 | | `layouts/minimal/config.jsonc` | Where the minimal layout puts each module | modelled on the old Polybar |
 | | `layouts/minimal/style.css` | The minimal layout's look | modelled on the old Polybar |
 | | `current-layout` | **Not in the repo:** the layout picked last, written by `bar-layout` | generated |
 | `home/swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
-| `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new), `rofi-bar-layout.sh` (new), `rofi-wallpaper.sh` and `rofi-theme.sh` (new) | old `dotfiles` repo |
+| `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-bar-layout.sh` (new), `rofi-wallpaper.sh` and `rofi-theme.sh` (new) | old `dotfiles` repo |
 | `home/kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
 | `home/starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
 | `home/ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
@@ -1056,7 +1127,7 @@ How the pieces talk to each other:
 - **wlogout**'s lock button runs **hyprlock**; **hypridle** also runs it after
   5 minutes (once Mango starts hypridle).
 - **rmpc** is a front end for **mpd**; both read `~/Music`.
-- **A theme switch**, `theme monochrome` (Super+Shift+T opens a menu for it):
+- **A theme switch**, `theme monochrome` (Super+T opens a menu for it):
   1. picks the wallpaper: on a change of theme, the first picture in
      `~/Pictures/Wallpapers/monochrome/` unless the current one is from there;
   2. reads `themes/palettes/monochrome.colors` and fills every template in
@@ -1068,7 +1139,7 @@ How the pieces talk to each other:
   4. writes `monochrome` into `~/.config/current-theme`, the wallpaper into
      `~/.config/current-wallpaper` (and shows it through `wallpaper`);
   5. tells apps to pick up the new colours (table below).
-- **The wallpaper picker** (Super+Shift+W, `rofi-wallpaper.sh`) asks
+- **The wallpaper picker** (Super+W, `rofi-wallpaper.sh`) asks
   `theme --current` which folder to show and hands the pick to `wallpaper
   FILE`, which saves it, starts a new **swaybg** and stops the old one, and,
   if the theme is Material You, runs `theme material-you` again.

@@ -246,8 +246,8 @@ gset color-scheme 'prefer-dark'
 gset icon-theme 'Papirus-Dark'
 gset cursor-theme 'Bibata-Modern-Classic'
 gset cursor-size 24
-gset font-name 'JetBrainsMono Nerd Font 10'
-gset monospace-font-name 'JetBrainsMono Nerd Font 10'
+gset font-name 'FiraMono Nerd Font 10'
+gset monospace-font-name 'FiraMono Nerd Font 10'
 
 # Folder icon colours need nothing here: the theme script above sets them
 # (in ~/.local/share/icons, so no password is needed).

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Screenshot of a dragged area (Super+S, and the SwayNC panel button).
+# slurp lets you drag the area, grim takes the picture. It is saved to
+# ~/Pictures/Screenshots AND put on the clipboard, so you can paste it at once.
+# Escape while dragging takes nothing.
+
+set -uo pipefail
+
+folder="$HOME/Pictures/Screenshots"
+file="$folder/shot_$(date +%Y-%m-%d_%H%M%S).png"
+
+area=$(slurp) || exit 0
+[[ -n $area ]] || exit 0
+
+mkdir -p "$folder"
+if grim -g "$area" - | tee "$file" | wl-copy --type image/png; then
+    notify-send "Screenshot" "󰄀 Copied and saved to Pictures/Screenshots"
+else
+    notify-send "Screenshot" "Could not take the screenshot"
+    exit 1
+fi
