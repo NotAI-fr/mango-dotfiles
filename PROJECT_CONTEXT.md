@@ -37,6 +37,17 @@ These are agreed. Don't reopen them without new evidence.
 - **GNU Stow puts configs in place.** The repo holds one folder per app,
   shaped like your home folder. Stow creates links from `~/.config/...` back
   into the repo, so editing a file in the repo edits the live config.
+- **`dots` looks after the repo (2026-12-02).** Because every config is a
+  link, an edit goes straight into the repo; git keeps every saved version,
+  and `dots` (`home/bin`) hides the git commands: `dots status`, `dots save`
+  (adopts new files, commits, pushes) and `dots undo` (pick files to put back
+  as at the last save; fzf when installed, else numbers; `--all` asks first).
+  New files are adopted only from folders that already hold a repo file,
+  never from `~`, `~/.config`, `~/.local/share` themselves, and never colour
+  files `theme` writes, app state (`*.state`, `fish_variables`, mpd's files,
+  Luciole's `settings.toml`, GTK `bookmarks`, Waybar's `current-layout`),
+  backups, secret-looking names or compiled programs. No background service:
+  it only acts when run. The fish `backup` function now just runs `dots save`.
 - **One plain bash install script**, `install.sh` at the top of the repo. It
   installs the package lists (`packages/pacman.txt`, `packages/aur.txt`), runs
   stow, and does the few one-off setup steps listed in section 6 item 3
@@ -1087,6 +1098,24 @@ live, and what is left.
   Not checked: Vesktop, btop and Kate opened by eye.
   Verified live by David: not yet.
 
+- **2026-12-02:** `dots` (David asked for save and selective undo without
+  learning git, and for new files to be added without a command each).
+  `home/bin/.local/bin/dots`, about 190 lines; `fzf` added to the
+  packages for the undo picker; `backup.fish` now calls `dots save`; README
+  has a 4-line "how to use".
+  Checked by Claude: `bash tests/dots-test.sh` (34 checks, real git and
+  stow, a throwaway home, repo and bare "GitHub"): adopts a new config,
+  script and wallpaper as links; skips theme colour files, backups,
+  secret-looking names, compiled programs, unmanaged folders and
+  `~/.config` itself; "n" changes nothing; saves with a message and pushes;
+  undo by number restores only the picked file; `undo --all` asks, restores
+  changed and deleted files and their links; offline save commits and says
+  the upload failed. On the PC, `dots status` listed only real changes and
+  wanted to adopt only `~/.local/bin/mpd-discord-art` (David's new script;
+  the compiled `mpd-discord-rpc`, `night-light.state` and mpd's log were
+  skipped). `dots save` was not run on the PC.
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1133,7 +1162,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | The theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (save, undo, status for this repo), the theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
 
 Not stowed:
