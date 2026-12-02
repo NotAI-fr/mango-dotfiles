@@ -205,6 +205,9 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
    `qt6ct`, `ttf-jetbrains-mono-nerd`, `papirus-icon-theme` and
    `bibata-cursor-theme`, and then run `~/.local/bin/theme monochrome` once.
    `~/.local/bin` must be on the PATH (fish: `fish_add_path ~/.local/bin`).
+   Also set, once: `gsettings set org.gnome.desktop.interface gtk-theme
+   adw-gtk3-dark` and `... color-scheme prefer-dark` (GTK on Wayland reads
+   these, not settings.ini).
 4. Waybar minimal layout.
 5. SwayNC panel.
 6. Wayland tool scripts, including the ports listed under "Needs Wayland
@@ -231,8 +234,8 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 Nothing below has been seen on a real screen yet.
 
 - Does each app pick up the new colours the way the table in section 9
-  ("How each app gets the new colours") says? Especially the GTK nudge
-  (gsettings), the qt6ct touch and the Kate signal, which are best guesses.
+  ("How each app gets the new colours") says? In particular: does kitty
+  reload on USR1, and do rmpc and Luciole really update by themselves?
 - Does Mango accept `env=QT_QPA_PLATFORMTHEME,qt6ct` in `env.conf`, and does
   hyprlock accept `source = ~/.config/hypr/colors.conf` with `$name` colours?
 - Does rmpc find its theme at `~/.config/rmpc/colors.ron` (config says
@@ -240,8 +243,8 @@ Nothing below has been seen on a real screen yet.
   `themes/templates/.config/rmpc/themes/colors.ron`. This location was
   inherited, not changed.
 - Do GTK 3 apps follow `gtk.css` with adw-gtk3-dark, do GTK 4 apps follow it,
-  and does Kate follow `kdeglobals` plus qt6ct? (`theme` now sets the GTK
-  theme to adw-gtk3-dark and the colour scheme to dark through gsettings.)
+  and does Kate follow `kdeglobals` plus qt6ct? On Wayland, GTK reads its
+  theme and dark mode from gsettings, not settings.ini (see install item 3).
 - Luciole's `colors.toml` keys come from the old design's research; check
   Luciole actually uses them.
 - The look itself: is white-as-accent enough, or does Monochrome want a hint
@@ -339,13 +342,14 @@ live, and what is left.
   section 6.
   Left: the live checks, the install-script steps in section 6 item 3, the
   rofi theme menu (it only needs to run `theme <name>`), and Material You.
-  Same day, after David asked that the switcher reload the apps that need
-  it: `theme` now also nudges GTK apps (a gsettings flip and back), touches
-  `qt6ct.conf` for Qt apps and sends KDE's "palette changed" signal for Kate;
-  rmpc already hot-reloads. Section 9 has a table of how each app gets the
-  new colours. The test grew to 428 checks (fake gsettings and dbus-send, so
-  your real settings are untouched) and passes; shellcheck is clean. None of
-  the reloads has been seen live.
+  Same day, reloads settled with David: `theme` reloads only the apps that
+  do not pick up colours by themselves (Mango, Waybar, SwayNC, and kitty,
+  which does not watch its files). rmpc and Luciole update by themselves.
+  GTK and Qt apps are deliberately left alone: David restarts them himself
+  and nothing should flash on screen. (A GTK/Qt/KDE nudge was tried and
+  removed at his request.) Section 9 has the per-app table. The test (424
+  checks, passing; shellcheck clean) now also fails if `theme` ever touches
+  gsettings, D-Bus or qt6ct.conf. None of the reloads has been seen live.
 
 ## 9. Where things live
 
@@ -426,16 +430,14 @@ live yet**; it is what the script does and what each app is expected to do.
 
 | App | What happens | How |
 | --- | --- | --- |
-| Mango (window borders) | Live | `mmsg dispatch reload_config` |
-| Waybar | Live | signal USR2 (reloads its style) |
-| SwayNC | Live | `swaync-client --reload-css` |
-| kitty | Live, every open window | signal USR1 (reloads its config) |
-| rmpc | Live | rmpc watches its own files (`enable_config_hot_reload: true` in its config) |
-| GTK 3 and GTK 4 apps (Luciole, gThumb, Fragments...) | Live, if the nudge works; otherwise on next open | `gsettings` flips the GTK theme and the dark/light setting away and straight back, which makes GTK re-read `gtk.css`. Open windows may flash once. It also leaves the GTK theme at `adw-gtk3-dark` and the colour scheme at dark. |
-| Qt apps | Live, if qt6ct notices; otherwise on next open | the script touches `qt6ct.conf`, which qt6ct watches |
-| Kate | Live, if Kate listens; otherwise on next open | a `dbus-send` "palette changed" signal, the one KDE apps listen for |
-| Luciole's own colours (`colors.toml`) | Next open, unless Luciole watches the file | nothing to send |
+| Mango (window borders) | Reloaded by `theme` | `mmsg dispatch reload_config` |
+| Waybar | Reloaded by `theme` | signal USR2 (reloads its style) |
+| SwayNC | Reloaded by `theme` | `swaync-client --reload-css` |
+| kitty | Reloaded by `theme`, every open window | signal USR1. kitty does not watch its config files, so without the signal open windows keep the old colours until ctrl+shift+F5 |
+| rmpc | Updates by itself | it watches its own files (`enable_config_hot_reload: true` in its config) |
+| Luciole | Updates by itself (David says it themes live) | it is expected to watch its `colors.toml` |
 | Rofi, wlogout, hyprlock | Next open (they open fresh every time) | nothing needed |
+| GTK and Qt apps, Kate | When David restarts them | left alone on purpose, so nothing flashes on screen |
 | Browsers and Electron apps (Helium, Vesktop, Proton) | Not themed | they follow only the dark/light setting |
 
 - Each app's own config imports its colours file: kitty `include colors.conf`,

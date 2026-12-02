@@ -112,33 +112,15 @@ fi
 if running swaync && have swaync-client; then
     swaync-client --reload-css >/dev/null || true
 fi
-# Every open kitty window reloads its config on signal USR1.
+# kitty does not watch its config files: an open window only re-reads them
+# when it gets signal USR1 (or you press ctrl+shift+F5), so send the signal.
 if running kitty; then
     pkill -USR1 -x kitty || true
 fi
-# GTK apps (Luciole, gThumb, ...) only re-read gtk.css when the GTK theme or
-# the dark/light setting changes. So flip each one away and straight back.
-# This also leaves both settings at the values this desktop wants.
-if have gsettings; then
-    gtk=org.gnome.desktop.interface
-    {
-        gsettings set "$gtk" gtk-theme Adwaita
-        gsettings set "$gtk" color-scheme prefer-light
-        sleep 0.3
-        gsettings set "$gtk" gtk-theme adw-gtk3-dark
-        gsettings set "$gtk" color-scheme prefer-dark
-    } 2>/dev/null || true
-fi
-# Qt apps using qt6ct watch qt6ct.conf; touching it makes them re-read the palette.
-if [[ -e $HOME/.config/qt6ct/qt6ct.conf ]]; then
-    touch "$HOME/.config/qt6ct/qt6ct.conf"
-fi
-# KDE apps (Kate) re-read kdeglobals when told the palette changed.
-if have dbus-send; then
-    dbus-send --session --type=signal /KGlobalSettings \
-        org.kde.KGlobalSettings.notifyChange int32:0 int32:0 2>/dev/null || true
-fi
-# rmpc reloads by itself: its config has enable_config_hot_reload: true.
-# Rofi, wlogout and hyprlock read their colours each time they open.
+# Not reloaded on purpose:
+#   rmpc watches its own files (enable_config_hot_reload: true in its config).
+#   Luciole is expected to watch its colors.toml (to confirm live).
+#   Rofi, wlogout and hyprlock read their colours each time they open.
+#   GTK and Qt apps (and Kate) pick up the colours when you restart them.
 
 echo "Theme: $name"
