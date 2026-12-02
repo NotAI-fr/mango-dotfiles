@@ -9,24 +9,23 @@
   "name": "minimal",
   "layer": "top",
   "position": "top",
-  "height": 34,
+  "height": 40,
   "spacing": 0,
   "fixed-center": true,
   "exclusive": true,
 
-  // Same order as the old Polybar "minimal" bar, plus the newer buttons
-  // (night light, caffeine, notifications) on the right.
+  // Same order as the old Polybar "minimal" bar, plus the notification bell
+  // on the right. Night light and caffeine are not on the bar (David,
+  // 2026-12-02): they are in the SwayNC panel and on Super+Shift+N / C.
   "modules-left": [
     "mango/workspaces",
     "custom/weather",
     "tray"
   ],
   "modules-center": [
-    "mpris"
+    "custom/music"
   ],
   "modules-right": [
-    "custom/night-light",
-    "custom/caffeine",
     "bluetooth",
     "wireplumber",
     "temperature",

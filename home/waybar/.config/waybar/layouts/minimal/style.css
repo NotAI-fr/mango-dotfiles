@@ -10,7 +10,7 @@
     border: none;
     border-radius: 0;
     font-family: "FiraMono Nerd Font";
-    font-size: 15px;
+    font-size: 16px;
     font-weight: bold;
     min-height: 0;
     margin: 0;
@@ -35,7 +35,7 @@ window#waybar {
 /* Every module: plain text with a little room either side, and a short
  * "|" line on its left (Polybar's separator). */
 #workspaces,
-#mpris,
+#custom-music,
 #network,
 #bluetooth,
 #wireplumber,
@@ -50,9 +50,10 @@ window#waybar {
 #custom-power,
 #clock,
 #tray {
-    padding: 0 9px;
-    margin: 7px 0; /* leaves a line about 20px tall, like Polybar's "|" */
-    border-left: 1px solid @outline_variant;
+    padding: 0 11px;
+    margin: 9px 0; /* leaves a line about 22px tall, like Polybar's "|" */
+    /* The "|" line: 2px, in the theme's accent so it shows on every theme. */
+    border-left: 2px solid alpha(@primary, 0.6);
     color: @on_surface;
 }
 
@@ -107,8 +108,17 @@ window#waybar {
     box-shadow: inset 0 -3px 0 @error;
 }
 
-/* Music: dimmed while paused; hidden when nothing plays. */
-#mpris.paused {
+/* Music: dimmed while paused; a stop square when nothing plays.
+ * It sits alone in the middle, so it never gets a "|" line. */
+#custom-music {
+    border-left: none;
+}
+
+#custom-music.stopped {
+    color: @outline;
+}
+
+#custom-music.paused {
     color: @on_surface_variant;
 }
 
