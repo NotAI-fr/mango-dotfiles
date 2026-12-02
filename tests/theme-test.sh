@@ -117,8 +117,8 @@ check "the two gtk.css templates differ" cmp -s "$templates/.config/gtk-3.0/gtk.
 home="$work/home-running"
 mkdir -p "$home/.config/qt6ct"
 touch -d '2020-01-01' "$home/.config/qt6ct/qt6ct.conf"
-run_theme "$theme" "$home" "mango waybar swaync kitty" monochrome >/dev/null
-for expected in "mmsg dispatch reload_config" "pkill -USR2 -x waybar" "swaync-client --reload-css" "pkill -USR1 -x kitty"; do
+run_theme "$theme" "$home" "mango waybar swaync kitty btop" monochrome >/dev/null
+for expected in "mmsg dispatch reload_config" "pkill -USR2 -x waybar" "swaync-client --reload-css" "pkill -USR1 -x kitty" "pkill -USR2 -x btop"; do
     check "did not run: $expected" grep -qxF "$expected" "$home/calls.log"
 done
 check "touched GTK or KDE settings" not grep -qE '^(gsettings|dbus-send) ' "$home/calls.log"

@@ -264,9 +264,15 @@ fi
 if running kitty; then
     pkill -USR1 -x kitty || true
 fi
+# btop re-reads its config, and with it the theme file, on signal USR2.
+if running btop; then
+    pkill -USR2 -x btop || true
+fi
 # Not reloaded on purpose:
 #   rmpc watches its own files (enable_config_hot_reload: true in its config).
 #   Luciole is expected to watch its colors.toml (to confirm live).
+#   Vesktop watches its themes folder (mango.theme.css, turned on once in
+#   Vesktop's Settings > Themes).
 #   Rofi, wlogout and hyprlock read their colours each time they open.
 #   GTK and Qt apps (and Kate) pick up the colours, and the new folder icons,
 #   when you restart them.
