@@ -20,7 +20,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/waybar/.config/waybar/music.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -168,6 +168,16 @@ check "reload: reloads Mango" logged "mmsg dispatch reload_config"
 check "reload: restarts Waybar" logged "bar-layout"
 check "reload: reloads SwayNC" logged "swaync-client --reload-config"
 check "reload: reloads SwayNC style" logged "swaync-client --reload-css"
+
+# Waybar music module: a stop square when stopped or no player, else the song.
+mkdir -p "$work/musicbin"
+printf '#!/usr/bin/env bash\nprintf "Playing\\tArtist\\tA \\"quoted\\" song\\nPaused\\tArtist\\tSong\\nStopped\\tArtist\\tSong\\n\\n"\n' >"$work/musicbin/playerctl"
+chmod +x "$work/musicbin/playerctl"
+music_out=$(PATH="$work/musicbin:$PATH" "$repo/home/waybar/.config/waybar/music.sh")
+check "music: starts with a stop square" eval '[[ $(head -1 <<<"$music_out") == "{\"text\":\"󰓛\",\"class\":\"stopped\",\"alt\":\"stopped\"}" ]]'
+check "music: playing shows the song, quotes escaped" grep -qF '{"text":"󰐊 Artist - A \"quoted\" song","class":"playing"' <<<"$music_out"
+check "music: paused" grep -qF '"class":"paused"' <<<"$music_out"
+check "music: stopped and no player both show the square" test "$(grep -c '"class":"stopped"' <<<"$music_out")" -eq 3
 
 # Scratchpad: one key hides the focused window, or brings a hidden one back.
 run "$cli_dir/scratchpad"
@@ -425,11 +435,11 @@ if command -v jq >/dev/null; then
                 eval "jsonc '$modules' | jq -e --arg m '$m' 'has(\$m)' >/dev/null"
         done < <(jsonc "$cfg" | jq -r '(.["modules-left"], .["modules-center"], .["modules-right"]) // [] | .[]')
     done
-    check "media module is mpris, centred" eval "jsonc '$minimal' | jq -e '.\"modules-center\" == [\"mpris\"]' >/dev/null"
+    check "media module is custom/music, centred" eval "jsonc '$minimal' | jq -e '.\"modules-center\" == [\"custom/music\"]' >/dev/null"
     check "bar has a SwayNC panel button" eval "jsonc '$modules' | jq -e '.\"custom/notification\".\"on-click\" | startswith(\"swaync-client --toggle-panel\")' >/dev/null"
-    check "mpris left = previous" eval "jsonc '$modules' | jq -e '.mpris.\"on-click\" == \"playerctl previous\"' >/dev/null"
-    check "mpris middle = play/pause" eval "jsonc '$modules' | jq -e '.mpris.\"on-click-middle\" == \"playerctl play-pause\"' >/dev/null"
-    check "mpris right = next" eval "jsonc '$modules' | jq -e '.mpris.\"on-click-right\" == \"playerctl next\"' >/dev/null"
+    check "music left = previous" eval "jsonc '$modules' | jq -e '.\"custom/music\".\"on-click\" == \"playerctl previous\"' >/dev/null"
+    check "music middle = play/pause" eval "jsonc '$modules' | jq -e '.\"custom/music\".\"on-click-middle\" == \"playerctl play-pause\"' >/dev/null"
+    check "music right = next" eval "jsonc '$modules' | jq -e '.\"custom/music\".\"on-click-right\" == \"playerctl next\"' >/dev/null"
     check "night-light signal matches the script" eval "jsonc '$modules' | jq -e '.\"custom/night-light\".signal == 8' >/dev/null"
     check "caffeine signal matches the script" eval "jsonc '$modules' | jq -e '.\"custom/caffeine\".signal == 9' >/dev/null"
 else
