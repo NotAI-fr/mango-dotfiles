@@ -1,0 +1,6 @@
+# Files apps write next to their configs. If stow ever links a whole folder
+# (instead of single files), these would land in the repo; keep them out.
+mpd/.config/mpd/*
+!mpd/.config/mpd/mpd.conf
+mango/.config/mango/cli/*.state
+mango/.config/mango/cli/.night-light.state.*

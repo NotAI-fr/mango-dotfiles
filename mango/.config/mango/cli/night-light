@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly default_temperature=3500
+readonly min_temperature=2500
+readonly max_temperature=6500
+readonly config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango/cli"
+readonly state_file="$config_dir/night-light.state"
+
+fail() {
+  printf 'night-light: %s\n' "$1" >&2
+  exit 1
+}
+
+require_gammastep() {
+  command -v gammastep >/dev/null 2>&1 || fail "gammastep is required (install the Arch Extra package gammastep)"
+}
+
+read_state() {
+  local enabled=false temperature=$default_temperature
+  if [[ -e $state_file && ! -f $state_file ]]; then
+    fail "state file is not a regular file: $state_file"
+  fi
+  if [[ -f $state_file ]]; then
+    IFS=' ' read -r enabled temperature < "$state_file" || fail "cannot read state file: $state_file"
+  fi
+  [[ $enabled == true || $enabled == false ]] || fail "invalid state in $state_file"
+  [[ $temperature =~ ^[0-9]+$ ]] || fail "invalid temperature in $state_file"
+  (( temperature >= min_temperature && temperature <= max_temperature )) || fail "saved temperature must be between $min_temperature and $max_temperature K"
+  printf '%s %s\n' "$enabled" "$temperature"
+}
+
+write_state() {
+  local enabled=$1 temperature=$2 temporary
+  if [[ ! -d $config_dir ]]; then
+    mkdir -p -- "$config_dir" || fail "cannot create $config_dir"
+  fi
+  temporary=$(mktemp "$config_dir/.night-light.state.XXXXXX") || fail "cannot create a state file in $config_dir"
+  if ! { chmod 600 -- "$temporary" && printf '%s %s\n' "$enabled" "$temperature" > "$temporary"; }; then
+    rm -f -- "$temporary"
+    fail "cannot write a state file in $config_dir"
+  fi
+  if ! mv -f -- "$temporary" "$state_file"; then
+    rm -f -- "$temporary"
+    fail "cannot replace $state_file"
+  fi
+}
+
+apply_temperature() {
+  local temperature=$1
+  require_gammastep
+  gammastep -m wayland -P -O "$temperature" || fail "gammastep failed to apply ${temperature}K"
+}
+
+reset_gamma() {
+  require_gammastep
+  gammastep -m wayland -x || fail "gammastep failed to reset the gamma ramp"
+}
+
+case ${1:-} in
+  status)
+    state=$(read_state)
+    read -r enabled _ <<< "$state"
+    printf '%s\n' "$enabled"
+    ;;
+  get)
+    state=$(read_state)
+    read -r _ temperature <<< "$state"
+    printf '%s\n' "$temperature"
+    ;;
+  set)
+    [[ $# == 2 && $2 =~ ^[0-9]+$ ]] || fail "usage: night-light set TEMPERATURE_K"
+    temperature=$2
+    (( temperature >= min_temperature && temperature <= max_temperature )) || fail "temperature must be between $min_temperature and $max_temperature K"
+    apply_temperature "$temperature"
+    write_state true "$temperature"
+    ;;
+  toggle)
+    [[ $# == 2 && ($2 == true || $2 == false) ]] || fail "usage: night-light toggle true|false"
+    state=$(read_state)
+    read -r _ temperature <<< "$state"
+    if [[ $2 == true ]]; then
+      apply_temperature "$temperature"
+      write_state true "$temperature"
+    else
+      reset_gamma
+      write_state false "$temperature"
+    fi
+    ;;
+  *)
+    fail "usage: night-light {status|get|set TEMPERATURE_K|toggle true|false}"
+    ;;
+esac
