@@ -476,6 +476,9 @@ while read -r path; do
 done < <(grep -oE "[$]HOME/[^ \"]+" "$swaync_config" | sort -u)
 check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/home/swaync/.config/swaync/style.css"
 for css in "$repo"/home/waybar/.config/waybar/layouts/*/style.css; do
+    for n in $(grep -o '@[a-z_]*' "$css" | sort -u | grep -vx '@import'); do
+        check "$css uses $n, which colors.css does not define" grep -q "^@define-color ${n#@} " "$repo/themes/templates/.config/waybar/colors.css"
+    done
     check "$css has hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$css"
     check "$css does not import the theme colours" grep -qx '@import "../../colors.css";' "$css"
 done
