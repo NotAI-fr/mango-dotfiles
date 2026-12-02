@@ -11,6 +11,11 @@
 
 set -uo pipefail
 
+# Never reach the real desktop: with no Wayland display, `wallpaper` starts no
+# swaybg. (Before this, every run left swaybg processes drawing test
+# wallpapers, gruvbox ones included, over the real one.)
+unset WAYLAND_DISPLAY DISPLAY
+
 repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -66,7 +71,7 @@ EOF
 chmod +x "$stash/paru"
 fake git "$log_line"'; mkdir -p "${@: -1}"'
 fake makepkg "$log_line"'; cp "'"$stash"'/paru" "'"$fakes"'/paru"'
-for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep; do
+for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep swaybg; do
     fake "$name" "[[ \$1 == is-enabled ]] && exit 1; $log_line; [[ \$(basename \$0) == pgrep ]] && exit 1; exit 0"
 done
 

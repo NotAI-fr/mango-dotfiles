@@ -534,6 +534,8 @@ at the result.
 - Super+T: the menu lists monochrome, catppuccin, gruvbox and
   material-you; switching changes colours and moves the wallpaper to the new
   theme's folder.
+- Material You: David (2026-12-02) finds it good but wants a few fixes; to
+  be gone through with him.
 - Material You: do the colours look good on each wallpaper? Picking another
   Material You wallpaper should re-colour everything (it takes about a
   second). Are the terminal colours (red, green, ... nudged towards the
@@ -973,6 +975,17 @@ live, and what is left.
   new process, SwayNC kept running.
   Verified live by David: nothing yet from this session (the new keys, the
   screenshot, the font once installed, rofi's speed).
+  Same evening: the wallpaper "sometimes switching to a gruvbox one" was the
+  tests. `tests/install-test.sh` ran `theme` and `wallpaper` with the real
+  `WAYLAND_DISPLAY` and no fake swaybg, so every run started real swaybg
+  processes (22 were running, some showing `gruvbox/bears-oil-painting.png`
+  from a throwaway home) on David's screen. They were stopped; the install
+  and theme tests now unset `WAYLAND_DISPLAY`, and the install test fakes
+  swaybg. All three tests run with exactly one swaybg before and after.
+  GTK font set to FiraMono with gsettings (David said "install font"); the
+  package itself needs his password (`sudo pacman -S otf-firamono-nerd`).
+  Material You: David says it is good but needs a few fixes, to go over with
+  him later (not listed yet).
 
 ## 9. Where things live
 

@@ -10,6 +10,11 @@
 
 set -uo pipefail
 
+# Never reach the real desktop: with no Wayland display, `wallpaper` starts no
+# swaybg. (Before this, every run left swaybg processes drawing test
+# wallpapers, gruvbox ones included, over the real one.)
+unset WAYLAND_DISPLAY DISPLAY
+
 repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 theme="$repo/home/bin/.local/bin/theme"
 templates="$repo/themes/templates"
