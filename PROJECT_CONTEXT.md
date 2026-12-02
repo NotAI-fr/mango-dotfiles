@@ -267,15 +267,20 @@ Do these on the current PC, in order, before wiping anything.
    `fish_variables`; copy the ones you want into `config.fish` as plain
    `abbr -a ...` lines. If `config.fish` starts a desktop (`startx`, i3),
    take that part out: `start-mango.fish` does the job now.
-2. **Material You wallpapers into the repo.** Still to do: the first try
-   copied nothing (`~/Pictures/Walls/material-you/*` matched no files; check
-   the folder's real name with `ls ~/Pictures/Walls`). Copy
-   `~/Pictures/Walls/material-you` (its name on the old PC) to
-   `home/wallpapers/Pictures/Wallpapers/material-you`.
-3. **Save the package list** for reference (the install script doesn't read
-   these): `pacman -Qqen > packages/old-pc-official.txt` and
-   `pacman -Qqem > packages/old-pc-aur.txt`. Look through them for anything
-   missing from `packages/pacman.txt` or `packages/aur.txt`.
+2. ~~**Material You wallpapers into the repo.**~~ Done 2026-12-02. They were
+   not in `~/Pictures/Walls`: they had been in `~/Pictures/wallpapers/material_you`,
+   which went to the Trash that afternoon. The three pictures were copied from
+   the Trash to `home/wallpapers/Pictures/Wallpapers/material-you/`
+   (`wall1.jpg`, `wall2.png`, `wall3.jpg`; two had a wrong `.png` ending).
+   The three `ryo-vending-machine-*` pictures added to `Walls` on Nov 30 were
+   missing from the repo and were added too. Not copied: `Walls/everforest`
+   (no Everforest theme is planned); it stays with the `~/Pictures` backup.
+3. ~~**Save the package list.**~~ Done 2026-12-02:
+   `packages/old-pc-official.txt` (157), `packages/old-pc-aur.txt` (80) and
+   `packages/old-pc-flatpak.txt` (3: Eyedropper, OBS, Sober). Reference
+   only; the install script doesn't read them. Still for David: look through
+   them for apps to add to `packages/pacman.txt` / `aur.txt` (see the
+   2026-12-02 log entry for the short list).
 4. **Commit and push** all of the above, then check on GitHub that the files
    are there.
 5. **Try the script:** `./install.sh --dry-run` from the repo. Look at the
@@ -760,6 +765,22 @@ live, and what is left.
   repo and remote (commits and pushes on "y", nothing on "nothing
   changed"). The other tests still pass. Not checked: anything on the PC.
   Left: the Material You wallpapers (see "Before you reinstall").
+- **2026-12-02:** Pre-reinstall sweep of the old PC (Claude, on the PC).
+  Material You wallpapers found in the Trash and added, plus three missing
+  `ryo-vending-machine` pictures. Package lists exported to `packages/old-pc-*.txt`.
+  Every repo config was compared with the live file: ox, rmpc, mpv,
+  fastfetch, luciole, starship match; kitty, mpd, qt6ct and gtk differ only
+  where the repo was rewritten on purpose (fonts, `~` paths, theme includes).
+  Extra live files (rmpc `config-cava.ron`, fastfetch GIFs, luciole colours)
+  stay out, as already decided. Not in the repo on purpose: `~/.ssh` (only a
+  `config`, no keys), `~/.gnupg` (no secret keys), Syncthing identity
+  (`~/.local/state/syncthing`), mpdscribble's config (holds a login).
+  Installed but not in the new package lists, worth a look: matugen (needed
+  for Material You), mpdscribble, mpd-discord-rpc-git, cava,
+  vesktop-bin, localsend-bin, freetube-bin, onlyoffice-bin, upscayl-bin,
+  losslesscut-bin, yt-dlp, uv, python-pipx, docker, lutris, prismlauncher,
+  mangohud, proton-vpn-gtk-app, papirus-icon-theme-git. Not checked: nothing
+  was run on the live desktop; install.sh was not run.
 
 ## 9. Where things live
 
