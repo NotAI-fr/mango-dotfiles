@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# wallpaper: set and show the desktop wallpaper.
+#
+#   wallpaper              show the saved wallpaper (Mango runs this at login)
+#   wallpaper FILE         use FILE from now on; under Material You, the whole
+#                          desktop is re-coloured from it
+#   wallpaper --current    print the saved wallpaper's path
+#
+# The choice is saved in ~/.config/current-wallpaper. swaybg draws it.
+# Super+Shift+W opens the picker (~/.config/rofi/rofi-wallpaper.sh).
+
+set -euo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+saved="$HOME/.config/current-wallpaper"
+
+fail() {
+    echo "wallpaper: $*" >&2
+    exit 1
+}
+
+# Draw the wallpaper. The new swaybg starts before the old one is stopped, so
+# the screen never flashes empty in between. Outside Mango (no Wayland
+# screen, for example during the install) there is nothing to draw on.
+show() {
+    local file=$1 old
+    [[ -n ${WAYLAND_DISPLAY:-} ]] || return 0
+    old=$(pgrep -x swaybg || true)
+    setsid -f swaybg -i "$file" -m fill >/dev/null 2>&1
+    if [[ -n $old ]]; then
+        sleep 0.5
+        # shellcheck disable=SC2086  # one or more process numbers
+        kill $old 2>/dev/null || true
+    fi
+}
+
+case ${1:-} in
+    --current)
+        [[ -f $saved ]] && cat "$saved"
+        exit 0
+        ;;
+    "")
+        [[ -f $saved ]] || exit 0
+        file=$(<"$saved")
+        [[ -f $file ]] || fail "the saved wallpaper is gone: $file"
+        show "$file"
+        exit 0
+        ;;
+esac
+
+# The full path, keeping links as they are: the pictures in ~/Pictures/Wallpapers
+# are links into the repo, and the saved path should stay the ~/Pictures one.
+file=$(realpath -s -- "$1") || fail "no such file: $1"
+[[ -f $file ]] || fail "no such file: $1"
+mkdir -p "$(dirname "$saved")"
+echo "$file" >"$saved"
+show "$file"
+
+# Material You takes its colours from the wallpaper, so make them again.
+if [[ $("$here/theme" --current) == material-you ]]; then
+    "$here/theme" material-you
+fi

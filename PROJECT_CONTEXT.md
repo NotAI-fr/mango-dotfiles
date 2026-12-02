@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (fish config reviewed).
+Last updated: 2026-12-02 (Material You, wallpaper picker, theme menu, folder colours).
 
 ## 1. Direction
 
@@ -93,9 +93,37 @@ These are agreed. Don't reopen them without new evidence.
   theme switch never changes the repo. The flip side: a fresh install must run
   `theme monochrome` once after stow, or apps start without their colours.
 - **The active theme** is a one-line text file, `~/.config/current-theme`.
+- **Material You (built 2026-12-02):** `theme material-you` runs Matugen on
+  the current wallpaper (dark scheme, the wallpaper's main colour, no
+  question asked) and Matugen fills the *same* templates the fixed themes
+  use. The script writes Matugen's settings for each run: the fixed part,
+  `themes/matugen/config.toml` (the six terminal colours as Matugen "custom
+  colours", nudged towards the wallpaper), plus one entry per template, so
+  the templates folder stays the only list of what gets coloured. Matugen
+  writes into a scratch folder and the usual "all complete, then move into
+  place" step follows, so a Matugen failure changes nothing. Reloads are the
+  same as for the fixed themes. Material You shows in the theme list only
+  when `matugen` is installed.
+- **Folder icon colours (2026-12-02):** every theme colours the Papirus
+  folders to match its accent: grey when the accent has almost no colour
+  (Monochrome), otherwise the Papirus colour whose hue is nearest
+  (Catppuccin's lavender gives indigo, Gruvbox's yellow gives yellow,
+  Material You follows the wallpaper). `papirus-folders` is no longer used:
+  it changes files in `/usr/share/icons` and so needs the password on every
+  switch. Instead `theme` keeps a small `~/.local/share/icons/Papirus-Dark`
+  folder of links (`folder.svg` -> the chosen colour's icon, and so on);
+  icon lookups check the home folder first and use the system Papirus for
+  everything else. No password, and Papirus updates can't undo it. GTK/Qt
+  apps show the new folders when restarted.
 
 ### Wallpapers
 
+- **swaybg draws the wallpaper.** `~/.local/bin/wallpaper FILE` sets it and
+  saves the path in `~/.config/current-wallpaper`; Mango runs `wallpaper` at
+  login to show it again.
+- **The wallpaper follows the theme:** switching theme moves the wallpaper
+  to the new theme's folder (its first picture), unless the current one is
+  already from there. Re-applying the same theme never changes it.
 - **The wallpapers live in this repo**, in a `home/wallpapers/` folder with one subfolder
   per theme (about 200 MB). The install script puts them in
   `~/Pictures/Wallpapers/` (renamed from `Walls` on 2026-12-02 at David's
@@ -103,9 +131,17 @@ These are agreed. Don't reopen them without new evidence.
 
 ### Wallpaper picker
 
-- A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/`.
+- A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/`, as a grid
+  of previews (Super+Shift+W, `rofi-wallpaper.sh`).
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
+
+### Theme menu
+
+- A rofi menu listing the themes (Super+Shift+T, `rofi-theme.sh`), the
+  active one preselected; it runs `theme <name>` and shows an error as a
+  notification. It lists every theme `theme --list` knows: one per palette
+  file, plus Material You when Matugen is installed.
 
 ### Waybar
 
@@ -171,7 +207,8 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 - Accent: every theme has one `primary` colour that marks the focused window,
   the selected row and active buttons. Monochrome's accent is bright white
   against softer grey text.
-- Icons: Papirus-Dark with papirus-folders.
+- Icons: Papirus-Dark, folders coloured by `theme` to match the accent (see
+  "Folder icon colours" above; papirus-folders itself is no longer used).
 - Cursor: Bibata Modern.
 
 ### Apps
@@ -233,8 +270,9 @@ The 9 Everforest wallpapers are left behind, along with the Everforest theme.
    log). It installs the package lists, installs paru, stows every package
    with `--no-folding`, runs `theme monochrome` (or re-applies the current
    theme on a re-run), sets the GTK theme, dark mode, icons, cursor and font
-   through gsettings (GTK on Wayland reads these, not settings.ini), sets
-   grey Papirus folders, turns on Bluetooth, NetworkManager, the sound
+   through gsettings (GTK on Wayland reads these, not settings.ini) (the
+   `theme` run also picks the first wallpaper and colours the Papirus
+   folders, since 2026-12-02), turns on Bluetooth, NetworkManager, the sound
    services, mpd and Syncthing, and makes fish the shell. `~/.local/bin` is
    put on the PATH by `home/fish/.config/fish/conf.d/local-bin.fish`. Live checks
    owed (see "Install script: still to check live" below).
@@ -251,7 +289,11 @@ The 9 Everforest wallpapers are left behind, along with the Everforest theme.
    which is expected there).
 8. Work through "Before you reinstall" below.
 9. Reinstall Arch.
-10. Material You, then Catppuccin, then Gruvbox, then the notch layout.
+10. ~~Material You, the wallpaper picker and the theme menu.~~ Built
+    2026-12-02 (see the progress log); live checks owed (see "Material You,
+    wallpapers, theme menu: still to check live").
+11. Catppuccin, then Gruvbox (their palettes already work and show in the
+    theme menu; their look still needs reviewing), then the notch layout.
 
 ### Before you reinstall
 
@@ -317,7 +359,7 @@ in the official Arch repos unless marked AUR.
   rofi 2.0 or newer), `kitty`, `hyprlock`, `hypridle`, `wlogout` (AUR),
   `xdg-desktop-portal-wlr`, `libnotify` (`notify-send`).
 - Theme (from the theme task): `adw-gtk-theme`, `qt6ct`,
-  `ttf-jetbrains-mono-nerd`, `papirus-icon-theme`, `papirus-folders` (AUR),
+  `ttf-jetbrains-mono-nerd`, `papirus-icon-theme`,
   `bibata-cursor-theme` (AUR).
 - Wayland tools (this task): `grim`, `slurp`, `wf-recorder`, `wl-clipboard`
   (`wl-copy`, `wl-paste`), `cliphist`, `wlsunset`, `playerctl`,
@@ -327,6 +369,9 @@ in the official Arch repos unless marked AUR.
 - Music: `mpd`, `rmpc`, `mpdscribble` (Last.fm; its login comes from
   `install.sh --secrets`), `cava` (terminal visualiser). Added 2026-12-02.
 - Material You: `matugen` (colours from the wallpaper). Added 2026-12-02.
+  Arch packages Matugen 4.2.0; the script was tested against that version.
+- Wallpaper: `swaybg`. Added 2026-12-02. `papirus-folders` was removed the
+  same day (`theme` colours the folders itself, without a password).
 - Install: `stow`.
 - Waybar (this task): `pavucontrol` (volume right click); `wpctl` comes with
   `wireplumber`.
@@ -469,10 +514,39 @@ Nothing below has been seen on a real screen yet.
 - wlogout's icons are fixed grey SVGs. (Waybar's tooltip now uses the 10px
   panel radius.)
 
+### Material You, wallpapers, theme menu: still to check live
+
+Nothing below has been seen on a real screen. The tests ran `theme
+material-you` with the real Matugen 4.2.0 on the three Material You
+wallpapers (every file written, no placeholder left), but nobody has looked
+at the result.
+
+- At login the wallpaper shows (Mango runs `~/.local/bin/wallpaper`). If not,
+  run `wallpaper` in a terminal and read its message.
+- Super+Shift+W: the grid of previews opens quickly (rofi loads the pictures
+  itself; large PNGs may pop in a moment later), lists only the active
+  theme's folder, the current wallpaper is preselected, and picking one
+  changes it without the screen flashing black (the new swaybg starts before
+  the old one stops).
+- Super+Shift+T: the menu lists monochrome, catppuccin, gruvbox and
+  material-you; switching changes colours and moves the wallpaper to the new
+  theme's folder.
+- Material You: do the colours look good on each wallpaper? Picking another
+  Material You wallpaper should re-colour everything (it takes about a
+  second). Are the terminal colours (red, green, ... nudged towards the
+  wallpaper) still readable in kitty and rmpc?
+- Folder colours: after a theme switch, restart Luciole (or any GTK/Qt app)
+  and check the folders took the accent colour. This relies on icon lookups
+  merging `~/.local/share/icons/Papirus-Dark` with the system Papirus-Dark,
+  as the icon standard says. If folders show as missing or stay the old
+  colour, delete `~/.local/share/icons/Papirus-Dark` and tell Claude.
+- Kate: its icon cache (`~/.cache/icon-cache.kcache`) is deleted on each
+  switch so it looks again; check its folder icons follow.
+
 ### Known loose ends (not broken, just noted)
 
-- **Not imported on purpose:** the old rofi theme switcher, wallpaper picker,
-  bar-layout switcher, system menu and power menu (all X11/Polybar, and all
+- **Not imported on purpose:** the old rofi theme switcher, wallpaper picker
+  (both rebuilt 2026-12-02), bar-layout switcher, system menu and power menu (all X11/Polybar, and all
   being rebuilt), the rofi config menu (points at i3/Polybar files), the
   `cliphist-watch.sh` X11 clipboard watcher, rmpc's `config-cava.ron`, the
   fastfetch GIF folders (30 MB, not used by `config.jsonc`), the old
@@ -823,6 +897,42 @@ live, and what is left.
   and wrote the journal there with no error, `secrets-backup` re-run, and
   `install.sh --secrets` now creates `~/.cache/mpdscribble`.
 
+- **2026-12-02:** Material You, wallpaper picker, theme menu, folder colours.
+  `theme material-you` (Matugen on the current wallpaper; see section 2,
+  "Material You") fills the same templates as the fixed themes. New
+  `themes/matugen/config.toml` (the six terminal colours as Matugen custom
+  colours). `theme` learnt `--list` and `--current`, moves the wallpaper to
+  the new theme's folder on a theme change, and colours the Papirus folders
+  to match the accent without a password (section 2, "Folder icon
+  colours"). New `wallpaper` command (`home/bin`, swaybg; Mango runs it at
+  login), `rofi-wallpaper.sh` (Super+Shift+W: grid of previews of the active
+  theme's folder) and `rofi-theme.sh` (Super+Shift+T). `swaybg` added to the
+  packages; `papirus-folders` removed, and `install.sh` no longer runs it
+  with sudo (the `theme` run in step 5 now sets the folders and the first
+  wallpaper).
+  Why Matugen's template list is written by the script instead of kept in
+  `config.toml`: one list (the templates folder) can't drift, and Matugen
+  writes into the scratch folder, so a failure changes nothing.
+  Why links in `~/.local/share/icons` instead of papirus-folders: no password
+  prompt on every switch, and Arch updates of Papirus can't reset it.
+  Checked by Claude: Matugen 4.2.0 (the version Arch ships) was built from
+  source in the cloud, and `bash tests/theme-test.sh` (580 checks) now also
+  runs `theme material-you` with it on all three Material You wallpapers
+  (every file written, nothing left unfilled), plus a fake Matugen to check
+  the options (`--mode dark --source-color-index 0`), that every template is
+  listed once, that a failing Matugen or a missing wallpaper changes nothing,
+  that every placeholder the templates use is a name Matugen makes (an
+  unknown placeholder made it fail, as it should), the wallpaper-follows-theme
+  rule (including links like the ones stow makes, which caught a real bug),
+  the folder links for each theme with a fake Papirus, and that a
+  `Papirus-Dark` folder `theme` didn't make is left alone.
+  `bash tests/scripts-test.sh` (170) checks `wallpaper`, the picker and the
+  theme menu with fake rofi/swaybg; `bash tests/install-test.sh` (94) checks
+  the install no longer calls papirus-folders and picks a first wallpaper.
+  shellcheck is clean.
+  Verified live by David: nothing yet. See "Material You, wallpapers, theme
+  menu: still to check live" in section 6.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -840,7 +950,7 @@ stay out of the repo.
 | | `config.d/env.conf` | Environment variables for apps (tells Qt apps to use qt6ct; cursor theme and size) | new |
 | | `config.d/layout.conf` | Five workspaces, dwindle tiling | |
 | | `config.d/keybinds.conf` | Every key: windows, workspaces, apps, rofi menus, toggles | |
-| | `config.d/launch.conf` | What starts at login: tells the desktop portal about Mango's screen, then SwayNC, Waybar, the clipboard watcher, hypridle, night-light restore, mpd-mpris | rebuilt from the old template |
+| | `config.d/launch.conf` | What starts at login: tells the desktop portal about Mango's screen, then the wallpaper, SwayNC, Waybar, the clipboard watcher, hypridle, night-light restore, mpd-mpris | rebuilt from the old template |
 | | `cli/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
 | | `cli/night-light` | Night light on/off and temperature (runs wlsunset), used by the Waybar button, Super+Shift+N and the SwayNC panel | gammastep version ported 2026-12-02 |
 | | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button, Super+Shift+C and the SwayNC panel | new |
@@ -850,7 +960,7 @@ stay out of the repo.
 | | `layouts/minimal/style.css` | The minimal layout's look | modelled on the old Polybar |
 | | `current-layout` | **Not in the repo:** the layout picked last, written by `bar-layout` | generated |
 | `home/swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
-| `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new), `rofi-bar-layout.sh` (new) | old `dotfiles` repo |
+| `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new), `rofi-bar-layout.sh` (new), `rofi-wallpaper.sh` and `rofi-theme.sh` (new) | old `dotfiles` repo |
 | `home/kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
 | `home/starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
 | `home/ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
@@ -865,8 +975,8 @@ stay out of the repo.
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
-| `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
+| `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | The theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
+| `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
 
 Not stowed:
 
@@ -880,6 +990,8 @@ Not stowed:
   GTK 3 and GTK 4 (`gtk.css`), Qt (`qt6ct/colors/theme.conf`), Kate
   (`kdeglobals`) and rmpc (`rmpc/colors.ron`, its whole theme file). To change
   how an app is coloured, edit its template, then run `theme <name>`.
+- `themes/matugen/config.toml`: Matugen's settings for Material You (the six
+  terminal colours). `theme` adds the template list itself.
 - `README.md`: a short map of the folders, for the GitHub front page.
 - `install.sh`: the install script (see section 2 and section 6 item 3).
   Run `./install.sh --dry-run` to see what it would do.
@@ -944,12 +1056,22 @@ How the pieces talk to each other:
 - **wlogout**'s lock button runs **hyprlock**; **hypridle** also runs it after
   5 minutes (once Mango starts hypridle).
 - **rmpc** is a front end for **mpd**; both read `~/Music`.
-- **A theme switch**, `theme monochrome`:
-  1. reads `themes/palettes/monochrome.colors`;
-  2. fills every template in `themes/templates/` with those colours, and
-     only if all of them came out complete, writes them into `~/.config`;
-  3. writes `monochrome` into `~/.config/current-theme`;
-  4. tells apps to pick up the new colours (table below).
+- **A theme switch**, `theme monochrome` (Super+Shift+T opens a menu for it):
+  1. picks the wallpaper: on a change of theme, the first picture in
+     `~/Pictures/Wallpapers/monochrome/` unless the current one is from there;
+  2. reads `themes/palettes/monochrome.colors` and fills every template in
+     `themes/templates/` with those colours (for `material-you`, Matugen
+     reads the wallpaper and fills the same templates instead), and only if
+     all of them came out complete, writes them into `~/.config`;
+  3. points the folder icons in `~/.local/share/icons/Papirus-Dark` at the
+     Papirus colour nearest the accent;
+  4. writes `monochrome` into `~/.config/current-theme`, the wallpaper into
+     `~/.config/current-wallpaper` (and shows it through `wallpaper`);
+  5. tells apps to pick up the new colours (table below).
+- **The wallpaper picker** (Super+Shift+W, `rofi-wallpaper.sh`) asks
+  `theme --current` which folder to show and hands the pick to `wallpaper
+  FILE`, which saves it, starts a new **swaybg** and stops the old one, and,
+  if the theme is Material You, runs `theme material-you` again.
 
 How each app gets the new colours. **None of this has been seen working
 live yet**; it is what the script does and what each app is expected to do.

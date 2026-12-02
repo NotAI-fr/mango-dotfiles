@@ -9,7 +9,6 @@
 
 mangowm                 # the compositor (Mango); the name installed on the old PC
 wlogout                 # power menu
-papirus-folders         # folder colours for the Papirus icons
 bibata-cursor-theme-bin # cursor (ready-made, no build tools needed)
 mpd-mpris               # lets the Waybar music module see mpd
 luciole-git             # file manager (name from the portal config)
