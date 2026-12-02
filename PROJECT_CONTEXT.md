@@ -110,8 +110,17 @@ These are agreed. Don't reopen them without new evidence.
 
 ### Notifications and quick settings
 
-- SwayNC shows notifications and its panel doubles as quick settings:
-  volume, night light, Do Not Disturb.
+- SwayNC shows notifications and its panel (Super+N) doubles as quick
+  settings. Top to bottom: six buttons, three per row (Night light,
+  Caffeine, Silent = Do Not Disturb, which light up in the accent colour
+  while on; Wi-Fi, Bluetooth, Screenshot, which close the panel and open the
+  existing rofi menus), a volume slider (SwayNC's own, talks to PipeWire
+  through `pipewire-pulse`), the night-light warmth slider, a media player
+  (SwayNC's MPRIS widget; hidden when nothing plays), then the notification
+  list with "Clear all".
+- The toggle buttons run the same scripts as the Waybar buttons and keys
+  (`mango/cli/night-light`, `mango/cli/caffeine`); SwayNC asks each script
+  "on or off?" every time the panel opens, so the buttons never drift.
 
 ### Wayland tools
 
@@ -210,7 +219,8 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
    adw-gtk3-dark` and `... color-scheme prefer-dark` (GTK on Wayland reads
    these, not settings.ini).
 4. Waybar minimal layout.
-5. SwayNC panel.
+5. ~~SwayNC panel.~~ Done 2026-12-02 (see the progress log). Live checks
+   owed (see "SwayNC panel: still to check live" below).
 6. ~~Wayland tool scripts, including the ports.~~ Done 2026-12-02 (see the
    progress log). Their live checks are still owed (see "Wayland tools: still
    to check live" below).
@@ -274,6 +284,26 @@ proves each script calls the right programs with the right options.
 - music-sync: set `usb_mount` at the top of `~/.local/bin/music-sync` to
   where the stick really mounts (`/run/media/<you>/<stick name>` when the
   file manager mounts it), then try `music-sync --dry-run` first.
+
+### SwayNC panel: still to check live
+
+Nothing below has been seen on a real screen. The CSS could not be loaded
+by GTK 4 in the cloud, so a typo there would only show up live (SwayNC
+prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
+
+- Open the panel (Super+N): six buttons in two rows of three, sliders,
+  player, notification list. Do the button labels fit without wrapping?
+- Each toggle: Night light, Caffeine and Silent switch and light up; close
+  and reopen the panel and check they still show the true state (also after
+  using Super+Shift+N / Super+Shift+C instead).
+- Wi-Fi, Bluetooth, Screenshot: the panel closes and the rofi menu opens;
+  the screenshot must not contain the panel.
+- Volume slider moves the system volume (needs `pipewire-pulse`; SwayNC's
+  volume widget only exists if Arch builds it with PulseAudio support).
+- Media player appears with rmpc or a browser playing, buttons work, album
+  art looks fine; disappears when nothing plays.
+- The look: colours follow `theme`, notifications and pop-ups look right,
+  critical ones get a red border.
 
 ### Theme: still to check live
 
@@ -443,6 +473,28 @@ live, and what is left.
   live" in section 6.
   Left: the live checks, the package list for the install script (section
   6), and setting `usb_mount` in `music-sync`.
+- **2026-12-02:** SwayNC quick-settings panel.
+  `swaync/config.json` now lays the panel out as section 2 says: six
+  buttons (three toggles, three rofi launchers), volume, the night-light
+  warmth slider, an MPRIS player that hides when nothing plays, and the
+  notification list. The old separate Do Not Disturb switch became the
+  "Silent" button so all toggles look alike. `style.css` was rewritten for
+  SwayNC 0.12 (GTK 4): it sits on top of SwayNC's built-in style and copies
+  its selectors so ours win; every colour comes from the theme's
+  `colors.css`, radii 10 (panel, cards) / 6 (buttons), JetBrainsMono.
+  `mango/cli/caffeine` learnt `toggle true|false` and `swaync` (prints
+  true/false), the same pattern night-light already had; plain `toggle`
+  and the Waybar output are unchanged. Commands use `$HOME/.config/...`
+  like the keybinds.
+  Checked by Claude: `config.json` validates against SwayNC's published
+  JSON schema (main branch, version 0.12.7); `bash tests/scripts-test.sh`
+  passes (103 checks, shellcheck clean), now also checking the panel's
+  widget order, the six buttons, that every script it runs exists, no fixed
+  colours in its CSS, and caffeine's new words (pointing a button at a
+  missing script made it fail, as it should). `bash tests/theme-test.sh`
+  still passes. The CSS was not loaded by GTK 4 (not available here).
+  Verified live by David: nothing yet. See "SwayNC panel: still to check
+  live" in section 6.
 
 ## 9. Where things live
 
@@ -464,11 +516,11 @@ stay out of the repo.
 | | `config.d/launch.conf` | What starts at login: SwayNC, Waybar, the clipboard watcher, hypridle, night-light restore, mpd-mpris | rebuilt from the old template |
 | | `scripts/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
 | | `cli/night-light` | Night light on/off and temperature (runs wlsunset), used by the Waybar button, Super+Shift+N and the SwayNC panel | gammastep version ported 2026-12-02 |
-| | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button and Super+Shift+C | new |
+| | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button, Super+Shift+C and the SwayNC panel | new |
 | `waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
 | | `modules.jsonc` | What every module shows and where it sits (shared by all layouts) | |
 | | `minimal/config.jsonc`, `minimal/style.css` | The minimal layout's size and look | |
-| `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel | `archive/old-design` |
+| `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
 | `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `clipboard-menu.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new) | old `dotfiles` repo |
 | `kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
 | `starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
@@ -521,6 +573,14 @@ How the pieces talk to each other:
   MPRIS itself, so **mpd-mpris** translates for it. Clicks run `playerctl`.
 - The **SwayNC** night-light button and slider run `mango/cli/night-light`,
   which starts or stops **wlsunset** (the program that warms the colours).
+- The **SwayNC panel**'s buttons run shell commands from `config.json`:
+  the night-light and caffeine scripts (with `toggle true|false`, and
+  `night-light status` / `caffeine swaync` to ask the current state each
+  time the panel opens), `swaync-client --toggle-dnd` for Silent, and
+  `swaync-client --close-panel` followed by the rofi Wi-Fi, Bluetooth or
+  screenshot menu. The volume slider and media player are SwayNC's own
+  widgets: volume talks to PipeWire through its PulseAudio layer, the player
+  reads MPRIS like the Waybar music module.
 - **Caffeine** works by stopping hypridle (nothing then locks the screen by
   itself) and starting it again when switched off.
 - The **rofi menus** are opened by keys in `keybinds.conf`. The recorder
