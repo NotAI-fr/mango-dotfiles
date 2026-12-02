@@ -1133,6 +1133,43 @@ live, and what is left.
   dark with yellow text, Catppuccin blue-grey). Applied live with Material
   You on `pink-whale.jpg` (rmpc reloads its theme by itself).
 
+- **2026-12-02:** Faster Material You, accent bar line, calmer wallpaper
+  picker (David: the picker felt "too tight" and he could not tell which
+  way it scrolled; the bar's bottom line was near-grey; the bar was slow to
+  change colour after a wallpaper change).
+  Speed: traced `theme material-you` with timestamps. About 6.5s in all,
+  and 5s of it was `color_folders` starting about 3,000 small programs
+  (one `mkdir`, `readlink -f` and `ln` per Papirus folder icon). Waybar
+  itself already reloads in place (USR2), and Matugen takes 0.6-0.9s on
+  a 3070x2328 picture. Now `color_folders` skips everything when the
+  folder colour is the same as last time (it writes the colour into
+  `.made-by-theme`), otherwise makes each size's folder once and looks up
+  the real places folder once per size; it also runs after the reloads,
+  so the bar changes first. `wallpaper` stops the old swaybg in the
+  background instead of waiting 0.5s. Measured live: a whole wallpaper
+  change (`wallpaper pink-whale.jpg`) 4.4s -> 1.4s; `theme material-you`
+  with the same folder colour 1.7s, of which Matugen is about 0.9s.
+  Rejected: running Matugen on a shrunk copy (ffmpeg, 0.4s instead of
+  0.9s) gave a different accent on 2 of the 11 Material You wallpapers
+  (flower-girl teal instead of green-cyan, pink-and-orange-clouds purple
+  instead of pink), so the colours would no longer match the picture.
+  Bar: `window#waybar` bottom line is now `@primary` (was `@outline`).
+  Picker (`rofi-wallpaper.sh`): 1240px wide with 20px padding; a title
+  "Wallpapers · <theme>" and "n / total" above the filter (config.rasi's
+  input bar had no prompt, so `-p` never showed); 4 columns filled left
+  to right, 2 rows visible, scrolling one row at a time
+  (`-scroll-method 1`) with a scrollbar in the accent on the right;
+  14px between pictures; the picture you are on gets an accent frame and
+  tinted background; names shown without dashes or extension; rofi now
+  answers with the list position (`-format i`), so names can be pretty.
+  Checked by Claude: all tests pass (dots 35, install 94, scripts 170,
+  theme 1037); a screenshot of the picker open on the PC showed the grid,
+  title, count, scrollbar and the current wallpaper framed; the bar line
+  showed pink on Material You. Noted: the picker takes a few seconds to
+  appear, because rofi loads every full-size picture as its preview; a
+  thumbnail cache would fix that (not done).
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home

@@ -20,7 +20,7 @@
 /* The bar: 75% opaque like the Polybar one, thin line underneath. */
 window#waybar {
     background-color: alpha(@surface, 0.75);
-    border-bottom: 2px solid @outline; /* outline, not outline_variant: visible on every theme */
+    border-bottom: 2px solid @primary; /* the accent: bright and coloured on every theme */
     color: @on_surface;
 }
 
