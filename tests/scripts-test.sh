@@ -238,7 +238,22 @@ check "caffeine: waybar on when hypridle is not running" grep -q '"class":"on"' 
 RUNNING="hypridle"
 run "$cf" status
 check "caffeine: status off when hypridle runs" grep -qx off "$home/out"
+run "$cf" swaync
+check "caffeine: SwayNC sees false when hypridle runs" grep -qx false "$home/out"
+run "$cf" toggle true
+check "caffeine: SwayNC true stops hypridle" logged "pkill -x hypridle"
 RUNNING=""
+run "$cf" swaync
+check "caffeine: SwayNC sees true when hypridle is stopped" grep -qx true "$home/out"
+run "$cf" toggle false
+check "caffeine: SwayNC false starts hypridle" logged "setsid -f hypridle"
+RUNNING="hypridle"
+run "$cf" toggle false
+check "caffeine: false when already off starts nothing" not logged "setsid"
+RUNNING=""
+run "$cf" toggle maybe
+check "caffeine: bad word refused" grep -q "usage: caffeine toggle" "$home/out"
+check "caffeine: bad word changes nothing" not logged "hypridle"
 
 # 9. Music sync.
 ms="$repo/bin/.local/bin/music-sync"
@@ -277,6 +292,19 @@ while read -r path; do
     check "keybind points at a missing file: $path" test -n "$pkg"
 done < <(grep -hoE "^[^#]*,spawn,[$]HOME/[^ ]+|^exec_once=[$]HOME/[^ ]+" "$keybinds" "$launch" | grep -oE "[$]HOME/[^ ]+" | sort -u)
 check "no keybind is bound twice" eval "[[ -z \$(grep -E '^bind=' '$keybinds' '$launch' | cut -d: -f2- | cut -d, -f1,2 | sort | uniq -d) ]]"
+# The SwayNC panel: valid JSON, every script it runs exists, no fixed colours.
+swaync_config="$repo/swaync/.config/swaync/config.json"
+if command -v jq >/dev/null; then
+    check "SwayNC config.json is not valid JSON" jq -e . "$swaync_config" >/dev/null
+    check "SwayNC panel has its widgets in order" eval "jq -e '.widgets == [\"buttons-grid\",\"volume\",\"slider\",\"mpris\",\"title\",\"notifications\"]' '$swaync_config' >/dev/null"
+    check "SwayNC has 6 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 6' '$swaync_config' >/dev/null"
+fi
+while read -r path; do
+    rel=${path#\$HOME/}
+    pkg=$(cd "$repo" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
+    check "SwayNC points at a missing file: $path" test -n "$pkg"
+done < <(grep -oE "[$]HOME/[^ \"]+" "$swaync_config" | sort -u)
+check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/swaync/.config/swaync/style.css"
 check "Waybar style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/waybar/.config/waybar/minimal/style.css"
 check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh" "$rofi_dir/rofi-wifi.sh"
 

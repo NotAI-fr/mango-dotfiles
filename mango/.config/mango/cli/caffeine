@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # caffeine: stop the screen from locking by itself.
 #
-#   caffeine toggle   flip on/off (the Waybar button and Super+Shift+C)
-#   caffeine status   print on or off
-#   caffeine waybar   one line of JSON for the Waybar button
+#   caffeine toggle              flip on/off (the Waybar button and Super+Shift+C)
+#   caffeine toggle true|false   switch on or off (the SwayNC button)
+#   caffeine status              print on or off
+#   caffeine swaync              print true or false (the SwayNC button)
+#   caffeine waybar              one line of JSON for the Waybar button
 #
 # hypridle is what locks the screen after 5 minutes idle. Caffeine "on" simply
 # means hypridle is not running; "off" starts it again. Nothing is saved, so
@@ -20,11 +22,22 @@ case ${1:-} in
     status)
         status
         ;;
+    swaync)
+        if [[ $(status) == on ]]; then echo true; else echo false; fi
+        ;;
     toggle)
-        if [[ $(status) == off ]]; then
+        want=${2:-}
+        if [[ -z $want ]]; then
+            if [[ $(status) == off ]]; then want=true; else want=false; fi
+        fi
+        if [[ $want != true && $want != false ]]; then
+            echo "usage: caffeine toggle [true|false]" >&2
+            exit 1
+        fi
+        if [[ $want == true ]]; then
             pkill -x hypridle || true
             notify-send "Caffeine" "󰅶 On: the screen will not lock by itself." || true
-        else
+        elif [[ $(status) == on ]]; then
             setsid -f hypridle >/dev/null 2>&1
             notify-send "Caffeine" "󰛊 Off: the screen locks after 5 minutes idle." || true
         fi
@@ -39,7 +52,7 @@ case ${1:-} in
         fi
         ;;
     *)
-        echo "usage: caffeine {toggle|status|waybar}" >&2
+        echo "usage: caffeine {toggle [true|false]|status|swaync|waybar}" >&2
         exit 1
         ;;
 esac
