@@ -85,6 +85,11 @@ check "commit message not used" test "$(git -C "$repo" log -1 --format=%s)" = "m
 check "commit not pushed" test "$(git -C "$work/github.git" rev-parse main)" = "$(git -C "$repo" rev-parse HEAD)"
 check "the edit to kitty.conf was not committed" eval "git -C '$repo' show HEAD:home/kitty/.config/kitty/kitty.conf | grep -q 14"
 
+# 4b. A file put straight into the repo gets its link on save.
+echo "pic" >"$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/c.jpg"
+echo y | dots save >/dev/null
+check "a wallpaper added in the repo was not linked into ~" test -L "$home/Pictures/Wallpapers/gruvbox/c.jpg"
+
 # 5. Undo, picking one of two changed files by number.
 echo "font_size 99" >"$home/.config/kitty/kitty.conf"
 echo "broken" >"$home/.config/kitty/theme.conf"

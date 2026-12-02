@@ -132,11 +132,15 @@ cmd_save() {
             mkdir -p "$packages/$pkg/$(dirname "$rel")"
             mv "$HOME/$rel" "$packages/$pkg/$rel"
         done <<<"$adopt"
-        while read -r pkg; do
-            stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" ||
-                fail "stow could not link $pkg; the files are in $packages/$pkg"
-        done < <(cut -f2 <<<"$adopt" | sort -u)
     fi
+    # Re-link every package with new, moved or deleted files: this links files
+    # adopted above and files you put straight into the repo, and drops links
+    # to files you deleted there.
+    while read -r pkg; do
+        stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" ||
+            fail "stow could not link $pkg; the files are in $packages/$pkg"
+    done < <({ cut -f2 <<<"$adopt"; git_ status --porcelain --untracked-files=all |
+        sed -n 's|^...home/\([^/]*\)/.*|\1|p'; } | grep -v '^$' | sort -u)
 
     [[ -n $message ]] || message="Save $(date '+%Y-%m-%d %H:%M')"
     git_ add -A && git_ commit -q -m "$message" || fail "git could not commit"
