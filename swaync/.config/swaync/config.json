@@ -24,49 +24,76 @@
   "hide-on-action": true,
   "text-empty": "No notifications",
   "widgets": [
-    "label",
     "buttons-grid",
-    "slider",
     "volume",
-    "dnd",
+    "slider",
+    "mpris",
     "title",
     "notifications"
   ],
   "widget-config": {
-    "label": {
-      "text": "QUICK CONTROLS"
-    },
     "buttons-grid": {
-      "buttons-per-row": 1,
+      "buttons-per-row": 3,
       "actions": [
         {
-          "label": "Night light",
-          "command": "\\\"${XDG_CONFIG_HOME:-$HOME/.config}/mango/cli/night-light\\\" toggle $SWAYNC_TOGGLE_STATE",
+          "label": "󰖔  Night light",
           "type": "toggle",
-          "update-command": "\\\"${XDG_CONFIG_HOME:-$HOME/.config}/mango/cli/night-light\\\" status",
-          "active": false
+          "active": false,
+          "command": "$HOME/.config/mango/cli/night-light toggle $SWAYNC_TOGGLE_STATE",
+          "update-command": "$HOME/.config/mango/cli/night-light status"
+        },
+        {
+          "label": "󰅶  Caffeine",
+          "type": "toggle",
+          "active": false,
+          "command": "$HOME/.config/mango/cli/caffeine toggle $SWAYNC_TOGGLE_STATE",
+          "update-command": "$HOME/.config/mango/cli/caffeine swaync"
+        },
+        {
+          "label": "󰂛  Silent",
+          "type": "toggle",
+          "active": false,
+          "command": "swaync-client --toggle-dnd >/dev/null",
+          "update-command": "swaync-client --get-dnd"
+        },
+        {
+          "label": "󰖩  Wi-Fi",
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.config/rofi/rofi-wifi.sh"
+        },
+        {
+          "label": "󰂯  Bluetooth",
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.config/rofi/rofi-bluetooth.sh"
+        },
+        {
+          "label": "󰄀  Screenshot",
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.config/rofi/rofi-screenshot.sh"
         }
       ]
     },
+    "volume": {
+      "label": "󰕾",
+      "show-per-app": false
+    },
     "slider": {
-      "label": "Colour temperature",
-      "cmd_setter": "\\\"${XDG_CONFIG_HOME:-$HOME/.config}/mango/cli/night-light\\\" set $value",
-      "cmd_getter": "\\\"${XDG_CONFIG_HOME:-$HOME/.config}/mango/cli/night-light\\\" get",
+      "label": "󰔏",
+      "cmd_setter": "$HOME/.config/mango/cli/night-light set $value",
+      "cmd_getter": "$HOME/.config/mango/cli/night-light get",
       "min": 2500,
       "max": 6500,
       "min_limit": 2500,
       "max_limit": 6500,
       "value_scale": 0
     },
-    "volume": {
-      "label": "Volume",
-      "show-per-app": false
-    },
-    "dnd": {
-      "text": "Do Not Disturb"
+    "mpris": {
+      "show-album-art": "when-available",
+      "autohide": true,
+      "blacklist": [
+        "playerctld"
+      ],
+      "loop-carousel": false
     },
     "title": {
-      "text": "NOTIFICATIONS",
+      "text": "Notifications",
       "clear-all-button": true,
       "button-text": "Clear all"
     },
