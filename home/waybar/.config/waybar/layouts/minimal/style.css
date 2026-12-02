@@ -1,5 +1,5 @@
 /* The "minimal" layout's look, modelled on the old Polybar bar: a flat,
- * slightly see-through strip, bold JetBrainsMono, plain text with a thin "|"
+ * slightly see-through strip, bold FiraMono, plain text with a thin "|"
  * line between modules, and the active workspace underlined.
  * Colours come from the theme (../../colors.css, written by the `theme`
  * script), so nothing here names a colour directly.
@@ -9,7 +9,7 @@
 * {
     border: none;
     border-radius: 0;
-    font-family: "JetBrainsMono Nerd Font";
+    font-family: "FiraMono Nerd Font";
     font-size: 15px;
     font-weight: bold;
     min-height: 0;

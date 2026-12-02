@@ -66,8 +66,19 @@ for palette in "$repo"/themes/palettes/*.colors; do
 done
 
 # A PATH without the real matugen (if it is installed), so each test below
-# decides which matugen it gets: none, a fake, or the real one.
-no_matugen_path=$(tr ':' '\n' <<<"$PATH" | while IFS= read -r d; do [[ -x $d/matugen ]] || echo "$d"; done | paste -sd:)
+# decides which matugen it gets: none, a fake, or the real one. A folder that
+# holds matugen (on Arch that is /usr/bin, where bash lives too) is swapped for
+# a copy made of links to everything in it except matugen.
+no_matugen_path=$(tr ":" "\n" <<<"$PATH" | while IFS= read -r d; do
+    if [[ -x $d/matugen ]]; then
+        copy="$work/no-matugen$(echo "$d" | tr / _)"
+        mkdir -p "$copy"
+        for f in "$d"/*; do [[ ${f##*/} == matugen ]] || ln -sf "$f" "$copy/"; done
+        echo "$copy"
+    else
+        echo "$d"
+    fi
+done | paste -sd:)
 real_matugen=$(command -v matugen || true)
 TEST_PATH=$no_matugen_path
 

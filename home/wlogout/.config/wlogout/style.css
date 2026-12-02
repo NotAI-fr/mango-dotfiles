@@ -2,7 +2,7 @@
 @import url("colors.css");
 
 window {
-    font-family: "JetBrainsMono Nerd Font";
+    font-family: "FiraMono Nerd Font";
     font-size: 12pt;
     color: @on_surface;
     background-color: alpha(@surface, 0.95);
