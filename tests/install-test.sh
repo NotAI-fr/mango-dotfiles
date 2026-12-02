@@ -259,6 +259,7 @@ check "Syncthing key not restored" test "$(cat "$home/.local/state/syncthing/key
 check "mpdscribble login not restored" test -f "$home/.config/mpdscribble/mpdscribble.conf"
 check "restored key readable by others" test "$(stat -c %a "$home/.local/state/syncthing/key.pem")" = 600
 check "Syncthing folder readable by others" test "$(stat -c %a "$home/.local/state/syncthing")" = 700
+check "mpdscribble journal folder missing" test -d "$home/.cache/mpdscribble"
 check "mpdscribble not turned on" logged "systemctl --user enable --now mpdscribble.service"
 # Restored inside step 6, which turns the services on after it.
 step6=$(grep -n "6/7" "$out" | cut -d: -f1)
