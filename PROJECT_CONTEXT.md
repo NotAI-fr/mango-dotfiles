@@ -817,7 +817,11 @@ live, and what is left.
   can't write to as David's user (the log shows "Permission denied" every 10
   minutes), so scrobbles made while offline are lost. Fix: point `journal =`
   at a folder in his home, e.g. `~/.cache/mpdscribble/lastfm.journal` with
-  the full path written out.
+  the full path written out. Done the same evening at David's request: his
+  config now says `journal = /home/nobloat/.cache/mpdscribble/lastfm.journal`
+  (old file kept as `mpdscribble.conf.bak-20261202`), mpdscribble restarted
+  and wrote the journal there with no error, `secrets-backup` re-run, and
+  `install.sh --secrets` now creates `~/.cache/mpdscribble`.
 
 ## 9. Where things live
 

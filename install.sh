@@ -279,7 +279,9 @@ elif unexpected=$(grep -Ev "$secret_paths" <<<"$listing"); then
 else
     info "Restoring from $secrets:"
     sed 's/^/      ~\//' <<<"$listing"
-    run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble"
+    # ~/.cache/mpdscribble holds mpdscribble's offline journal (its config
+    # points there; it can't write to /var/cache as you).
+    run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.cache/mpdscribble"
     run chmod 700 "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble"
     run tar -xzf "$secrets" -C "$HOME" --skip-old-files --no-same-owner
     for path in $listing; do
