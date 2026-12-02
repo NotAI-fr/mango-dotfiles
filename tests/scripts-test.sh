@@ -392,11 +392,15 @@ check "wallpaper: outside Mango the choice is still saved" grep -qx "$walls/gruv
 ln -sf "$wp" "$wphome/.local/bin/wallpaper"
 fake_theme "$wphome/.local/bin/theme"
 echo "$walls/gruvbox/b.png" >"$saved"
-ANSWERS=("a.jpg")
+# rofi answers with the picked picture's place in the list (-format i): 0 is a.jpg.
+ANSWERS=("0")
 THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
-check "picker: rofi not asked for previews" logged "rofi -dmenu -i -show-icons -p Wallpaper -selected-row 1"
+check "picker: rofi not asked for previews, by number, current preselected" \
+    logged "rofi -dmenu -i -show-icons -format i -p Wallpapers · gruvbox -scroll-method 1 -selected-row 1"
+check "picker: grid not 4 columns filled left to right" grep -q "columns: 4; lines: 2; flow: horizontal" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: no scrollbar to show where you are" grep -q "scrollbar: true" "$rofi_dir/rofi-wallpaper.sh"
 # (rofi's separators \0 and \x1f shown as | and ^ to compare them)
-check "picker: rows are not name + preview" grep -qxF "a.jpg|icon^$walls/gruvbox/a.jpg" <(tr '\0\037' '|^' <"$log.stdin")
+check "picker: rows are not readable name + preview" grep -qxF "a|icon^$walls/gruvbox/a.jpg" <(tr '\0\037' '|^' <"$log.stdin")
 check "picker: listed another theme's picture" not grep -qa "c.png" "$log.stdin"
 check "picker: listed a file that is not a picture" not grep -qa "notes.txt" "$log.stdin"
 check "picker: pick not set" grep -qx "$walls/gruvbox/a.jpg" "$saved"

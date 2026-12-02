@@ -7,7 +7,7 @@
 #   wallpaper --current    print the saved wallpaper's path
 #
 # The choice is saved in ~/.config/current-wallpaper. swaybg draws it.
-# Super+Shift+W opens the picker (~/.config/rofi/rofi-wallpaper.sh).
+# Super+W opens the picker (~/.config/rofi/rofi-wallpaper.sh).
 
 set -euo pipefail
 
@@ -27,10 +27,11 @@ show() {
     [[ -n ${WAYLAND_DISPLAY:-} ]] || return 0
     old=$(pgrep -x swaybg || true)
     setsid -f swaybg -i "$file" -m fill >/dev/null 2>&1
+    # The old one is stopped half a second later, in the background, so the
+    # new colours (Material You) do not wait for it.
     if [[ -n $old ]]; then
-        sleep 0.5
         # shellcheck disable=SC2086  # one or more process numbers
-        kill $old 2>/dev/null || true
+        (sleep 0.5; kill $old 2>/dev/null) >/dev/null 2>&1 &
     fi
 }
 
