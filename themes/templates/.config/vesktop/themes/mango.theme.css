@@ -1,0 +1,262 @@
+/**
+ * @name Mango
+ * @description Colours from the desktop theme. Written by the `theme` script from
+ * themes/templates/.config/vesktop/themes/mango.theme.css in the repo; edit that.
+ */
+
+:root,
+.theme-dark {
+    color-scheme: dark;
+
+    /* Discord's current surface layers. */
+    --background-base-lowest: {{colors.surface_container_lowest.default.hex}};
+    --background-base-lower: {{colors.surface.default.hex}};
+    --background-base-low: {{colors.surface_container_low.default.hex}};
+    --background-base: {{colors.surface.default.hex}};
+    --background-base-high: {{colors.surface_container.default.hex}};
+    --background-surface-high: {{colors.surface_container.default.hex}};
+    --background-surface-higher: {{colors.surface_container_high.default.hex}};
+    --background-surface-highest: {{colors.surface_container_highest.default.hex}};
+    --background-mod-subtle: {{colors.surface_container.default.hex}};
+    --background-mod-normal: {{colors.surface_container_high.default.hex}};
+    --background-mod-strong: {{colors.outline_variant.default.hex}};
+    --background-modifier-hover: {{colors.primary.default.hex}}12;
+    --background-modifier-active: {{colors.primary.default.hex}}20;
+    --background-modifier-selected: {{colors.primary.default.hex}}2B;
+    --background-modifier-accent: {{colors.primary.default.hex}}1A;
+    --background-mentioned: {{colors.primary.default.hex}}14;
+    --background-mentioned-hover: {{colors.primary.default.hex}}24;
+    --message-background-hover: {{colors.primary.default.hex}}0D;
+    --background-feedback-critical: {{colors.surface_container_highest.default.hex}};
+    --background-feedback-info: {{colors.surface_container_high.default.hex}};
+    --background-feedback-positive: {{colors.surface_container_high.default.hex}};
+    --background-feedback-warning: {{colors.surface_container_highest.default.hex}};
+
+    /* Copy active Vesktop layout to app panels that still use legacy aliases. */
+    --background-primary: {{colors.surface.default.hex}};
+    --background-secondary: {{colors.surface_container_low.default.hex}};
+    --background-secondary-alt: {{colors.surface_container.default.hex}};
+    --background-tertiary: {{colors.surface_container_lowest.default.hex}};
+    --background-floating: {{colors.surface_container.default.hex}};
+    --channeltextarea-background: {{colors.surface_container_low.default.hex}};
+    --input-background-default: {{colors.surface_container.default.hex}};
+    --input-background: {{colors.surface_container.default.hex}};
+    --input-border-default: {{colors.outline_variant.default.hex}};
+    --card-background-default: {{colors.surface_container_low.default.hex}};
+    --card-secondary-bg: {{colors.surface_container.default.hex}};
+    --deprecated-card-bg: {{colors.surface_container_low.default.hex}};
+    --modal-background: {{colors.surface_container_low.default.hex}};
+    --modal-footer-background: {{colors.surface.default.hex}};
+
+    /* Text, icons, selection; brand and strong text use the accent. */
+    --text-default: {{colors.on_surface.default.hex}};
+    --text-strong: {{colors.primary.default.hex}};
+    --text-subtle: {{colors.on_surface_variant.default.hex}};
+    --text-muted: {{colors.outline.default.hex}};
+    --text-feedback-critical: {{colors.error.default.hex}};
+    --text-link: {{colors.on_surface.default.hex}};
+    --header-primary: {{colors.on_surface.default.hex}};
+    --header-secondary: {{colors.on_surface_variant.default.hex}};
+    --text-normal: {{colors.on_surface.default.hex}};
+    --text-primary: {{colors.on_surface.default.hex}};
+    --text-secondary: {{colors.on_surface_variant.default.hex}};
+    --channels-default: {{colors.on_surface_variant.default.hex}};
+    --icon-muted: {{colors.outline.default.hex}};
+    --icon-feedback-critical: {{colors.error.default.hex}};
+    --icon-feedback-info: {{colors.on_surface.default.hex}};
+    --icon-feedback-positive: {{colors.on_surface.default.hex}};
+    --icon-feedback-warning: {{colors.on_surface.default.hex}};
+    --interactive-icon-default: {{colors.on_surface_variant.default.hex}};
+    --interactive-icon-hover: {{colors.on_surface.default.hex}};
+    --interactive-icon-active: {{colors.primary.default.hex}};
+    --interactive-muted: {{colors.outline.default.hex}};
+    --interactive-hover: {{colors.on_surface.default.hex}};
+    --interactive-normal: {{colors.on_surface_variant.default.hex}};
+    --interactive-active: {{colors.primary.default.hex}};
+    --brand-500: {{colors.primary.default.hex}};
+    --primary-400: {{colors.on_surface.default.hex}};
+    --brand-experiment: {{colors.primary.default.hex}};
+    --brand-experiment-560: {{colors.on_surface_variant.default.hex}};
+    --brand-experiment-600: {{colors.outline.default.hex}};
+    --text-brand: {{colors.on_surface.default.hex}};
+    --link: {{colors.on_surface.default.hex}};
+    --link-hover: {{colors.primary.default.hex}};
+
+    /* Borders, scrollbars, and states (danger = error, online = green). */
+    --border-subtle: {{colors.surface_container_high.default.hex}};
+    --border-muted: {{colors.surface_container_highest.default.hex}};
+    --border-normal: {{colors.outline_variant.default.hex}};
+    --border-strong: {{colors.outline.default.hex}};
+    --border-focus: {{colors.on_surface.default.hex}};
+    --scrollbar-thin-thumb: {{colors.outline_variant.default.hex}};
+    --scrollbar-thin-track: {{colors.surface.default.hex}};
+    --badge-background-default: {{colors.outline_variant.default.hex}};
+    --status-danger: {{colors.error.default.hex}};
+    --status-positive: {{colors.green.default.hex}};
+    --status-warning: {{colors.yellow.default.hex}};
+    --status-online: {{colors.green.default.hex}};
+    --button-danger-background: {{colors.error.default.hex}};
+    --button-positive-background: {{colors.surface_container_highest.default.hex}};
+    --button-secondary-background: {{colors.surface_container_highest.default.hex}};
+    --control-primary-background-default: {{colors.primary.default.hex}};
+    --control-primary-background-hover: {{colors.primary.default.hex}};
+    --control-primary-border-default: {{colors.primary.default.hex}};
+    --control-primary-border-hover: {{colors.primary.default.hex}};
+    --control-primary-text-default: {{colors.on_primary.default.hex}};
+    --control-primary-text-hover: {{colors.on_primary.default.hex}};
+    --control-secondary-background-default: {{colors.surface_container_highest.default.hex}};
+    --control-secondary-background-hover: {{colors.outline_variant.default.hex}};
+    --control-secondary-border-default: {{colors.outline_variant.default.hex}};
+    --control-secondary-border-hover: {{colors.outline.default.hex}};
+    --control-secondary-text-default: {{colors.on_surface.default.hex}};
+    --control-secondary-text-hover: {{colors.primary.default.hex}};
+    --control-critical-primary-background-default: {{colors.error.default.hex}};
+    --control-critical-primary-background-hover: {{colors.outline.default.hex}};
+    --control-critical-primary-border-default: {{colors.outline.default.hex}};
+    --control-critical-primary-border-hover: {{colors.outline.default.hex}};
+    --control-critical-primary-text-default: {{colors.on_error.default.hex}};
+    --control-critical-primary-text-hover: {{colors.on_error.default.hex}};
+    --control-critical-secondary-background-default: {{colors.primary.default.hex}}12;
+    --control-critical-secondary-background-hover: {{colors.primary.default.hex}}24;
+    --control-critical-secondary-border-default: {{colors.outline.default.hex}};
+    --control-critical-secondary-border-hover: {{colors.on_surface_variant.default.hex}};
+    --control-critical-secondary-text-default: {{colors.on_surface.default.hex}};
+    --control-critical-secondary-text-hover: {{colors.primary.default.hex}};
+    --control-connected-background-default: {{colors.surface_container_highest.default.hex}};
+    --control-connected-background-hover: {{colors.outline_variant.default.hex}};
+    --control-icon-only-background-active: {{colors.outline_variant.default.hex}};
+    --control-icon-only-background-hover: {{colors.surface_container_highest.default.hex}};
+    --control-icon-only-border-active: {{colors.outline.default.hex}};
+    --control-icon-only-border-hover: {{colors.outline_variant.default.hex}};
+    --control-icon-only-icon-default: {{colors.on_surface_variant.default.hex}};
+    --control-icon-only-icon-hover: {{colors.primary.default.hex}};
+    --control-overlay-primary-background-default: {{colors.surface_container_low.default.hex}}CC;
+    --control-overlay-primary-background-hover: {{colors.surface_container_high.default.hex}};
+    --control-overlay-primary-border-default: {{colors.outline_variant.default.hex}};
+    --control-overlay-primary-border-hover: {{colors.outline.default.hex}};
+    --control-overlay-primary-text-default: {{colors.on_surface.default.hex}};
+    --control-overlay-primary-text-hover: {{colors.primary.default.hex}};
+    --custom-folder-color: {{colors.on_surface_variant.default.hex}};
+    --user-profile-background-hover: {{colors.primary.default.hex}}12;
+    --user-profile-border: {{colors.outline_variant.default.hex}};
+    --color-online: {{colors.green.default.hex}};
+    --color-total: {{colors.on_surface.default.hex}};
+    --color-voice: {{colors.on_surface.default.hex}};
+    --icon-status-idle: {{colors.on_surface_variant.default.hex}};
+    --icon-status-offline: {{colors.outline.default.hex}};
+    --green-360: {{colors.green.default.hex}};
+    --green-430: {{colors.on_surface_variant.default.hex}};
+    --green-460: {{colors.outline.default.hex}};
+    --yellow-300: {{colors.on_surface.default.hex}};
+    --white: {{colors.primary.default.hex}};
+    --white-500: {{colors.primary.default.hex}};
+
+    /* Backwards-compatible variable aliases still used by parts of Discord. */
+    --background-message-hover: {{colors.primary.default.hex}}0D;
+}
+
+#app-mount {
+    color: var(--text-default);
+    background-color: var(--background-base-lower);
+}
+
+a[href] {
+    color: var(--text-link);
+}
+
+a[href]:hover {
+    color: var(--link-hover);
+}
+
+/* Current Discord no longer applies channeltextarea-background on its own. */
+#app-mount form:has([role="textbox"][contenteditable="true"]) {
+    --interactive-background-selected: var(--background-surface-higher);
+    --interactive-text-default: var(--interactive-icon-default);
+    --interactive-text-hover: var(--interactive-icon-hover);
+    --interactive-text-active: var(--interactive-icon-active);
+    --icon-strong: var(--interactive-icon-active);
+}
+
+#app-mount form:has([role="textbox"][contenteditable="true"]),
+#app-mount [role="textbox"][contenteditable="true"] {
+    background-color: var(--channeltextarea-background) !important;
+}
+
+#app-mount form:has([role="textbox"][contenteditable="true"]) [class*="themedBackground"] {
+    background: var(--channeltextarea-background) !important;
+}
+
+#app-mount form:has([role="textbox"][contenteditable="true"]) [style*="--custom-promotion-gradient"]:has([role="button"][aria-label="Send a gift"]) {
+    --custom-promotion-gradient: none !important;
+}
+
+#app-mount form:has([role="textbox"][contenteditable="true"]) [role="button"][aria-label="Send a gift"] {
+    background: transparent !important;
+    color: var(--interactive-text-default) !important;
+}
+
+#app-mount form:has([role="textbox"][contenteditable="true"]) [role="button"][aria-label="Send a gift"]:hover,
+#app-mount form:has([role="textbox"][contenteditable="true"]) [role="button"][aria-label="Send a gift"]:active {
+    background-color: var(--interactive-background-selected) !important;
+    color: var(--interactive-text-active) !important;
+}
+
+/* Discord composer icons share this wrapper; theme the surface directly. */
+#app-mount form:has([role="textbox"][contenteditable="true"]) [class*="button__24af7"]:not(.noHover) {
+    background-color: transparent !important;
+    color: var(--interactive-text-default) !important;
+}
+
+#app-mount form:has([role="textbox"][contenteditable="true"]) [class*="button__24af7"]:not(.noHover):hover {
+    background-color: var(--background-surface-higher) !important;
+    color: var(--interactive-text-hover) !important;
+}
+
+#app-mount form:has([role="textbox"][contenteditable="true"]) [class*="button__24af7"]:active {
+    background-color: var(--background-surface-higher) !important;
+    color: var(--interactive-text-active) !important;
+}
+
+#app-mount [role="textbox"][contenteditable="true"] {
+    color: var(--text-default) !important;
+    caret-color: var(--brand-500);
+}
+
+input,
+textarea,
+[role="textbox"] {
+    color: var(--text-default);
+    caret-color: var(--brand-500);
+}
+
+pre {
+    color: var(--text-default);
+    background-color: var(--background-base-lowest);
+    border-inline-start: 3px solid var(--brand-500);
+}
+
+code {
+    color: var(--text-strong);
+    background-color: var(--background-mod-subtle);
+}
+
+pre code {
+    background-color: transparent;
+}
+
+::selection {
+    color: {{colors.on_primary.default.hex}};
+    background-color: {{colors.primary.default.hex}};
+}
+
+* {
+    scrollbar-color: var(--scrollbar-thin-thumb) var(--scrollbar-thin-track);
+}
+
+*::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thin-thumb);
+}
+
+*::-webkit-scrollbar-track {
+    background-color: var(--scrollbar-thin-track);
+}
