@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# bar-layout: choose how Waybar looks, and (re)start it.
+#
+#   bar-layout             start Waybar with the saved layout (Mango runs this
+#                          at login; also restarts Waybar if it is running)
+#   bar-layout NAME        switch to layout NAME, save the choice, restart Waybar
+#   bar-layout --list      print the layout names, one per line
+#   bar-layout --current   print the saved layout's name
+#
+# A layout is a folder in ~/.config/waybar/layouts/ holding config.jsonc
+# (where the modules sit) and style.css (the look). Add a folder there and it
+# shows up in the list; nothing else needs changing. The choice is saved in
+# ~/.config/waybar/current-layout.
+
+set -euo pipefail
+
+waybar_dir="$HOME/.config/waybar"
+layouts="$waybar_dir/layouts"
+saved="$waybar_dir/current-layout"
+default=minimal
+
+fail() {
+    echo "bar-layout: $*" >&2
+    exit 1
+}
+
+# A real layout: a plain name whose folder has both files.
+is_layout() {
+    [[ -n $1 && $1 != */* && -f $layouts/$1/config.jsonc && -f $layouts/$1/style.css ]]
+}
+
+list_layouts() {
+    local dir
+    for dir in "$layouts"/*/; do
+        [[ -d $dir ]] || continue
+        dir=${dir%/}
+        is_layout "${dir##*/}" && echo "${dir##*/}"
+    done
+    return 0
+}
+
+# The saved layout, or minimal if nothing (or something gone) was saved.
+current() {
+    local name=""
+    [[ -f $saved ]] && name=$(<"$saved")
+    if is_layout "$name"; then echo "$name"; else echo "$default"; fi
+}
+
+restart_waybar() {
+    local name=$1
+    # Stop the running bar and give it up to two seconds to go away, so the
+    # old and new bars never both reserve space at the top of the screen.
+    if pkill -x waybar 2>/dev/null; then
+        for _ in {1..20}; do
+            pgrep -x waybar >/dev/null 2>&1 || break
+            sleep 0.1
+        done
+    fi
+    setsid -f waybar -c "$layouts/$name/config.jsonc" -s "$layouts/$name/style.css" >/dev/null 2>&1
+}
+
+case ${1:-} in
+    --list)
+        list_layouts
+        ;;
+    --current)
+        current
+        ;;
+    "")
+        name=$(current)
+        is_layout "$name" || fail "no layout found in $layouts"
+        restart_waybar "$name"
+        ;;
+    -*)
+        fail "usage: bar-layout [NAME | --list | --current]"
+        ;;
+    *)
+        is_layout "$1" || fail "no layout called '$1' (have: $(list_layouts | tr '\n' ' '))"
+        echo "$1" >"$saved"
+        restart_waybar "$1"
+        ;;
+esac

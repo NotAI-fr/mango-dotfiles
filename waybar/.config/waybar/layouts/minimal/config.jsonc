@@ -1,0 +1,37 @@
+{
+  // The "minimal" layout: a flat bar across the top with a thin line under it,
+  // modelled on the old Polybar bar: plain text, "|" lines between modules.
+  // This file says only where the bar is and where each module sits.
+  // What a module shows and what clicking it does lives in ../../modules.jsonc
+  // (shared by every layout); how it looks lives in style.css next to this file.
+  "include": ["~/.config/waybar/modules.jsonc"],
+
+  "name": "minimal",
+  "layer": "top",
+  "position": "top",
+  "height": 34,
+  "spacing": 0,
+  "fixed-center": true,
+  "exclusive": true,
+
+  // Same order as the old Polybar "minimal" bar, plus the newer buttons
+  // (night light, caffeine, notifications) on the right.
+  "modules-left": [
+    "mango/workspaces",
+    "custom/weather",
+    "tray"
+  ],
+  "modules-center": [
+    "mpris"
+  ],
+  "modules-right": [
+    "custom/night-light",
+    "custom/caffeine",
+    "bluetooth",
+    "wireplumber",
+    "temperature",
+    "clock",
+    "custom/notification",
+    "custom/power"
+  ]
+}
