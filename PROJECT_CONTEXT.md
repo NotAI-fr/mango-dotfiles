@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (install script).
+Last updated: 2026-12-02 (tidier repo layout).
 
 ## 1. Direction
 
@@ -47,7 +47,7 @@ These are agreed. Don't reopen them without new evidence.
   common helper. The `-bin` version avoids a long Rust compile on the
   ThinkPad.
 - **No login manager.** You log in on the first text screen (tty1) and
-  `fish/.config/fish/conf.d/start-mango.fish` starts Mango. Nothing extra to
+  `home/fish/.config/fish/conf.d/start-mango.fish` starts Mango. Nothing extra to
   install or keep running, and the other text screens (Ctrl+Alt+F2...) stay
   plain logins for repairs. Quitting Mango logs you out; Mango's messages go
   to `~/.cache/mango.log`.
@@ -96,13 +96,14 @@ These are agreed. Don't reopen them without new evidence.
 
 ### Wallpapers
 
-- **The walls live in this repo**, in a `walls/` folder with one subfolder
+- **The wallpapers live in this repo**, in a `home/wallpapers/` folder with one subfolder
   per theme (about 200 MB). The install script puts them in
-  `~/Pictures/Walls/`.
+  `~/Pictures/Wallpapers/` (renamed from `Walls` on 2026-12-02 at David's
+  request).
 
 ### Wallpaper picker
 
-- A rofi menu that shows `~/Pictures/Walls/<active theme>/`.
+- A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/`.
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
 
@@ -215,15 +216,15 @@ Pieces to bring back, and where they come from:
 | Waybar modules, SwayNC config, Luciole config, portal file | `archive/old-design`, folder `config/` |
 | Monochrome, Catppuccin, Gruvbox colour lists | `archive/old-design`, folder `themes/palettes/` |
 | ox, rmpc, starship, kitty, rofi scripts | David's old `dotfiles` repo on GitHub |
-| Walls: catppuccin, gruvbox, monochrome | David's old `dotfiles` repo, folder `Walls/` |
-| Material You walls | Only on David's PC (`~/Pictures/Walls/material-you`); save before the reinstall |
+| Wallpapers: catppuccin, gruvbox, monochrome | David's old `dotfiles` repo, folder `Walls/` |
+| Material You wallpapers | Only on David's PC (`~/Pictures/Walls/material-you`, the old folder name); save before the reinstall |
 | fish config | Only on David's PC (`~/.config/fish`) |
 
-The 9 Everforest walls are left behind, along with the Everforest theme.
+The 9 Everforest wallpapers are left behind, along with the Everforest theme.
 
 ## 6. Remaining work (in order)
 
-1. ~~Bring the pieces above into stow folders (no Python), plus the walls.~~
+1. ~~Bring the pieces above into stow folders (no Python), plus the wallpapers.~~
    Done 2026-12-02, see the "Where things live" map below and the progress log.
 2. ~~Monochrome theme plus the theme switcher skeleton.~~ Done 2026-12-02,
    see the progress log. Its live checks are still owed (see "Theme: still to
@@ -235,7 +236,7 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
    through gsettings (GTK on Wayland reads these, not settings.ini), sets
    grey Papirus folders, turns on Bluetooth, NetworkManager, the sound
    services, mpd and Syncthing, and makes fish the shell. `~/.local/bin` is
-   put on the PATH by `fish/.config/fish/conf.d/local-bin.fish`. Live checks
+   put on the PATH by `home/fish/.config/fish/conf.d/local-bin.fish`. Live checks
    owed (see "Install script: still to check live" below).
 4. ~~Waybar minimal layout.~~ Done 2026-12-02, with the layout switcher (see
    the progress log). Its live checks are still owed (see "Waybar: still to
@@ -258,15 +259,16 @@ Do these on the current PC, in order, before wiping anything.
 
 1. **fish config into the repo.** Copy `~/.config/fish/config.fish` and the
    `functions/`, `conf.d/` and `completions/` folders into
-   `fish/.config/fish/` (keep the two files already in `conf.d/`:
+   `home/fish/.config/fish/` (keep the two files already in `conf.d/`:
    `local-bin.fish` and `start-mango.fish`). Leave out `fish_variables`:
    fish rewrites that file itself and would break the link. If you set
    abbreviations or colours with `abbr`/`set -U`, they live in
    `fish_variables`; copy the ones you want into `config.fish` as plain
    `abbr -a ...` lines. If `config.fish` starts a desktop (`startx`, i3),
    take that part out: `start-mango.fish` does the job now.
-2. **Material You walls into the repo.** Copy
-   `~/Pictures/Walls/material-you` to `walls/Pictures/Walls/material-you`.
+2. **Material You wallpapers into the repo.** Copy
+   `~/Pictures/Walls/material-you` (its name on the old PC) to
+   `home/wallpapers/Pictures/Wallpapers/material-you`.
 3. **Save the package list** for reference (the install script doesn't read
    these): `pacman -Qqen > packages/old-pc-official.txt` and
    `pacman -Qqem > packages/old-pc-aur.txt`. Look through them for anything
@@ -413,7 +415,7 @@ commands with fake programs.
 - The look as a whole: does it feel like the old Polybar bar? Height (34px),
   font size (15px bold), see-through amount (75%) and the "|" lines (7px
   margin top and bottom) are each one number in
-  `waybar/.config/waybar/layouts/minimal/style.css`.
+  `home/waybar/.config/waybar/layouts/minimal/style.css`.
 - The "|" lines rely on `widget:first-child` CSS to skip the first module of
   each group; check no group starts with a stray line, and what happens when
   the music module or tray is empty.
@@ -691,10 +693,33 @@ live, and what is left.
   in section 6.
   Verified live by David: nothing yet.
 
+- **2026-12-02:** Tidier repo layout (no behaviour change).
+  All 20 stow packages moved into one `home/` folder, so the top level is
+  only `README.md`, `PROJECT_CONTEXT.md`, `install.sh`, `home/`, `packages/`,
+  `themes/` and `tests/`. Paths in this file's progress log above are the
+  old ones (without `home/`). Scripts now follow one rule: commands you type
+  live in `home/bin/`, rofi menus in `home/rofi/`, and helpers for one app
+  stay with that app; so Mango's `scripts/weather-tui.sh` joined its `cli/`
+  folder (Waybar's weather click updated). `clipboard-menu.sh` became
+  `rofi-clipboard.sh` like the other menus (Super+Shift+V updated). New
+  `README.md` with the folder tree. At David's request the wallpaper
+  package is now `home/wallpapers/` and installs to `~/Pictures/Wallpapers/`
+  (was `walls/` and `~/Pictures/Walls/`); no script used the old path yet.
+  `install.sh` stows from `home/`, the
+  `theme` script finds the repo one folder further up, `.gitignore` and the
+  tests follow the new paths.
+  Checked by Claude: all three test scripts pass (install 69, scripts 142,
+  theme 411; theme has fewer checks only because it loops over 20 packages
+  instead of 23 top-level folders), shellcheck is clean, and the install
+  test's full stow + theme run into a throwaway home still links every file
+  and leaves the repo untouched.
+  Verified live by David: nothing (nothing is installed on the PC yet, so no
+  existing links need redoing).
+
 ## 9. Where things live
 
-Every top-level folder except `packages/`, `themes/` and `tests/` is one **stow package**: a small copy of your home
-folder holding only that app's files. Running `stow --no-folding -t ~ kitty`
+Every folder inside `home/` is one **stow package**: a small copy of your home
+folder holding only that app's files. Running `stow --no-folding -d home -t ~ kitty`
 makes `~/.config/kitty/kitty.conf` a link pointing back into the repo, so
 editing either one edits the same file. `--no-folding` links single files, not
 whole folders, so files an app writes for itself (mpd's database, state files)
@@ -702,39 +727,39 @@ stay out of the repo.
 
 | Package | Ends up at | What it is | Came from |
 | --- | --- | --- | --- |
-| `mango/` | `~/.config/mango/` | The window manager. `config.conf` only pulls in the files in `config.d/` | `archive/old-design` |
+| `home/mango/` | `~/.config/mango/` | The window manager. `config.conf` only pulls in the files in `config.d/` | `archive/old-design` |
 | | `config.d/settings.conf` | Monitor (HDMI-A-2 on, eDP-1 off), gaps, borders, corner radius, animations | |
 | | `config.d/colors.conf` | Window colours. **Not in the repo:** written by `theme` | generated |
 | | `config.d/env.conf` | Environment variables for apps (tells Qt apps to use qt6ct; cursor theme and size) | new |
 | | `config.d/layout.conf` | Five workspaces, dwindle tiling | |
 | | `config.d/keybinds.conf` | Every key: windows, workspaces, apps, rofi menus, toggles | |
 | | `config.d/launch.conf` | What starts at login: tells the desktop portal about Mango's screen, then SwayNC, Waybar, the clipboard watcher, hypridle, night-light restore, mpd-mpris | rebuilt from the old template |
-| | `scripts/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
+| | `cli/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
 | | `cli/night-light` | Night light on/off and temperature (runs wlsunset), used by the Waybar button, Super+Shift+N and the SwayNC panel | gammastep version ported 2026-12-02 |
 | | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button, Super+Shift+C and the SwayNC panel | new |
-| `waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
+| `home/waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
 | | `modules.jsonc` | What every module shows and what clicking it does (shared by all layouts; no placement) | |
 | | `layouts/minimal/config.jsonc` | Where the minimal layout puts each module | modelled on the old Polybar |
 | | `layouts/minimal/style.css` | The minimal layout's look | modelled on the old Polybar |
 | | `current-layout` | **Not in the repo:** the layout picked last, written by `bar-layout` | generated |
-| `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
-| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `clipboard-menu.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new), `rofi-bar-layout.sh` (new) | old `dotfiles` repo |
-| `kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
-| `starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
-| `ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
-| `rmpc/` | `~/.config/rmpc/config.ron` | Music player settings. Its theme file (layout plus colours) is a template, see below | old `dotfiles` repo |
-| `mpd/` | `~/.config/mpd/mpd.conf` | Music server that rmpc talks to (reads `~/Music`) | old `dotfiles` repo |
-| `mpv/` | `~/.config/mpv/` | Video player with the ModernZ controls | old `dotfiles` repo |
-| `fastfetch/` | `~/.config/fastfetch/config.jsonc` | System info shown in the terminal | old `dotfiles` repo |
-| `hypr/` | `~/.config/hypr/` | Lock screen (`hyprlock.conf`), idle timer (`hypridle.conf`), and two small scripts the lock screen shows (weather, now playing) | old `dotfiles` repo |
-| `wlogout/` | `~/.config/wlogout/` | Power menu opened from the Waybar power button | old `dotfiles` repo |
-| `luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
-| `portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
-| `gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
-| `fish/` | `~/.config/fish/conf.d/` | `start-mango.fish` (logging in on tty1 starts Mango) and `local-bin.fish` (puts `~/.local/bin` on the PATH). The rest of the fish config comes from the PC before the reinstall | new |
-| `qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), and the Waybar layout switcher | new |
-| `walls/` | `~/Pictures/Walls/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
+| `home/swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
+| `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new), `rofi-bar-layout.sh` (new) | old `dotfiles` repo |
+| `home/kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
+| `home/starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
+| `home/ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
+| `home/rmpc/` | `~/.config/rmpc/config.ron` | Music player settings. Its theme file (layout plus colours) is a template, see below | old `dotfiles` repo |
+| `home/mpd/` | `~/.config/mpd/mpd.conf` | Music server that rmpc talks to (reads `~/Music`) | old `dotfiles` repo |
+| `home/mpv/` | `~/.config/mpv/` | Video player with the ModernZ controls | old `dotfiles` repo |
+| `home/fastfetch/` | `~/.config/fastfetch/config.jsonc` | System info shown in the terminal | old `dotfiles` repo |
+| `home/hypr/` | `~/.config/hypr/` | Lock screen (`hyprlock.conf`), idle timer (`hypridle.conf`), and two small scripts the lock screen shows (weather, now playing) | old `dotfiles` repo |
+| `home/wlogout/` | `~/.config/wlogout/` | Power menu opened from the Waybar power button | old `dotfiles` repo |
+| `home/luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
+| `home/portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
+| `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
+| `home/fish/` | `~/.config/fish/conf.d/` | `start-mango.fish` (logging in on tty1 starts Mango) and `local-bin.fish` (puts `~/.local/bin` on the PATH). The rest of the fish config comes from the PC before the reinstall | new |
+| `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
+| `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), and the Waybar layout switcher | new |
+| `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
 
 Not stowed:
 
@@ -748,6 +773,7 @@ Not stowed:
   GTK 3 and GTK 4 (`gtk.css`), Qt (`qt6ct/colors/theme.conf`), Kate
   (`kdeglobals`) and rmpc (`rmpc/colors.ron`, its whole theme file). To change
   how an app is coloured, edit its template, then run `theme <name>`.
+- `README.md`: a short map of the folders, for the GitHub front page.
 - `install.sh`: the install script (see section 2 and section 6 item 3).
   Run `./install.sh --dry-run` to see what it would do.
 - `packages/pacman.txt`, `packages/aur.txt`: the packages it installs, one

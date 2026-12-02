@@ -165,23 +165,22 @@ fi
 # ---------------------------------------------------------------------------
 step "4/7 Link the configs into $HOME (GNU Stow)"
 
-# The usual home folders (Music for mpd, Pictures for screenshots and walls).
+# The usual home folders (Music for mpd, Pictures for screenshots and wallpapers).
 run xdg-user-dirs-update
 run mkdir -p "$HOME/.config/mpd/playlists"
 
-# Every top-level folder is a stow package, except these three.
+# Every folder in home/ is a stow package: one per app, laid out like your
+# home folder.
 packages=()
-for dir in "$repo"/*/; do
-    name=$(basename "$dir")
-    case $name in packages | themes | tests) continue ;; esac
-    packages+=("$name")
+for dir in "$repo"/home/*/; do
+    packages+=("$(basename "$dir")")
 done
 info "Packages: ${packages[*]}"
 
 # --no-folding links single files, never whole folders, so files apps write
 # for themselves stay out of the repo. --restow also removes links to files
 # that have since been deleted from the repo.
-stow_args=(--no-folding --restow --dir "$repo" --target "$HOME")
+stow_args=(--no-folding --restow --dir "$repo/home" --target "$HOME")
 
 if ! command -v stow >/dev/null; then
     info "(stow isn't installed yet, so files in the way can't be checked in a dry run.)"
@@ -207,7 +206,7 @@ step "5/7 Colours, icons, cursor and font"
 
 # The theme script writes every app's colours file. On a re-run, keep the
 # theme you picked rather than going back to Monochrome.
-theme="$repo/bin/.local/bin/theme"
+theme="$repo/home/bin/.local/bin/theme"
 first_time=true
 if [[ -f $HOME/.config/current-theme ]]; then
     first_time=false
@@ -269,7 +268,7 @@ else
     run chsh -s "$fish_path"
 fi
 info "No login manager: log in on the first text screen (tty1) and Mango starts"
-info "by itself (fish/.config/fish/conf.d/start-mango.fish)."
+info "by itself (home/fish/.config/fish/conf.d/start-mango.fish)."
 
 # ---------------------------------------------------------------------------
 step "Summary"

@@ -117,7 +117,7 @@
     "interval": 900,
     "format": " {}",
     "tooltip": false,
-    "on-click": "sh -c 'kitty --class weather_tui -e \"$HOME/.config/mango/scripts/weather-tui.sh\"'"
+    "on-click": "sh -c 'kitty --class weather_tui -e \"$HOME/.config/mango/cli/weather-tui.sh\"'"
   },
   // Opens the SwayNC quick-settings panel. The bell gets a badge when
   // notifications are waiting and is crossed out under Do Not Disturb.

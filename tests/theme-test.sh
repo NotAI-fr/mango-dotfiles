@@ -10,7 +10,7 @@
 set -uo pipefail
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
-theme="$repo/bin/.local/bin/theme"
+theme="$repo/home/bin/.local/bin/theme"
 templates="$repo/themes/templates"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -127,7 +127,7 @@ check "a broken palette still wrote other files" not test -e "$home/.config/wayb
 
 # 10. No stow package ships a file the theme script writes (stow would clash).
 while IFS= read -r rel; do
-    for pkg in "$repo"/*/; do
+    for pkg in "$repo"/home/*/; do
         check "$(basename "$pkg")/$rel is in a stow package but is written by theme" not test -e "$pkg$rel"
     done
 done < <(templates_list)
@@ -137,7 +137,7 @@ done < <(templates_list)
 if command -v stow >/dev/null; then
     home="$work/home-stow"
     mkdir -p "$home"
-    check "stow could not link the bin package" stow -d "$repo" -t "$home" --no-folding bin
+    check "stow could not link the bin package" stow -d "$repo/home" -t "$home" --no-folding bin
     check "theme via the stow link failed" run_theme "$home/.local/bin/theme" "$home" "" monochrome >/dev/null
     check "theme via the stow link wrote nothing" test -f "$home/.config/kitty/colors.conf"
 else
