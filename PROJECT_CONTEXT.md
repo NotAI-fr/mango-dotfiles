@@ -168,8 +168,7 @@ Pieces to bring back, and where they come from:
 | Material You walls | Only on David's PC (`~/Pictures/Walls/material-you`); save before the reinstall |
 | fish config | Only on David's PC (`~/.config/fish`) |
 
-Open question: the 9 Everforest walls. Everforest is dropped as a theme, so
-they either move into another theme's folder or are left behind.
+The 9 Everforest walls are left behind, along with the Everforest theme.
 
 ## 6. Remaining work (in order)
 
