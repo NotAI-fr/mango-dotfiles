@@ -1,3 +1,0 @@
-# Rendered from the deployment manifest for the selected profile.
-bind=SUPER,space,@ROFI_DISPATCH@
-bind=SUPER,Return,@KITTY_DISPATCH@
