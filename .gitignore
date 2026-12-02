@@ -21,3 +21,9 @@ home/gtk/.config/gtk-3.0/gtk.css
 home/gtk/.config/gtk-4.0/gtk.css
 home/qt6ct/.config/qt6ct/colors/
 *.tmp
+
+# The secrets-backup archive holds private keys and a Last.fm password.
+# It belongs on a USB stick, never in git.
+secrets.tar.gz
+*secrets*.tar.gz
+secrets-backup/
