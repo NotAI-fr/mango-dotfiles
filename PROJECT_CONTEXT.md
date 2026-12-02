@@ -163,8 +163,10 @@ These are agreed. Don't reopen them without new evidence.
     2026-12-02: the old Waybar config was "a failed attempt"). Same module
     order as Polybar's minimal layout, flat strip, bold FiraMono, plain
     text with a "|" line between modules, active workspace underlined.
-    Since 2026-12-02 (David): 40px tall, 16px text, 20px tray icons, the
-    "|" lines 2px in the accent (60%) so they show on every theme, no
+    Since 2026-12-02 (David): 36px tall, 16px text, 20px tray icons, the
+    "|" lines 2px in the accent (90%) so they show on every theme, a 2px
+    `outline` line underneath, workspaces bright when they have windows,
+    dim when empty, accent and underlined when active, no
     night-light or caffeine buttons (they live in the SwayNC panel and on
     Super+Shift+N / Super+Shift+C), and no "|" line around the music in the
     middle.
@@ -1052,6 +1054,39 @@ live, and what is left.
   fastfetch, ox, starship and fish by eye.
   Verified live by David: not yet.
 
+- **2026-12-02:** Third round of live feedback (Claude, on the PC).
+  Vesktop: the old i3 setup copied a per-theme `colors.css` into
+  `~/.config/vesktop/themes/`; it was never brought into this repo, so the
+  reinstall lost it. Now a template, `themes/templates/.config/vesktop/themes/mango.theme.css`
+  (the old Monochrome file, every colour a palette role), so it follows
+  every theme. Vesktop watches that folder; it has to be switched on once in
+  Vesktop's Settings > Themes ("Mango").
+  btop: it used its TTY theme, whose graphs are the terminal's fixed red,
+  yellow and green. `theme` now writes `~/.config/btop/themes/mango.theme`
+  (graphs secondary -> primary -> tertiary; temperature ends in error) and
+  sends btop USR2 to reload. New stow package `home/btop/` holds David's
+  `btop.conf` with `color_theme = "mango"` (btop writes its settings back
+  into that file, i.e. into the repo, like the other linked configs).
+  Kate: the editing area uses KTextEditor's own colour theme, which Kate
+  picked automatically (Breeze Dark). `theme` now writes a "Mango"
+  syntax-highlighting theme to
+  `~/.local/share/org.kde.syntax-highlighting/themes/mango.theme`, and
+  `~/.config/katerc` was set to `Auto Color Theme Selection=false`,
+  `Color Theme=Mango`. The window scheme is one step lighter.
+  Waybar: its `colors.css` never defined `@outline`, which `style.css`
+  uses, so GTK dropped those rules (empty workspaces not dimmed, the new
+  bottom line missing). Defined now; `tests/scripts-test.sh` fails if a
+  layout uses a colour `colors.css` lacks (checked: it failed without the
+  fix). See section 2 for the new bar look.
+  Checked by Claude: scripts 168, theme 749 (real Matugen), install 94
+  passed. Live: Waybar screenshots (workspaces 1,2,5 with windows bright,
+  3,4 empty dim, 5 active accent and underlined; no "|" before the
+  workspaces); `ksyntaxhighlighter6 --list-themes` lists Mango and renders a
+  script with the palette's colours; the Vesktop and btop files are
+  written with no placeholder left.
+  Not checked: Vesktop, btop and Kate opened by eye.
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1096,6 +1131,7 @@ stay out of the repo.
 | `home/portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
+| `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
 | `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | The theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
