@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# dots: look after the dotfiles repo without typing git commands.
+#
+#   dots status         what changed since the last save, in plain words
+#   dots save [MSG]     add new files, then commit everything and push it to GitHub
+#   dots undo           pick changed files and put them back as they were at
+#                       the last save (the others stay as they are)
+#   dots undo --all     put every changed file back (asks first)
+#
+# Why it is needed: your configs are links into ~/mango-dotfiles, so editing
+# ~/.config/kitty/kitty.conf edits the repo straight away. Git remembers every
+# saved version, so a mistake is never final: `dots undo` brings back the
+# saved version of the files you pick.
+#
+# New files: `dots save` looks in the folders the repo already looks after
+# (for example ~/.config/kitty, ~/.config/mango/config.d, ~/.local/bin,
+# ~/Pictures/Wallpapers/<theme>) for real files that are not links yet, such
+# as a new script or wallpaper. It moves each into the repo and puts a link
+# in its place, so you just drop files where they belong and save. It never
+# looks in ~, ~/.config or ~/.local/share themselves, skips the colour files
+# `theme` writes, and skips files apps write for themselves (see `skip`).
+
+set -uo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+repo=$(cd "$here/../../../.." && pwd)   # this file is home/bin/.local/bin/dots
+packages="$repo/home"
+templates="$repo/themes/templates"
+
+say() { printf '%s\n' "$*"; }
+fail() { say "dots: $*" >&2; exit 1; }
+ask() {   # ask "question": true on y/yes
+    local answer
+    printf '%s [y/N] ' "$1"
+    read -r answer || return 1
+    [[ ${answer,,} == y || ${answer,,} == yes ]]
+}
+git_() { git -C "$repo" "$@"; }
+
+[[ -d $repo/.git ]] || fail "no git repo at $repo"
+
+# Files apps write for themselves, plus backups and junk. Never adopted.
+skip() {
+    case ${1##*/} in
+        *.bak | *.bak-* | *~ | *.tmp | *.swp | *.log | *.lock | *.pid | *.state) return 0 ;;
+        fish_variables | bookmarks | current-layout | settings.toml) return 0 ;;
+        database | state | sticker.sql | log) return 0 ;;   # mpd's own files
+        *.pem | *.key | *.env | *secret* | *token* | *password*) return 0 ;;   # secrets stay out of git
+    esac
+    # Compiled programs (not scripts) belong to the package manager or cargo.
+    [[ $(head -c4 "$HOME/$1" 2>/dev/null) == $'\x7fELF' ]] && return 0
+    return 1
+}
+
+# Folders the repo looks after: every folder that holds a file from a stow
+# package, except the shared top folders where many apps keep their files.
+managed_dirs() {
+    local file rel
+    find "$packages" -mindepth 2 -type f -printf '%P\n' | while IFS= read -r file; do
+        rel=${file#*/}                    # drop the package name
+        rel=$(dirname "$rel")
+        case $rel in
+            . | .config | .local | .local/share | .local/state | .cache | .icons | Pictures) continue ;;
+        esac
+        printf '%s\t%s\n' "$rel" "${file%%/*}"
+    done | sort -u -t $'\t' -k1,1
+}
+
+# New files to adopt: "home/relative/path<TAB>package", one per line.
+new_files() {
+    local dir pkg path rel
+    while IFS=$'\t' read -r dir pkg; do
+        [[ -d $HOME/$dir ]] || continue
+        for path in "$HOME/$dir"/* "$HOME/$dir"/.[!.]*; do
+            [[ -f $path && ! -L $path ]] || continue
+            rel=${path#"$HOME"/}
+            skip "$rel" && continue
+            [[ -e $templates/$rel ]] && continue     # a colour file `theme` writes
+            printf '%s\t%s\n' "$rel" "$pkg"
+        done
+    done < <(managed_dirs)
+}
+
+# One line of `git status --porcelain` as "what  where".
+describe() {
+    local code=${1:0:2} path=${1:3}
+    local where=$path
+    [[ $path == home/*/* ]] && where="~/${path#home/*/}"
+    case $code in
+        " M" | "M " | MM) say "  changed   $where" ;;
+        " D" | "D ") say "  deleted   $where" ;;
+        "??") say "  new       $where" ;;
+        *) say "  $code        $where" ;;
+    esac
+}
+
+show_changes() {
+    local line any=1
+    while IFS= read -r line; do
+        describe "$line"
+        any=0
+    done < <(git_ status --porcelain --untracked-files=all)
+    return $any
+}
+
+cmd_status() {
+    local adopt
+    adopt=$(new_files)
+    say "Changed since the last save:"
+    show_changes || say "  nothing"
+    if [[ -n $adopt ]]; then
+        say ""
+        say "New files \`dots save\` will add to the repo:"
+        cut -f1 <<<"$adopt" | sed 's/^/  ~\//'
+    fi
+}
+
+cmd_save() {
+    local message=${1:-} adopt rel pkg
+    adopt=$(new_files)
+    if [[ -z $adopt && -z $(git_ status --porcelain) ]]; then
+        say "Nothing to save."
+        return 0
+    fi
+    cmd_status
+    say ""
+    ask "Save all of this and upload it to GitHub?" || { say "Nothing was saved."; return 1; }
+
+    # Adopt: move each new file into its package, then let stow link it back.
+    if [[ -n $adopt ]]; then
+        while IFS=$'\t' read -r rel pkg; do
+            mkdir -p "$packages/$pkg/$(dirname "$rel")"
+            mv "$HOME/$rel" "$packages/$pkg/$rel"
+        done <<<"$adopt"
+        while read -r pkg; do
+            stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" ||
+                fail "stow could not link $pkg; the files are in $packages/$pkg"
+        done < <(cut -f2 <<<"$adopt" | sort -u)
+    fi
+
+    [[ -n $message ]] || message="Save $(date '+%Y-%m-%d %H:%M')"
+    git_ add -A && git_ commit -q -m "$message" || fail "git could not commit"
+    if git_ push -q 2>/dev/null; then
+        say "Saved and uploaded."
+    else
+        say "Saved here, but uploading failed (no network?). Run \`dots save\` again later."
+    fi
+}
+
+# Changed or deleted files that undo can put back, one repo path per line.
+undoable() {
+    git_ status --porcelain | while IFS= read -r line; do
+        case ${line:0:2} in
+            "??") ;;                       # new: nothing saved to go back to
+            *) say "${line:3}" ;;
+        esac
+    done
+}
+
+pick() {   # pick PATH...: prints the chosen ones
+    local paths=("$@") choice n
+    if command -v fzf >/dev/null; then   # fzf reads the keys from the terminal itself
+        printf '%s\n' "${paths[@]}" | fzf --multi \
+            --header 'Tab: pick files to undo   Enter: done   Esc: cancel' \
+            --preview "git -C '$repo' diff --color=always HEAD -- {}"
+        return 0
+    fi
+    local where
+    for n in "${!paths[@]}"; do
+        where=${paths[n]}
+        [[ $where == home/*/* ]] && where="~/${where#home/*/}"
+        printf '%3d  %s\n' $((n + 1)) "$where" >&2
+    done
+    printf 'Numbers to undo (for example: 1 3), Enter for none: ' >&2
+    read -r choice || return 0
+    for n in $choice; do
+        [[ $n =~ ^[0-9]+$ ]] && ((n >= 1 && n <= ${#paths[@]})) && say "${paths[n - 1]}"
+    done
+}
+
+cmd_undo() {
+    local all=${1:-} files files_list=() chosen=()
+    files=$(undoable)
+    if [[ -z $files ]]; then
+        say "Nothing to undo: every file is as it was at the last save."
+        return 0
+    fi
+    if [[ $all == --all ]]; then
+        say "This puts back every changed file:"
+        sed 's/^/  /' <<<"$files"
+        ask "Undo all of these changes?" || { say "Nothing was undone."; return 1; }
+        mapfile -t chosen <<<"$files"
+    else
+        mapfile -t files_list <<<"$files"
+        mapfile -t chosen < <(pick "${files_list[@]}")
+    fi
+    if [[ ${#chosen[@]} -eq 0 || -z ${chosen[0]} ]]; then
+        say "Nothing was undone."
+        return 0
+    fi
+    git_ restore --source=HEAD --staged --worktree -- "${chosen[@]}" || fail "git could not restore"
+    # Put back any link that went missing with the file.
+    local pkg
+    while read -r pkg; do
+        stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" 2>/dev/null || true
+    done < <(printf '%s\n' "${chosen[@]}" | sed -n 's|^home/\([^/]*\)/.*|\1|p' | sort -u)
+    say "Put back as at the last save:"
+    printf '  %s\n' "${chosen[@]}"
+    say "Reload to see it: Super+Shift+R (apps you have open may need restarting)."
+}
+
+case ${1:-status} in
+    status) cmd_status ;;
+    save) shift; cmd_save "$*" ;;
+    undo) shift; cmd_undo "${1:-}" ;;
+    -h | --help | help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) fail "unknown command '$1' (try: dots status, dots save, dots undo)" ;;
+esac
