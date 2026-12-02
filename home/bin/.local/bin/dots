@@ -163,7 +163,8 @@ undoable() {
 
 pick() {   # pick PATH...: prints the chosen ones
     local paths=("$@") choice n
-    if command -v fzf >/dev/null; then   # fzf reads the keys from the terminal itself
+    # fzf when it is installed and you are at a terminal; numbers otherwise.
+    if command -v fzf >/dev/null && [[ -t 0 ]]; then
         printf '%s\n' "${paths[@]}" | fzf --multi \
             --header 'Tab: pick files to undo   Enter: done   Esc: cancel' \
             --preview "git -C '$repo' diff --color=always HEAD -- {}"
