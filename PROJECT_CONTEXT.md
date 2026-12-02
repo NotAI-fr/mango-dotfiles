@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (tidier repo layout).
+Last updated: 2026-12-02 (install script fixes after David's dry run).
 
 ## 1. Direction
 
@@ -300,7 +300,7 @@ The real lists now live in `packages/pacman.txt` (official) and
 `packages/aur.txt` (built by paru); this section explains them. Everything is
 in the official Arch repos unless marked AUR.
 
-- Desktop: `mangowc` (AUR), `waybar`, `swaync`, `rofi` (Wayland-capable;
+- Desktop: `mangowc-git` (AUR), `waybar`, `swaync`, `rofi` (Wayland-capable;
   rofi 2.0 or newer), `kitty`, `hyprlock`, `hypridle`, `wlogout` (AUR),
   `xdg-desktop-portal-wlr`, `libnotify` (`notify-send`).
 - Theme (from the theme task): `adw-gtk-theme`, `qt6ct`,
@@ -331,8 +331,9 @@ fallback and the "dark mode" answer for browsers), `xorg-xwayland`,
 **The names were not checked against Arch or the AUR** (the cloud machine
 can't reach them). The script copes: a name pacman doesn't know is handed to
 paru (which searches both), and a name nobody knows is listed at the end
-instead of stopping the install. Least certain: `mangowc` (may be
-`mangowc-git`), `ox-bin`, `budslink`, `luciole-git`, `rmpc` (may be AUR).
+instead of stopping the install. David's dry run on his PC (2026-12-02)
+found every name except `mangowc`, now `mangowc-git` (not yet confirmed by a
+run; if paru doesn't find it either, `paru -Ss mango` lists the real name).
 
 ### Install script: still to check live
 
@@ -715,6 +716,20 @@ live, and what is left.
   and leaves the repo untouched.
   Verified live by David: nothing (nothing is installed on the PC yet, so no
   existing links need redoing).
+
+- **2026-12-02:** Install script fixes after David's first dry run on his
+  PC. `mangowc` was not found; the list now says `mangowc-git`. The lone
+  `pacman -Sy` (refreshing package lists without updating risks a half-updated
+  system) became a full `pacman -Syu` first, then `pacman -S --needed` for the
+  list. chsh now uses fish's path as `/etc/shells` lists it (`/usr/bin/fish`);
+  before, it took `/usr/sbin/fish`, which chsh would refuse. The AUR step no
+  longer says "everything is installed" when a name was not found.
+  papirus-folders and the Bibata cursor were already in `packages/aur.txt`
+  (the dry run found both installed on the PC).
+  Checked by Claude: `bash tests/install-test.sh` passes (72 checks, new ones
+  for the order of pacman commands, the fish path and the "not found"
+  message); shellcheck clean. Verified live by David: the dry run itself
+  (all other names found, NetworkManager already on).
 
 ## 9. Where things live
 
