@@ -1116,6 +1116,18 @@ live, and what is left.
   skipped). `dots save` was not run on the PC.
   Verified live by David: not yet.
 
+- **2026-12-02:** Rofi's background was `surface`, which is near-black in
+  every palette; it is now `surface_container` (95% opaque), with
+  `surface_container_highest` for the input bar and selected row and an
+  `outline` border, so each theme's tint shows. Not applied live yet:
+  `theme material-you` refused to run because `~/.config/current-wallpaper`
+  still names `wall2.png`, which David removed with the other old Material
+  You wallpapers. His four new ones were linked into
+  `~/Pictures/Wallpapers/material-you/` (restow); picking one with Super+W
+  re-themes everything. `dots save` now also re-links files put straight
+  into the repo (that is how the new wallpapers were added), and uses fzf
+  only at a terminal. Tests: dots 35, scripts 168, theme 785, install 94.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
