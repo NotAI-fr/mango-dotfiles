@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# The Waybar music module (custom/music). Waybar's own mpris module hides
+# itself when a player is stopped, so it could not show a stop sign; this
+# prints one line of JSON every time the player changes instead:
+#   playing   󰐊 Artist - Title
+#   paused    󰏤 Artist - Title   (dimmed by style.css)
+#   stopped   󰓛                  (also when no player is open)
+# playerctld follows whichever player was used last (rmpc through mpd-mpris,
+# a browser, Spotify). Clicks are set in modules.jsonc.
+
+json() {   # json TEXT CLASS: Waybar escapes the text itself ("escape": true)
+    local text=${1//\\/\\\\}
+    text=${text//\"/\\\"}
+    printf '{"text":"%s","class":"%s","alt":"%s"}\n' "$text" "$2" "$2"
+}
+
+json "󰓛" stopped
+playerctl -p playerctld --follow metadata \
+    --format '{{status}}'$'\t''{{artist}}'$'\t''{{title}}' 2>/dev/null |
+while IFS=$'\t' read -r status artist title; do
+    song="$artist - $title"
+    [[ -z $artist ]] && song=$title
+    case $status in
+        Playing) json "󰐊 $song" playing ;;
+        Paused) json "󰏤 $song" paused ;;
+        *) json "󰓛" stopped ;;
+    esac
+done
