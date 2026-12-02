@@ -65,7 +65,7 @@ These are agreed. Don't reopen them without new evidence.
 - **Four themes:** Monochrome, Catppuccin and Gruvbox (fixed colours), plus
   Material You (colours generated from the wallpaper by Matugen).
 - **Every app follows the theme**, including GTK3/GTK4 apps and Qt apps
-  (qt6ct, plus `kdeglobals` for Kate).
+  (qt6ct, plus a generated KDE colour scheme for Kate and KWrite).
 - **How colours reach each app:**
   - *Easy apps* read a separate colours file. Switching theme swaps that file.
   - *Mixed apps* (for example rmpc, whose theme file mixes colours with
@@ -86,8 +86,16 @@ These are agreed. Don't reopen them without new evidence.
   home folder, so a template's path is where its output goes.
 - **Palette names are Matugen's** (`primary`, `surface_container_high`,
   `on_surface_variant`, ...). Six extra names (`red`, `green`, `yellow`,
-  `blue`, `magenta`, `cyan`) are only for the terminal's 16 colours; under
-  Material You they would be Matugen "custom colours".
+  `blue`, `magenta`, `cyan`) are only for the terminal's 16 colours. Under
+  Material You (since 2026-12-02) red, green and yellow are Matugen "custom
+  colours" (they keep their meaning: error, OK, warning), while blue,
+  magenta and cyan are the wallpaper's `primary`, `secondary` and
+  `tertiary`: `theme` swaps those names in copies of the templates before
+  Matugen fills them. So the prompt (starship's sign is blue), fish
+  highlighting, fastfetch (labels use only blue/magenta/cyan), btop (its
+  TTY theme) and ox follow the wallpaper. Before, all six were custom
+  colours, which Matugen only nudges, so they stayed blue and cyan on an
+  orange wallpaper.
 - **Generated colour files are not in the repo's stow packages.** The
   `theme` script writes them straight into `~/.config` as ordinary files, so a
   theme switch never changes the repo. The flip side: a fresh install must run
@@ -154,14 +162,23 @@ These are agreed. Don't reopen them without new evidence.
     David's old Polybar bar, not on the earlier Waybar attempt** (David,
     2026-12-02: the old Waybar config was "a failed attempt"). Same module
     order as Polybar's minimal layout, flat strip, bold FiraMono, plain
-    text with a thin "|" line between modules, active workspace underlined.
+    text with a "|" line between modules, active workspace underlined.
+    Since 2026-12-02 (David): 40px tall, 16px text, 20px tray icons, the
+    "|" lines 2px in the accent (60%) so they show on every theme, no
+    night-light or caffeine buttons (they live in the SwayNC panel and on
+    Super+Shift+N / Super+Shift+C), and no "|" line around the music in the
+    middle.
   - *notch:* a centred pill attached to the top edge.
   - a third layout is undecided.
 - A rofi menu on a keybind (Super+Shift+B) switches the layout and restarts
   Waybar. The `bar-layout` script does the work and remembers the choice in
   `~/.config/waybar/current-layout`; Mango starts Waybar through it at login.
-- **Media module:** Waybar's built-in MPRIS module, so it works with any
-  player (rmpc, Spotify, YouTube). Left click = previous, middle =
+- **Media module:** `custom/music`, run by `waybar/music.sh` (since
+  2026-12-02; it was Waybar's built-in MPRIS module, which hides itself when
+  a player is stopped). It follows the last-used player through playerctld
+  (rmpc via mpd-mpris, Spotify, YouTube) with `playerctl --follow`, shows
+  `icon artist - title` (dimmed when paused), and a stop square when
+  stopped or when no player is open. Left click = previous, middle =
   play/pause, right = next.
 
 ### Notifications and quick settings
@@ -1001,6 +1018,40 @@ live, and what is left.
   already ends at 100), and scrolling on the Waybar volume steps by 5%
   (`"scroll-step": 5`). pavucontrol can still go past 100% on purpose.
 
+- **2026-12-02:** David's second round of live feedback (Claude, on the PC).
+  Folders: `theme` linked folder icons only at 22-64px; Luciole's 80px grid
+  uses Papirus's 96x96 ones, so it showed the default colour. It now links
+  every size Papirus has (16x16 to 128x128 and the @2x ones).
+  Terminal colours under Material You: see section 2, "Palette names".
+  KDE: Kate remembers its own colour scheme (it had Breeze Dark, not
+  installed), so kdeglobals alone did not reach it. `theme` now writes a
+  `Mango` scheme to `~/.local/share/color-schemes/Mango.colors`, kdeglobals
+  says `ColorScheme=Mango`, and David's `~/.config/katerc` was switched from
+  BreezeDark to Mango (old file kept as `katerc.bak-20261202`). KWrite has
+  no settings file yet; if it isn't themed, pick Mango in its Settings >
+  Window Color Scheme.
+  GTK: the colour files now also define the older `theme_*` names that GTK
+  apps without libadwaita read. Which GTK apps were unthemed is not known
+  yet (Fragments, libadwaita, was fine); asked David.
+  Waybar: see section 2, "Waybar" (taller, accent "|" lines, no night
+  light/caffeine, `custom/music` with a stop square). Rofi: app names bold.
+  Scrobbling after stop: mpd really stops (`state: stop`) and mpd-mpris
+  reports Stopped; mpdscribble tells Last.fm "now playing" when a song
+  starts, and Last.fm has no way to cancel that, so the profile keeps
+  showing the song as "scrobbling now" until its length runs out. Nothing
+  is scrobbled for it unless it was played long enough (half the song or 4
+  minutes). Not changed.
+  Left as it was: David's `qt6ct.conf` rewrite (the qt6ct app saved it, same
+  settings, comments gone), uncommitted.
+  Checked by Claude: scripts 160, theme 620 (real Matugen: terminal blue
+  equals the wallpaper's accent on all three Material You walls), install 94
+  passed. Live on the PC: `theme material-you` rerun (kitty: blue #ffb596 =
+  the accent, magenta and cyan warm too), Waybar restarted and looked at in a
+  screenshot (taller, orange "|" lines, stop square in the middle).
+  Not checked: Kate, KWrite and GTK apps opened; Luciole's folders; btop,
+  fastfetch, ox, starship and fish by eye.
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1059,7 +1110,7 @@ Not stowed:
   `~/.config/kitty/colors.conf`, and so on for Mango, Waybar, SwayNC, rofi,
   kitty, Luciole (`colors.toml`), hyprlock (`hypr/colors.conf`), wlogout,
   GTK 3 and GTK 4 (`gtk.css`), Qt (`qt6ct/colors/theme.conf`), Kate
-  (`kdeglobals`) and rmpc (`rmpc/colors.ron`, its whole theme file). To change
+  (`kdeglobals` and `~/.local/share/color-schemes/Mango.colors`) and rmpc (`rmpc/colors.ron`, its whole theme file). To change
   how an app is coloured, edit its template, then run `theme <name>`.
 - `themes/matugen/config.toml`: Matugen's settings for Material You (the six
   terminal colours). `theme` adds the template list itself.
@@ -1105,8 +1156,8 @@ How the pieces talk to each other:
   `swaync-client --subscribe-waybar`). The night-light and caffeine buttons run `mango/cli/night-light` and
   `mango/cli/caffeine`; after a change those scripts send Waybar a signal
   (RTMIN+8 and RTMIN+9) so the button redraws at once.
-- The **music module** uses MPRIS, the standard way Linux players announce
-  what they play. Any player shows up (Spotify, a browser); mpd does not speak
+- The **music module** (`waybar/music.sh`) uses MPRIS, the standard way
+  Linux players announce what they play, through `playerctl --follow`. Any player shows up (Spotify, a browser); mpd does not speak
   MPRIS itself, so **mpd-mpris** translates for it. Clicks run `playerctl`.
 - The **SwayNC** night-light button and slider run `mango/cli/night-light`,
   which starts or stops **wlsunset** (the program that warms the colours).
