@@ -1127,6 +1127,11 @@ live, and what is left.
   re-themes everything. `dots save` now also re-links files put straight
   into the repo (that is how the new wallpapers were added), and uses fzf
   only at a terminal. Tests: dots 35, scripts 168, theme 785, install 94.
+  rmpc: the cursor row was `surface_container_highest` (a grey) with accent
+  text; it is now `primary_container` with `on_primary_container` text, the
+  accent's tinted container (Monochrome's stays grey and white, Gruvbox
+  dark with yellow text, Catppuccin blue-grey). Applied live with Material
+  You on `pink-whale.jpg` (rmpc reloads its theme by itself).
 
 ## 9. Where things live
 
