@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
-# night light, caffeine, music sync) and the files that call them.
+# night light, caffeine, music sync, bar layout) and the files that call them.
 # Run from anywhere:  bash tests/scripts-test.sh
 #
 # Every outside program (rofi, grim, wf-recorder, nmcli, rsync, ...) is
@@ -18,6 +18,7 @@ scripts=(
     "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh"
     "$rofi_dir/clipboard-menu.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/bin/.local/bin/music-sync"
+    "$repo/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
 )
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -39,7 +40,7 @@ logged() { grep -qF -- "$1" "$log"; }   # logged "wf-recorder -g"  => some call 
 #   nmcli and pactl print canned output; mountpoint succeeds if $FAKE_MOUNTED=1.
 mkdir -p "$work/fakebin"
 for cmd in rofi slurp grim wl-copy notify-send pgrep pkill pactl wf-recorder setsid \
-    wlsunset hypridle cliphist nmcli mountpoint rsync sleep; do
+    wlsunset hypridle cliphist nmcli mountpoint rsync sleep waybar; do
     cat >"$work/fakebin/$cmd" <<'EOF'
 #!/usr/bin/env bash
 name=$(basename "$0")
@@ -267,16 +268,75 @@ check "music-sync: dry run" logged "--dry-run"
 check "music-sync: mirrors with --delete" grep -qE "^rsync -rt --modify-window=1 --delete .*$home/Music/ /run/media/tester/USB/Music/$" "$log"
 MOUNTED=0
 
-# 10. Config files that call the scripts.
+# 10. Bar layout switcher. A home with the real minimal layout plus a made-up
+# "notch" folder, linked the way stow would.
+bl="$repo/bin/.local/bin/bar-layout"
+blhome="$work/barhome"
+mkdir -p "$blhome/.config/waybar/layouts/notch" "$blhome/.config/waybar/layouts/broken" "$blhome/.local/bin"
+ln -s "$repo/waybar/.config/waybar/layouts/minimal" "$blhome/.config/waybar/layouts/minimal"
+touch "$blhome/.config/waybar/layouts/notch/config.jsonc" "$blhome/.config/waybar/layouts/notch/style.css"
+touch "$blhome/.config/waybar/layouts/broken/config.jsonc" # no style.css: not a layout
+ln -s "$bl" "$blhome/.local/bin/bar-layout"
+log="$blhome/calls.log"
+bl_run() {
+    : >"$log"; rm -f "$log.n"
+    printf '%s\n' "${ANSWERS[@]}" >"$blhome/answers"
+    HOME="$blhome" PATH="$work/fakebin:$PATH" FAKE_LOG="$log" FAKE_ANSWERS="$blhome/answers" \
+        FAKE_RUNNING="${RUNNING:-}" "$@" >"$blhome/out" 2>&1 </dev/null
+}
+lay="$blhome/.config/waybar/layouts"
+check "bar-layout: lists layout folders" eval "bl_run '$bl' --list && [[ \$(cat '$blhome/out') == \$'minimal\\nnotch' ]]"
+bl_run "$bl"
+check "bar-layout: starts minimal when nothing is saved" logged "setsid -f waybar -c $lay/minimal/config.jsonc -s $lay/minimal/style.css"
+check "bar-layout: stops the old bar first" logged "pkill -x waybar"
+bl_run "$bl" notch
+check "bar-layout: switches to notch" logged "setsid -f waybar -c $lay/notch/config.jsonc -s $lay/notch/style.css"
+check "bar-layout: remembers notch" grep -qx notch "$blhome/.config/waybar/current-layout"
+bl_run "$bl"
+check "bar-layout: login uses the saved layout" logged "waybar -c $lay/notch/config.jsonc"
+check "bar-layout: --current" eval "bl_run '$bl' --current && grep -qx notch '$blhome/out'"
+check "bar-layout: unknown name refused" not bl_run "$bl" nope
+check "bar-layout: unknown name starts nothing" not logged "setsid"
+check "bar-layout: half-made folder refused" not bl_run "$bl" broken
+check "bar-layout: path refused" not bl_run "$bl" ../layouts/notch
+check "bar-layout: refusals keep the saved choice" grep -qx notch "$blhome/.config/waybar/current-layout"
+echo gone >"$blhome/.config/waybar/current-layout"
+bl_run "$bl"
+check "bar-layout: missing saved layout falls back to minimal" logged "waybar -c $lay/minimal/config.jsonc"
+echo notch >"$blhome/.config/waybar/current-layout"
+ANSWERS=("minimal")
+bl_run "$rofi_dir/rofi-bar-layout.sh"
+check "bar menu: preselects the active layout" logged "rofi -dmenu -i -p Bar layout -selected-row 1"
+check "bar menu: switches to the pick" logged "waybar -c $lay/minimal/config.jsonc"
+check "bar menu: pick is saved" grep -qx minimal "$blhome/.config/waybar/current-layout"
+ANSWERS=("")
+bl_run "$rofi_dir/rofi-bar-layout.sh"
+check "bar menu: Escape changes nothing" not logged "setsid"
+
+# 11. Config files that call the scripts.
+# Waybar files are JSONC (JSON with // comments); drop comment lines for jq.
+jsonc() { sed -E 's#^[[:space:]]*//.*##' "$1"; }
 modules="$repo/waybar/.config/waybar/modules.jsonc"
+minimal="$repo/waybar/.config/waybar/layouts/minimal/config.jsonc"
 if command -v jq >/dev/null; then
-    check "modules.jsonc is not valid JSON" jq -e . "$modules" >/dev/null
-    check "media module is mpris, centred" eval "jq -e '.\"modules-center\" == [\"mpris\"]' '$modules' >/dev/null"
-    check "mpris left = previous" eval "jq -e '.mpris.\"on-click\" == \"playerctl previous\"' '$modules' >/dev/null"
-    check "mpris middle = play/pause" eval "jq -e '.mpris.\"on-click-middle\" == \"playerctl play-pause\"' '$modules' >/dev/null"
-    check "mpris right = next" eval "jq -e '.mpris.\"on-click-right\" == \"playerctl next\"' '$modules' >/dev/null"
-    check "night-light signal matches the script" eval "jq -e '.\"custom/night-light\".signal == 8' '$modules' >/dev/null"
-    check "caffeine signal matches the script" eval "jq -e '.\"custom/caffeine\".signal == 9' '$modules' >/dev/null"
+    check "modules.jsonc is not valid JSONC" eval "jsonc '$modules' | jq -e . >/dev/null"
+    check "minimal config.jsonc is not valid JSONC" eval "jsonc '$minimal' | jq -e . >/dev/null"
+    check "modules.jsonc holds no placement (layouts do that)" eval "jsonc '$modules' | jq -e 'has(\"modules-left\") or has(\"modules-center\") or has(\"modules-right\") | not' >/dev/null"
+    check "minimal includes the shared modules" eval "jsonc '$minimal' | jq -e '.include == [\"~/.config/waybar/modules.jsonc\"]' >/dev/null"
+    # Every module a layout places must be defined in modules.jsonc.
+    for cfg in "$repo"/waybar/.config/waybar/layouts/*/config.jsonc; do
+        while read -r m; do
+            check "$(basename "$(dirname "$cfg")") places undefined module $m" \
+                eval "jsonc '$modules' | jq -e --arg m '$m' 'has(\$m)' >/dev/null"
+        done < <(jsonc "$cfg" | jq -r '(.["modules-left"], .["modules-center"], .["modules-right"]) // [] | .[]')
+    done
+    check "media module is mpris, centred" eval "jsonc '$minimal' | jq -e '.\"modules-center\" == [\"mpris\"]' >/dev/null"
+    check "bar has a SwayNC panel button" eval "jsonc '$modules' | jq -e '.\"custom/notification\".\"on-click\" | startswith(\"swaync-client --toggle-panel\")' >/dev/null"
+    check "mpris left = previous" eval "jsonc '$modules' | jq -e '.mpris.\"on-click\" == \"playerctl previous\"' >/dev/null"
+    check "mpris middle = play/pause" eval "jsonc '$modules' | jq -e '.mpris.\"on-click-middle\" == \"playerctl play-pause\"' >/dev/null"
+    check "mpris right = next" eval "jsonc '$modules' | jq -e '.mpris.\"on-click-right\" == \"playerctl next\"' >/dev/null"
+    check "night-light signal matches the script" eval "jsonc '$modules' | jq -e '.\"custom/night-light\".signal == 8' >/dev/null"
+    check "caffeine signal matches the script" eval "jsonc '$modules' | jq -e '.\"custom/caffeine\".signal == 9' >/dev/null"
 else
     echo "skip: jq not installed"
 fi
@@ -284,6 +344,7 @@ check "wlogout logout uses Mango's quit" grep -q '"mmsg dispatch quit"' "$repo/w
 launch="$repo/mango/.config/mango/config.d/launch.conf"
 check "Mango starts the clipboard watcher" grep -qx 'exec_once=wl-paste --watch cliphist store' "$launch"
 check "Mango starts hypridle" grep -qx 'exec_once=hypridle' "$launch"
+check "Mango starts Waybar through bar-layout" grep -qxF "exec_once=\$HOME/.local/bin/bar-layout" "$launch"
 # Every script a keybind points at exists in the repo.
 keybinds="$repo/mango/.config/mango/config.d/keybinds.conf"
 while read -r path; do
@@ -305,7 +366,10 @@ while read -r path; do
     check "SwayNC points at a missing file: $path" test -n "$pkg"
 done < <(grep -oE "[$]HOME/[^ \"]+" "$swaync_config" | sort -u)
 check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/swaync/.config/swaync/style.css"
-check "Waybar style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/waybar/.config/waybar/minimal/style.css"
+for css in "$repo"/waybar/.config/waybar/layouts/*/style.css; do
+    check "$css has hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$css"
+    check "$css does not import the theme colours" grep -qx '@import "../../colors.css";' "$css"
+done
 check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh" "$rofi_dir/rofi-wifi.sh"
 
 echo "$passes passed, $failures failed"

@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (Wayland tool scripts and ports).
+Last updated: 2026-12-02 (Waybar minimal layout and layout switcher).
 
 ## 1. Direction
 
@@ -98,12 +98,19 @@ These are agreed. Don't reopen them without new evidence.
 
 - **Shared pieces:** `modules.jsonc` (what each module does) and `colors.css`
   (written by the theme switcher).
-- **One folder per layout**, each with `config.jsonc` (where modules sit) and
-  `style.css` (shape, font, transparency):
-  - *minimal:* slim, border underneath, slightly transparent.
+- **One folder per layout**, in `layouts/<name>/`, each with `config.jsonc`
+  (where modules sit) and `style.css` (shape, font, transparency). Adding a
+  layout means adding a folder (and re-running stow); nothing else changes.
+  - *minimal:* slim, border underneath, slightly transparent. **Modelled on
+    David's old Polybar bar, not on the earlier Waybar attempt** (David,
+    2026-12-02: the old Waybar config was "a failed attempt"). Same module
+    order as Polybar's minimal layout, flat strip, bold JetBrainsMono, plain
+    text with a thin "|" line between modules, active workspace underlined.
   - *notch:* a centred pill attached to the top edge.
   - a third layout is undecided.
-- A rofi menu on a keybind switches the layout and restarts Waybar.
+- A rofi menu on a keybind (Super+Shift+B) switches the layout and restarts
+  Waybar. The `bar-layout` script does the work and remembers the choice in
+  `~/.config/waybar/current-layout`; Mango starts Waybar through it at login.
 - **Media module:** Waybar's built-in MPRIS module, so it works with any
   player (rmpc, Spotify, YouTube). Left click = previous, middle =
   play/pause, right = next.
@@ -218,7 +225,9 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
    Also set, once: `gsettings set org.gnome.desktop.interface gtk-theme
    adw-gtk3-dark` and `... color-scheme prefer-dark` (GTK on Wayland reads
    these, not settings.ini).
-4. Waybar minimal layout.
+4. ~~Waybar minimal layout.~~ Done 2026-12-02, with the layout switcher (see
+   the progress log). Its live checks are still owed (see "Waybar: still to
+   check live" below).
 5. ~~SwayNC panel.~~ Done 2026-12-02 (see the progress log). Live checks
    owed (see "SwayNC panel: still to check live" below).
 6. ~~Wayland tool scripts, including the ports.~~ Done 2026-12-02 (see the
@@ -249,6 +258,8 @@ official Arch repos unless marked AUR.
   it), `rsync`, `pipewire-pulse` (`pactl`, used by the recorder).
 - Music: `mpd`, `rmpc`.
 - Install: `stow`.
+- Waybar (this task): `pavucontrol` (volume right click); `wpctl` comes with
+  `wireplumber`.
 - No longer needed (X11 or replaced): `xclip`, `slop`, `xorg-xdpyinfo`,
   `gammastep`, `mpc`.
 
@@ -305,6 +316,28 @@ prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
 - The look: colours follow `theme`, notifications and pop-ups look right,
   critical ones get a red border.
 
+### Waybar: still to check live
+
+Nothing below has been seen on a real screen. The test only checks the files
+parse, every placed module is defined, and `bar-layout` runs the right
+commands with fake programs.
+
+- The look as a whole: does it feel like the old Polybar bar? Height (34px),
+  font size (15px bold), see-through amount (75%) and the "|" lines (7px
+  margin top and bottom) are each one number in
+  `waybar/.config/waybar/layouts/minimal/style.css`.
+- The "|" lines rely on `widget:first-child` CSS to skip the first module of
+  each group; check no group starts with a stray line, and what happens when
+  the music module or tray is empty.
+- Workspace underline (3px, accent colour) on the active number.
+- The bell button: opens the SwayNC panel, right click toggles Do Not
+  Disturb, and its icon changes when notifications wait (needs SwayNC
+  running; `swaync-client --subscribe-waybar`).
+- Clicks: Bluetooth opens the rofi Bluetooth menu, volume left click mutes and
+  right click opens pavucontrol, scrolling changes the volume.
+- Super+Shift+B menu lists `minimal`, switching restarts Waybar without two
+  bars stacking, and the choice survives a log-in.
+
 ### Theme: still to check live
 
 Nothing below has been seen on a real screen yet.
@@ -325,9 +358,8 @@ Nothing below has been seen on a real screen yet.
   Luciole actually uses them.
 - The look itself: is white-as-accent enough, or does Monochrome want a hint
   of colour? It is one line (`primary`) in `themes/palettes/monochrome.colors`.
-- Waybar's style was left alone (its layout task comes later), so its tooltip
-  radius is still 8px and its floating radius 17px; bring them onto the
-  10/6 rule in that task. wlogout's icons are fixed grey SVGs.
+- wlogout's icons are fixed grey SVGs. (Waybar's tooltip now uses the 10px
+  panel radius.)
 
 ### Known loose ends (not broken, just noted)
 
@@ -495,6 +527,40 @@ live, and what is left.
   still passes. The CSS was not loaded by GTK 4 (not available here).
   Verified live by David: nothing yet. See "SwayNC panel: still to check
   live" in section 6.
+- **2026-12-02:** Waybar minimal layout and layout switcher.
+  At David's request the minimal layout copies his old **Polybar** bar
+  (`polybar/layouts/minimal.ini` and `modules.ini` in the old `dotfiles`
+  repo), not the earlier Waybar config. Taken from Polybar: module order
+  (left workspaces, weather, tray; centre music; right Bluetooth, volume,
+  temperature, date, power), a flat full-width strip about 75% opaque, bold
+  JetBrainsMono, plain text with a dim "|" between modules, the active
+  workspace underlined (3px), date as `Mon 15 Jun 20:57`, music as
+  `icon artist - title` cut at 40 characters, Bluetooth click opens the rofi
+  Bluetooth menu, volume right click opens pavucontrol. Kept from the newer
+  work because they fit that style as plain icons: night light and caffeine
+  (start of the right side, where Polybar's default layout had night light),
+  and a bell that opens the SwayNC panel (next to power, as in the Polybar
+  screenshot). Left out: Polybar's "extras" menu (i3/dunst/X11 keyboard
+  tools), the PSN module, and network (not in Polybar's minimal; still
+  defined in `modules.jsonc`, Super+W opens Wi-Fi). Colours are theme names
+  only: text `on_surface`, idle workspaces `on_surface_variant`, accent
+  `primary`, lines `outline_variant`.
+  Restructure: `modules.jsonc` now only defines modules; each layout's
+  `config.jsonc` places them; layouts moved to `layouts/<name>/`. New
+  `bar-layout` script (`~/.local/bin`), `rofi-bar-layout.sh` and the
+  Super+Shift+B key; Mango starts Waybar through `bar-layout`, so the last
+  choice survives a log-in. A missing or half-made layout folder is refused,
+  and a saved layout that has gone falls back to minimal.
+  Checked by Claude: `bash tests/scripts-test.sh` passes (142 checks with the SwayNC ones, including new
+  ones for `bar-layout` and its menu with fake waybar/rofi/pkill). It now also
+  checks `modules.jsonc` and every layout's `config.jsonc` parse as JSONC, the
+  shared file holds no placement, every module a layout places is defined,
+  layouts import `../../colors.css` and hold no fixed colours, and Mango starts
+  Waybar through `bar-layout`. shellcheck is clean. `bash tests/theme-test.sh`
+  still passes. Waybar itself was not run (not installable here), so the CSS
+  has not been parsed by GTK.
+  Verified live by David: nothing yet. See "Waybar: still to check live" in
+  section 6.
 
 ## 9. Where things live
 
@@ -518,10 +584,12 @@ stay out of the repo.
 | | `cli/night-light` | Night light on/off and temperature (runs wlsunset), used by the Waybar button, Super+Shift+N and the SwayNC panel | gammastep version ported 2026-12-02 |
 | | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button, Super+Shift+C and the SwayNC panel | new |
 | `waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
-| | `modules.jsonc` | What every module shows and where it sits (shared by all layouts) | |
-| | `minimal/config.jsonc`, `minimal/style.css` | The minimal layout's size and look | |
+| | `modules.jsonc` | What every module shows and what clicking it does (shared by all layouts; no placement) | |
+| | `layouts/minimal/config.jsonc` | Where the minimal layout puts each module | modelled on the old Polybar |
+| | `layouts/minimal/style.css` | The minimal layout's look | modelled on the old Polybar |
+| | `current-layout` | **Not in the repo:** the layout picked last, written by `bar-layout` | generated |
 | `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
-| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `clipboard-menu.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new) | old `dotfiles` repo |
+| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `clipboard-menu.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new), `rofi-bar-layout.sh` (new) | old `dotfiles` repo |
 | `kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
 | `starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
 | `ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
@@ -535,7 +603,7 @@ stay out of the repo.
 | `portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini` | GTK theme (adw-gtk3-dark), icons, cursor, font | new |
 | `qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync` | The theme switcher, and the copy-music-to-USB script (edit `usb_mount` at its top) | new |
+| `bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), and the Waybar layout switcher | new |
 | `walls/` | `~/Pictures/Walls/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
 
 Not stowed:
@@ -559,13 +627,22 @@ Not stowed:
 
 How the pieces talk to each other:
 
-- Mango starts **SwayNC**, **Waybar**, the clipboard watcher
+- **Waybar** is started by `~/.local/bin/bar-layout`, which runs
+  `waybar -c ~/.config/waybar/layouts/<name>/config.jsonc -s .../style.css`
+  for the saved layout. Each layout's `config.jsonc` pulls in the shared
+  `modules.jsonc` (`"include"`) and its `style.css` pulls in the theme's
+  `colors.css` (`@import "../../colors.css"`). Super+Shift+B opens
+  `rofi-bar-layout.sh`, which lists the layout folders and calls
+  `bar-layout <name>`: it saves the name, stops Waybar and starts it again.
+- Mango starts **SwayNC**, **Waybar** (through `bar-layout`), the clipboard watcher
   (`wl-paste --watch cliphist store`: every copy goes into cliphist's
   history), **hypridle**, `night-light restore` and **mpd-mpris**
   (`launch.conf`).
 - **Waybar** buttons open other things: weather opens `weather-tui.sh` in
-  kitty, power opens **wlogout**, network and Bluetooth open their settings
-  apps. The night-light and caffeine buttons run `mango/cli/night-light` and
+  kitty, power opens **wlogout**, Bluetooth opens the rofi Bluetooth menu,
+  volume mutes (right click: pavucontrol), and the bell opens the **SwayNC**
+  panel (right click: Do Not Disturb; it learns the notification count from
+  `swaync-client --subscribe-waybar`). The night-light and caffeine buttons run `mango/cli/night-light` and
   `mango/cli/caffeine`; after a change those scripts send Waybar a signal
   (RTMIN+8 and RTMIN+9) so the button redraws at once.
 - The **music module** uses MPRIS, the standard way Linux players announce
