@@ -2,6 +2,10 @@
 # themes/templates/.config/kdeglobals in the repo; edit that.
 # KDE apps may add their own lines here; a theme switch replaces them.
 
+# Use the generated "Mango" scheme (~/.local/share/color-schemes/Mango.colors).
+[General]
+ColorScheme=Mango
+
 [Colors:Window]
 BackgroundNormal={{colors.surface.default.hex}}
 BackgroundAlternate={{colors.surface_container.default.hex}}
