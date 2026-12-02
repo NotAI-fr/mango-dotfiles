@@ -16,7 +16,7 @@ repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 rofi_dir="$repo/home/rofi/.config/rofi"
 cli_dir="$repo/home/mango/.config/mango/cli"
 scripts=(
-    "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh"
+    "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$cli_dir/reload" "$cli_dir/scratchpad"
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
@@ -43,7 +43,7 @@ logged() { grep -qF -- "$1" "$log"; }   # logged "wf-recorder -g"  => some call 
 #   nmcli and pactl print canned output; mountpoint succeeds if $FAKE_MOUNTED=1.
 mkdir -p "$work/fakebin"
 for cmd in rofi slurp grim wl-copy notify-send pgrep pkill pactl wf-recorder setsid \
-    wlsunset hypridle cliphist nmcli mountpoint rsync sleep waybar; do
+    mmsg swaync-client bar-layout wlsunset hypridle cliphist nmcli mountpoint rsync sleep waybar; do
     cat >"$work/fakebin/$cmd" <<'EOF'
 #!/usr/bin/env bash
 name=$(basename "$0")
@@ -151,19 +151,27 @@ ANSWERS=("")
 run "$rofi_dir/rofi-record.sh"
 check "recorder: Escape records nothing" not grep -q "^wf-recorder" "$log"
 
-# 4. Screenshot.
-ANSWERS=("󰆏  Region → Copy")
-run "$rofi_dir/rofi-screenshot.sh"
-check "screenshot: region copy" logged "grim -g 10,20 300x200 -"
-check "screenshot: copies a PNG" logged "wl-copy --type image/png"
-ANSWERS=("󰹑  Fullscreen → Save")
-run "$rofi_dir/rofi-screenshot.sh"
-check "screenshot: full save" grep -qE "^grim $home/Pictures/Screenshots/shot_.*\.png$" "$log"
+# 4. Screenshot: one key, drag an area, saved AND copied.
+ANSWERS=()
+run "$cli_dir/screenshot"
+check "screenshot: drags an area" logged "slurp"
+check "screenshot: takes the area" logged "grim -g 10,20 300x200 -"
+check "screenshot: saves the file" eval "ls \"\$home\"/Pictures/Screenshots/shot_*.png >/dev/null"
+check "screenshot: also copies a PNG" logged "wl-copy --type image/png"
 check "screenshot: save folder made" test -d "$home/Pictures/Screenshots"
-check "screenshot: save does not copy" not logged "wl-copy"
-ANSWERS=("")
-run "$rofi_dir/rofi-screenshot.sh"
+FAIL="slurp" run "$cli_dir/screenshot"
 check "screenshot: Escape takes nothing" not logged "grim"
+
+# Reload: Mango, then Waybar and SwayNC.
+run "$cli_dir/reload"
+check "reload: reloads Mango" logged "mmsg dispatch reload_config"
+check "reload: restarts Waybar" logged "bar-layout"
+check "reload: reloads SwayNC" logged "swaync-client --reload-config"
+check "reload: reloads SwayNC style" logged "swaync-client --reload-css"
+
+# Scratchpad: one key hides the focused window, or brings a hidden one back.
+run "$cli_dir/scratchpad"
+check "scratchpad: hides the focused window" logged "mmsg dispatch minimized"
 
 # 5. Clipboard.
 ANSWERS=($'2\tworld')
@@ -439,6 +447,10 @@ while read -r path; do
     pkg=$(cd "$repo/home" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
     check "keybind points at a missing file: $path" test -n "$pkg"
 done < <(grep -hoE "^[^#]*,spawn,[$]HOME/[^ ]+|^exec_once=[$]HOME/[^ ]+" "$keybinds" "$launch" | grep -oE "[$]HOME/[^ ]+" | sort -u)
+check "volume keys stop at 100%" grep -q "wpctl set-volume -l 1.0 " "$keybinds"
+check "no volume key goes past 100%" not grep -qE "set-volume -l (1\.[1-9]|[2-9])" "$keybinds"
+check "Waybar volume stops at 100%" grep -q '"max-volume": 100,' "$repo/home/waybar/.config/waybar/modules.jsonc"
+check "Waybar volume scrolls in steps of 5" grep -q '"scroll-step": 5,' "$repo/home/waybar/.config/waybar/modules.jsonc"
 check "no keybind is bound twice" eval "[[ -z \$(grep -E '^bind=' '$keybinds' '$launch' | cut -d: -f2- | cut -d, -f1,2 | sort | uniq -d) ]]"
 # The SwayNC panel: valid JSON, every script it runs exists, no fixed colours.
 swaync_config="$repo/home/swaync/.config/swaync/config.json"
@@ -457,7 +469,7 @@ for css in "$repo"/home/waybar/.config/waybar/layouts/*/style.css; do
     check "$css has hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$css"
     check "$css does not import the theme colours" grep -qx '@import "../../colors.css";' "$css"
 done
-check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh" "$rofi_dir/rofi-wifi.sh"
+check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$rofi_dir/rofi-wifi.sh"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

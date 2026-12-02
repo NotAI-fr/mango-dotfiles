@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Reload the desktop (Super+Shift+R): Mango re-reads its config, Waybar is
+# restarted with the saved layout, and SwayNC re-reads its config and style.
+# Mango's own reload only re-reads Mango's files; Waybar and SwayNC are
+# separate programs, so they need telling themselves.
+
+mmsg dispatch reload_config
+PATH="$HOME/.local/bin:$PATH" bar-layout
+swaync-client --reload-config >/dev/null 2>&1
+swaync-client --reload-css >/dev/null 2>&1
+exit 0

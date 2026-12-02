@@ -72,6 +72,8 @@
     "on-click": "$HOME/.config/rofi/rofi-bluetooth.sh"
   },
   "wireplumber": {
+    "max-volume": 100,
+    "scroll-step": 5,
     "format": "{icon} {volume}%",
     "format-muted": "󰖁",
     "format-bluetooth": "󰂯 {volume}%",

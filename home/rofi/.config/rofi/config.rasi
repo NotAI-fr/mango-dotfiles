@@ -1,6 +1,9 @@
 configuration {
     modi: "drun";
     show-icons: true;
+    // Look icons up in Papirus directly instead of searching the fallback
+    // themes first (faster to open, and the same icons as everywhere else).
+    icon-theme: "Papirus-Dark";
     drun-display-format: "{name} [<span weight='light' size='small'><i>({generic})</i></span>]";
 }
 
