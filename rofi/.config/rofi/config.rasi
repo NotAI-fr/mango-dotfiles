@@ -19,8 +19,8 @@ window {
     margin: 0px;
     padding: 0px;
     border: 2px solid;
-    border-radius: 8px;
-    border-color: var(selected);
+    border-radius: 10px;
+    border-color: var(border-color);
     cursor: "default";
     background-color: var(background);
 }
@@ -106,7 +106,7 @@ element normal.active {
 
 element selected.normal {
     background-color: var(background-alt);
-    text-color: var(foreground);
+    text-color: var(accent);
 }
 
 element selected.urgent {

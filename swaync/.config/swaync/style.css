@@ -1,7 +1,7 @@
 @import url("colors.css");
 
 * {
-  font-family: "FiraMono Nerd Font", monospace;
+  font-family: "JetBrainsMono Nerd Font", monospace;
   font-size: 12px;
 }
 
@@ -13,7 +13,7 @@
   background: @surface;
   color: @on_surface;
   border: 1px solid @outline_variant;
-  border-radius: 14px;
+  border-radius: 10px;
   padding: 14px;
 }
 
@@ -51,7 +51,7 @@
   background: @surface_container_high;
   color: @on_surface;
   border: 1px solid @outline_variant;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 7px 10px;
   box-shadow: none;
 }
@@ -70,7 +70,7 @@
 .widget-dnd switch {
   background: @surface_container_high;
   border: 1px solid @outline_variant;
-  border-radius: 8px;
+  border-radius: 6px;
   box-shadow: none;
 }
 
@@ -93,7 +93,7 @@
 .widget-dnd {
   background: @surface_container;
   color: @on_surface;
-  border-radius: 9px;
+  border-radius: 6px;
   margin: 4px 0;
   padding: 9px 11px;
 }
@@ -145,7 +145,7 @@
 .close-button {
   background: @surface_container_high;
   color: @on_surface;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 1px solid @outline_variant;
   box-shadow: none;
 }

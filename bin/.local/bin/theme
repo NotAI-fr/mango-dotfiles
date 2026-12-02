@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# theme: switch the whole desktop to one colour theme.
+#
+#   theme monochrome      switch to Monochrome
+#   theme                 list the themes and show the active one
+#
+# How it works, in three steps:
+#   1. Read the palette, themes/palettes/<name>.colors (lines of "name = #hex").
+#   2. Fill every template in themes/templates/. That folder is shaped like your
+#      home folder, so themes/templates/.config/kitty/colors.conf is written to
+#      ~/.config/kitty/colors.conf. A template holds placeholders such as
+#      {{colors.primary.default.hex}} (Matugen's syntax, so Material You can
+#      reuse the same templates later); this script swaps each one for the
+#      palette's colour.
+#   3. Save the theme's name in ~/.config/current-theme and ask the running
+#      apps to reload. Apps that aren't running are skipped.
+
+set -euo pipefail
+
+# The repo is three folders above this script (bin/.local/bin/theme), even when
+# it is run through the ~/.local/bin/theme link that stow makes.
+repo=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
+palettes="$repo/themes/palettes"
+templates="$repo/themes/templates"
+current_file="$HOME/.config/current-theme"
+
+list_themes() {
+    local active=""
+    [[ -f $current_file ]] && active=$(<"$current_file")
+    for file in "$palettes"/*.colors; do
+        local name
+        name=$(basename "$file" .colors)
+        if [[ $name == "$active" ]]; then
+            echo "$name (active)"
+        else
+            echo "$name"
+        fi
+    done
+}
+
+if [[ $# -ne 1 ]]; then
+    list_themes
+    exit 0
+fi
+
+name=$1
+palette="$palettes/$name.colors"
+if [[ ! -f $palette ]]; then
+    echo "theme: no theme called '$name'. Available themes:" >&2
+    list_themes >&2
+    exit 1
+fi
+
+# Step 1: turn the palette into sed replacements. A line "primary = #FFFFFF"
+# becomes two rules:
+#   {{colors.primary.default.hex}}          -> #FFFFFF
+#   {{colors.primary.default.hex_stripped}} -> FFFFFF
+sed_rules=()
+while IFS= read -r line; do
+    [[ $line =~ ^[[:space:]]*([a-z_]+)[[:space:]]*=[[:space:]]*#([0-9A-Fa-f]{6})[[:space:]]*$ ]] || continue
+    key=${BASH_REMATCH[1]}
+    hex=${BASH_REMATCH[2]}
+    sed_rules+=(-e "s/{{colors\.$key\.default\.hex}}/#$hex/g")
+    sed_rules+=(-e "s/{{colors\.$key\.default\.hex_stripped}}/$hex/g")
+done <"$palette"
+
+# Step 2: fill each template and write it where the app reads it.
+# Everything is filled in a scratch folder first. Only if every file came out
+# complete are they moved into place, so a bad palette changes nothing.
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+failed=0
+while IFS= read -r -d '' template; do
+    relative=${template#"$templates"/}
+    mkdir -p "$scratch/$(dirname "$relative")"
+    sed "${sed_rules[@]}" "$template" >"$scratch/$relative"
+    if grep -q '{{' "$scratch/$relative"; then
+        echo "theme: $name has no colour for: $(grep -o '{{[^}]*}}' "$scratch/$relative" | sort -u | tr '\n' ' ')(in $relative)" >&2
+        failed=1
+    fi
+done < <(find "$templates" -type f -print0)
+
+if [[ $failed -ne 0 ]]; then
+    echo "theme: nothing was changed; fix the palette and run it again." >&2
+    exit 1
+fi
+
+# Move the filled files into place. Each one is copied next to its target and
+# then renamed over it, so an app never reads a half-written file.
+while IFS= read -r -d '' filled; do
+    target="$HOME/${filled#"$scratch"/}"
+    mkdir -p "$(dirname "$target")"
+    cp "$filled" "$target.tmp"
+    mv -f "$target.tmp" "$target"
+done < <(find "$scratch" -type f -print0)
+
+# Step 3: remember the theme and reload what is running.
+echo "$name" >"$current_file"
+
+running() { pgrep -x "$1" >/dev/null 2>&1; }
+
+if running mango && command -v mmsg >/dev/null; then
+    mmsg dispatch reload_config >/dev/null || true  # window borders
+fi
+if running waybar; then
+    pkill -USR2 -x waybar || true                   # bar reloads its style
+fi
+if running swaync && command -v swaync-client >/dev/null; then
+    swaync-client --reload-css >/dev/null || true   # notifications panel
+fi
+if running kitty; then
+    pkill -USR1 -x kitty || true                    # every open terminal
+fi
+# Rofi, wlogout and hyprlock read their colours each time they open.
+# GTK, Qt, Kate, Luciole and rmpc pick up new colours when you reopen them.
+
+echo "Theme: $name"

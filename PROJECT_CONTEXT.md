@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (configs and walls imported).
+Last updated: 2026-12-02 (Monochrome theme and theme switcher skeleton).
 
 ## 1. Direction
 
@@ -64,6 +64,23 @@ These are agreed. Don't reopen them without new evidence.
 - **The theme switcher** writes the colours, then reloads everything it can.
   Some GTK and Qt apps only pick up new colours after you close and reopen
   them.
+- **How this was built (2026-12-02):** every app's colours, easy or mixed,
+  come from one template in `themes/templates/`, written in Matugen's
+  placeholder syntax (`{{colors.primary.default.hex}}`, or `.hex_stripped`
+  for the digits without `#`). For an easy app the template is just its small
+  colours file; for a mixed app (rmpc) it is the whole theme file. One
+  mechanism for both keeps the script tiny, and Material You can later point
+  Matugen at the very same templates. The templates folder is shaped like the
+  home folder, so a template's path is where its output goes.
+- **Palette names are Matugen's** (`primary`, `surface_container_high`,
+  `on_surface_variant`, ...). Six extra names (`red`, `green`, `yellow`,
+  `blue`, `magenta`, `cyan`) are only for the terminal's 16 colours; under
+  Material You they would be Matugen "custom colours".
+- **Generated colour files are not in the repo's stow packages.** The
+  `theme` script writes them straight into `~/.config` as ordinary files, so a
+  theme switch never changes the repo. The flip side: a fresh install must run
+  `theme monochrome` once after stow, or apps start without their colours.
+- **The active theme** is a one-line text file, `~/.config/current-theme`.
 
 ### Wallpapers
 
@@ -117,8 +134,14 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 
 ### Look
 
-- Font: JetBrainsMono Nerd Font everywhere (suggested; FiraMono Nerd Font is
-  the alternative).
+- Font: JetBrainsMono Nerd Font everywhere (chosen 2026-12-02 in the
+  Monochrome task; FiraMono is gone).
+- Corner radius: 10px for windows and panels (Mango windows, rofi, SwayNC,
+  notifications, wlogout buttons), 6px for buttons and widgets inside them,
+  fully round for sliders and the lock-screen password box.
+- Accent: every theme has one `primary` colour that marks the focused window,
+  the selected row and active buttons. Monochrome's accent is bright white
+  against softer grey text.
 - Icons: Papirus-Dark with papirus-folders.
 - Cursor: Bibata Modern.
 
@@ -174,8 +197,14 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 
 1. ~~Bring the pieces above into stow folders (no Python), plus the walls.~~
    Done 2026-12-02, see the "Where things live" map below and the progress log.
-2. Monochrome theme plus the theme switcher skeleton.
-3. Install script. It should run stow with `--no-folding` (see the map).
+2. ~~Monochrome theme plus the theme switcher skeleton.~~ Done 2026-12-02,
+   see the progress log. Its live checks are still owed (see "Theme: still to
+   check live" below).
+3. Install script. It should run stow with `--no-folding` (see the map), stow
+   the new `bin`, `gtk` and `qt6ct` packages, install `adw-gtk-theme`,
+   `qt6ct`, `ttf-jetbrains-mono-nerd`, `papirus-icon-theme` and
+   `bibata-cursor-theme`, and then run `~/.local/bin/theme monochrome` once.
+   `~/.local/bin` must be on the PATH (fish: `fish_add_path ~/.local/bin`).
 4. Waybar minimal layout.
 5. SwayNC panel.
 6. Wayland tool scripts, including the ports listed under "Needs Wayland
@@ -197,11 +226,32 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 | `mango/.config/mango/cli/night-light` | Uses gammastep; the agreed tool is wlsunset | Port when building the SwayNC panel |
 | `waybar/.config/waybar/modules.jsonc` | Media module is the `mpd` one; the agreed one is MPRIS (left prev, middle play/pause, right next) | Change when building the Waybar minimal layout |
 
+### Theme: still to check live
+
+Nothing below has been seen on a real screen yet.
+
+- Does each app reload when `theme monochrome` runs: Mango borders
+  (`mmsg dispatch reload_config`), Waybar (signal USR2), SwayNC
+  (`swaync-client --reload-css`), kitty (signal USR1)?
+- Does Mango accept `env=QT_QPA_PLATFORMTHEME,qt6ct` in `env.conf`, and does
+  hyprlock accept `source = ~/.config/hypr/colors.conf` with `$name` colours?
+- Does rmpc find its theme at `~/.config/rmpc/colors.ron` (config says
+  `theme: "colors"`)? If not, the template moves to
+  `themes/templates/.config/rmpc/themes/colors.ron`. This location was
+  inherited, not changed.
+- Do GTK 3 apps follow `gtk.css` with adw-gtk3-dark, do GTK 4 apps follow it,
+  and does Kate follow `kdeglobals` plus qt6ct? GTK 4 apps may also need
+  `gsettings set org.gnome.desktop.interface color-scheme prefer-dark`.
+- Luciole's `colors.toml` keys come from the old design's research; check
+  Luciole actually uses them.
+- The look itself: is white-as-accent enough, or does Monochrome want a hint
+  of colour? It is one line (`primary`) in `themes/palettes/monochrome.colors`.
+- Waybar's style was left alone (its layout task comes later), so its tooltip
+  radius is still 8px and its floating radius 17px; bring them onto the
+  10/6 rule in that task. wlogout's icons are fixed grey SVGs.
+
 ### Known loose ends (not broken, just noted)
 
-- **Fonts are mixed:** kitty, rofi and SwayNC use FiraMono Nerd Font;
-  Waybar and wlogout use JetBrainsMono. Pick one during the Monochrome theme
-  task.
 - **Not imported on purpose:** the old rofi theme switcher, wallpaper picker,
   bar-layout switcher, system menu and power menu (all X11/Polybar, and all
   being rebuilt), the rofi config menu (points at i3/Polybar files), the
@@ -253,10 +303,46 @@ live, and what is left.
   start and look right is unverified.
   Left: the ports and loose ends listed in section 6, plus fish and the
   Material You walls from the PC.
+- **2026-12-02:** Monochrome theme and the theme switcher skeleton.
+  Added the `theme` script (`bin/.local/bin/theme`, about 110 lines of bash),
+  plain palettes (`themes/palettes/*.colors`, replacing the old TOML ones)
+  and one template per app in `themes/templates/` (Mango, Waybar, SwayNC,
+  rofi, kitty, Luciole, hyprlock, wlogout, GTK 3, GTK 4, qt6ct, kdeglobals,
+  rmpc). The old hand-written colour files left the kitty, rofi, Waybar and
+  SwayNC packages; rmpc's theme file moved into the templates. Mango's colour
+  lines moved from `settings.conf` to the generated `colors.conf`, and a new
+  `env.conf` sets `QT_QPA_PLATFORMTHEME=qt6ct`. New stow packages: `bin`
+  (the script), `gtk` (GTK settings: adw-gtk3-dark, Papirus-Dark, Bibata,
+  font) and `qt6ct` (Qt settings pointing at the generated palette). Look
+  fixes: JetBrainsMono Nerd Font in kitty, rofi, SwayNC, wlogout, hyprlock,
+  GTK and Qt; radii brought to 10/6 in Mango, rofi, SwayNC and wlogout;
+  Monochrome got a real accent (white over softer grey text, applied to the
+  focused border, rofi's selected row, SwayNC toggles, wlogout hover, the
+  lock screen ring, rmpc highlights); wlogout and hyprlock now take their
+  colours from the theme instead of fixed values. Catppuccin and Gruvbox
+  palettes were converted to the new format but are not wired or checked
+  beyond the automatic test.
+  Why one template per app instead of copying finished files: one mechanism
+  for easy and mixed apps, and the same templates serve Material You later.
+  Checked by Claude: `bash tests/theme-test.sh` passes (422 checks): it runs
+  `theme` for all three palettes against a throwaway home folder with fake
+  reload commands, and checks every template is written with no leftover
+  placeholder, the active theme is recorded, the right reload commands run
+  only for running apps, an unknown theme or a palette missing a colour
+  changes nothing, no stow package ships a generated file, and the script
+  works through the `~/.local/bin/theme` link that stow makes. shellcheck is
+  clean. A full `stow --no-folding` of every package into a throwaway home
+  followed by `theme monochrome` and `theme gruvbox` worked, with no broken
+  links and no changes to the repo. A planted bad placeholder made the test
+  fail, as it should. Luciole's generated `colors.toml` parses as TOML.
+  Verified live by David: nothing yet. See "Theme: still to check live" in
+  section 6.
+  Left: the live checks, the install-script steps in section 6 item 3, the
+  rofi theme menu (it only needs to run `theme <name>`), and Material You.
 
 ## 9. Where things live
 
-Every top-level folder is one **stow package**: a small copy of your home
+Every top-level folder except `themes/` and `tests/` is one **stow package**: a small copy of your home
 folder holding only that app's files. Running `stow --no-folding -t ~ kitty`
 makes `~/.config/kitty/kitty.conf` a link pointing back into the repo, so
 editing either one edits the same file. `--no-folding` links single files, not
@@ -266,7 +352,9 @@ stay out of the repo.
 | Package | Ends up at | What it is | Came from |
 | --- | --- | --- | --- |
 | `mango/` | `~/.config/mango/` | The window manager. `config.conf` only pulls in the files in `config.d/` | `archive/old-design` |
-| | `config.d/settings.conf` | Monitor (HDMI-A-2 on, eDP-1 off), colours, gaps, borders, animations | |
+| | `config.d/settings.conf` | Monitor (HDMI-A-2 on, eDP-1 off), gaps, borders, corner radius, animations | |
+| | `config.d/colors.conf` | Window colours. **Not in the repo:** written by `theme` | generated |
+| | `config.d/env.conf` | Environment variables for apps (tells Qt apps to use qt6ct) | new |
 | | `config.d/layout.conf` | Five workspaces, dwindle tiling | |
 | | `config.d/keybinds.conf` | Window and workspace keys | |
 | | `config.d/launch.conf` | Starts SwayNC and Waybar at login; Super+Space rofi, Super+Q kitty, Super+N panel | rebuilt from the old template |
@@ -274,14 +362,13 @@ stay out of the repo.
 | | `cli/night-light` | Night-light on/off and temperature, used by the SwayNC panel | |
 | `waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
 | | `modules.jsonc` | What every module shows and where it sits (shared by all layouts) | |
-| | `colors.css` | Colours (Monochrome for now; the switcher will write this) | |
 | | `minimal/config.jsonc`, `minimal/style.css` | The minimal layout's size and look | |
-| `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel; `colors.css` holds its colours | `archive/old-design` |
-| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `colors.rasi`, `fonts.rasi`) and the Bluetooth, clipboard and recorder scripts | old `dotfiles` repo |
-| `kitty/` | `~/.config/kitty/` | Terminal; `colors.conf` holds its colours | old `dotfiles` repo |
+| `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel | `archive/old-design` |
+| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the Bluetooth, clipboard and recorder scripts | old `dotfiles` repo |
+| `kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
 | `starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
 | `ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
-| `rmpc/` | `~/.config/rmpc/` | Music player; `colors.ron` holds its colours | old `dotfiles` repo |
+| `rmpc/` | `~/.config/rmpc/config.ron` | Music player settings. Its theme file (layout plus colours) is a template, see below | old `dotfiles` repo |
 | `mpd/` | `~/.config/mpd/mpd.conf` | Music server that rmpc talks to (reads `~/Music`) | old `dotfiles` repo |
 | `mpv/` | `~/.config/mpv/` | Video player with the ModernZ controls | old `dotfiles` repo |
 | `fastfetch/` | `~/.config/fastfetch/config.jsonc` | System info shown in the terminal | old `dotfiles` repo |
@@ -289,13 +376,25 @@ stay out of the repo.
 | `wlogout/` | `~/.config/wlogout/` | Power menu opened from the Waybar power button | old `dotfiles` repo |
 | `luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
 | `portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
+| `gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini` | GTK theme (adw-gtk3-dark), icons, cursor, font | new |
+| `qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
+| `bin/` | `~/.local/bin/theme` | The theme switcher script | new |
 | `walls/` | `~/Pictures/Walls/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
 
 Not stowed:
 
-- `themes/palettes/` holds the Monochrome, Catppuccin and Gruvbox colour lists
-  from `archive/old-design`, kept for the theme switcher. They are still in the
-  old TOML layout and get converted to plain `name = #hex` lines in that task.
+- `themes/palettes/<name>.colors`: one file per theme, plain `name = #hex`
+  lines using Matugen's colour names. Monochrome is finished; Catppuccin and
+  Gruvbox are converted but not checked live.
+- `themes/templates/`: one template per app, shaped like the home folder.
+  `themes/templates/.config/kitty/colors.conf` becomes
+  `~/.config/kitty/colors.conf`, and so on for Mango, Waybar, SwayNC, rofi,
+  kitty, Luciole (`colors.toml`), hyprlock (`hypr/colors.conf`), wlogout,
+  GTK 3 and GTK 4 (`gtk.css`), Qt (`qt6ct/colors/theme.conf`), Kate
+  (`kdeglobals`) and rmpc (`rmpc/colors.ron`, its whole theme file). To change
+  how an app is coloured, edit its template, then run `theme <name>`.
+- `tests/theme-test.sh`: checks the `theme` script against a throwaway home
+  folder. Run it with `bash tests/theme-test.sh`.
 - `PROJECT_CONTEXT.md` (this file) and `.gitignore`.
 
 How the pieces talk to each other:
@@ -308,7 +407,18 @@ How the pieces talk to each other:
 - **wlogout**'s lock button runs **hyprlock**; **hypridle** also runs it after
   5 minutes (once Mango starts hypridle).
 - **rmpc** is a front end for **mpd**; both read `~/Music`.
-- Colours sit in one small file per app (`kitty/colors.conf`,
-  `rofi/colors.rasi`, `waybar/colors.css`, `swaync/colors.css`,
-  `rmpc/colors.ron`, Mango's `settings.conf`). Those are the files the theme
-  switcher will swap.
+- **A theme switch**, `theme monochrome`:
+  1. reads `themes/palettes/monochrome.colors`;
+  2. fills every template in `themes/templates/` with those colours, and
+     only if all of them came out complete, writes them into `~/.config`;
+  3. writes `monochrome` into `~/.config/current-theme`;
+  4. tells the running apps to reload: Mango (`mmsg dispatch reload_config`),
+     Waybar and kitty (a signal), SwayNC (`swaync-client --reload-css`).
+     Rofi, wlogout and hyprlock read their colours each time they open; GTK
+     apps, Qt apps, Kate, Luciole and rmpc need reopening.
+- Each app's own config imports its colours file: kitty `include colors.conf`,
+  rofi `@import "colors.rasi"`, Waybar and SwayNC `@import` `colors.css`,
+  wlogout `@import url("colors.css")`, hyprlock `source = .../colors.conf`,
+  Mango `source=./config.d/colors.conf`, qt6ct `color_scheme_path`, rmpc
+  `theme: "colors"`. GTK reads `gtk.css` and Kate reads `kdeglobals` on
+  their own.
