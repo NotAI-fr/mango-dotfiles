@@ -1,0 +1,4 @@
+# The cursor used wherever an app doesn't ask for a particular one
+# (Mango itself, the desktop background, X11 apps).
+[Icon Theme]
+Inherits=Bibata-Modern-Classic
