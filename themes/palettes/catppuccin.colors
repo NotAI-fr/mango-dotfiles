@@ -1,0 +1,34 @@
+# Catppuccin Mocha with Lavender as the accent. Not wired up or checked live yet.
+# Same names as monochrome.colors.
+
+primary = #B4BEFE
+on_primary = #1E1E2E
+primary_container = #313244
+on_primary_container = #D8DEFF
+secondary = #89B4FA
+on_secondary = #1E1E2E
+tertiary = #F5C2E7
+on_tertiary = #1E1E2E
+
+error = #F38BA8
+on_error = #1E1E2E
+
+surface_container_lowest = #11111B
+surface = #1E1E2E
+surface_container_low = #181825
+surface_container = #242436
+surface_container_high = #313244
+surface_container_highest = #45475A
+
+on_surface = #CDD6F4
+on_surface_variant = #BAC2DE
+outline = #7F849C
+outline_variant = #585B70
+shadow = #11111B
+
+red = #F38BA8
+green = #A6E3A1
+yellow = #F9E2AF
+blue = #89B4FA
+magenta = #F5C2E7
+cyan = #94E2D5

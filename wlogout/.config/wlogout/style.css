@@ -1,13 +1,11 @@
+/* Colours live in colors.css, written by the `theme` script. */
+@import url("colors.css");
+
 window {
-    font-family: "JetBrains Mono Nerd Font";
+    font-family: "JetBrainsMono Nerd Font";
     font-size: 12pt;
-    color: #ffffff; /* Crisp white text/foreground */
-    background-color: rgba(
-        15,
-        15,
-        15,
-        0.95
-    ); /* Deep, dark charcoal background */
+    color: @on_surface;
+    background-color: alpha(@surface, 0.95);
 }
 
 button {
@@ -15,20 +13,20 @@ button {
     background-position: center;
     background-size: 25%;
     border-style: solid;
-    border-width: 3px;
-    background-color: rgba(255, 255, 255, 0.05); /* Subtle white tint */
-    border-color: #333333; /* Mid-tone gray border */
+    border-width: 2px;
+    background-color: @surface_container_high;
+    border-color: @outline_variant;
     margin: 5px;
-    border-radius: 20px;
+    border-radius: 10px;
     transition: all 0.1s ease-in-out;
 }
 
-/* Only triggers the high-contrast invert when actively hovering or clicking */
+/* The accent fills the button you hover or click. */
 button:hover,
 button:active {
-    background-color: #ffffff; /* Inverts to solid white */
-    border-color: #ffffff; /* Border matches the white fill */
-    color: #000000; /* Inverts text color to black */
+    background-color: @primary;
+    border-color: @primary;
+    color: @on_primary;
 }
 
 /* Prevents the initial launch autofocus from highlighting the first button */

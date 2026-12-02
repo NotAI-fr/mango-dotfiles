@@ -1,0 +1,17 @@
+/* Waybar colours. Written by the `theme` script from
+ * themes/templates/.config/waybar/colors.css in the repo; edit that. */
+@define-color surface {{colors.surface.default.hex}};
+@define-color surface_container {{colors.surface_container.default.hex}};
+@define-color on_surface {{colors.on_surface.default.hex}};
+@define-color on_surface_variant {{colors.on_surface_variant.default.hex}};
+@define-color outline_variant {{colors.outline_variant.default.hex}};
+@define-color primary {{colors.primary.default.hex}};
+@define-color secondary {{colors.secondary.default.hex}};
+@define-color error {{colors.error.default.hex}};
+
+/* Mixed from the colours above (alpha = see-through). */
+@define-color panel_surface alpha(@surface, 0.80);
+@define-color floating_surface alpha(@surface, 0.96);
+@define-color active_indicator alpha(@primary, 0.15);
+@define-color divider alpha(@outline_variant, 0.60);
+@define-color disabled_content alpha(@on_surface_variant, 0.50);

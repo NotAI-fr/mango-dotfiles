@@ -4,3 +4,19 @@ mpd/.config/mpd/*
 !mpd/.config/mpd/mpd.conf
 mango/.config/mango/cli/*.state
 mango/.config/mango/cli/.night-light.state.*
+
+# Files the `theme` script writes into ~/.config. They come from
+# themes/templates/ and must never be committed inside a stow package.
+mango/.config/mango/config.d/colors.conf
+waybar/.config/waybar/colors.css
+swaync/.config/swaync/colors.css
+rofi/.config/rofi/colors.rasi
+kitty/.config/kitty/colors.conf
+luciole/.config/luciole/colors.toml
+hypr/.config/hypr/colors.conf
+wlogout/.config/wlogout/colors.css
+rmpc/.config/rmpc/colors.ron
+gtk/.config/gtk-3.0/gtk.css
+gtk/.config/gtk-4.0/gtk.css
+qt6ct/.config/qt6ct/colors/
+*.tmp

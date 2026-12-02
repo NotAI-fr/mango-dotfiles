@@ -1,0 +1,41 @@
+# Monochrome: greys, with bright white as the accent.
+# One colour per line: name = #hex. The names are Matugen's, so the same
+# templates work for Material You later. The last six (red ... cyan) are only
+# used for the terminal's 16 colours.
+
+# Accent (selected things, focused window, active buttons)
+primary = #FFFFFF
+on_primary = #121212
+primary_container = #3A3A3A
+on_primary_container = #FFFFFF
+secondary = #A0A0A0
+on_secondary = #121212
+tertiary = #C8C8C8
+on_tertiary = #121212
+
+# Errors (the one real colour Monochrome keeps)
+error = #E06C75
+on_error = #121212
+
+# Backgrounds, darkest to lightest
+surface_container_lowest = #0A0A0A
+surface = #121212
+surface_container_low = #171717
+surface_container = #1C1C1C
+surface_container_high = #242424
+surface_container_highest = #2E2E2E
+
+# Text and lines
+on_surface = #D4D4D4
+on_surface_variant = #9A9A9A
+outline = #6E6E6E
+outline_variant = #333333
+shadow = #000000
+
+# Terminal colours
+red = #B98286
+green = #D8DDD5
+yellow = #C4C4C4
+blue = #888888
+magenta = #9E9E9E
+cyan = #B2B2B2
