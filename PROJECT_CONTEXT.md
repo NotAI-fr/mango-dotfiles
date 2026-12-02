@@ -65,6 +65,12 @@ These are agreed. Don't reopen them without new evidence.
   Some GTK and Qt apps only pick up new colours after you close and reopen
   them.
 
+### Wallpapers
+
+- **The walls live in this repo**, in a `walls/` folder with one subfolder
+  per theme (about 200 MB). The install script puts them in
+  `~/Pictures/Walls/`.
+
 ### Wallpaper picker
 
 - A rofi menu that shows `~/Pictures/Walls/<active theme>/`.
@@ -143,25 +149,31 @@ Don't bring these back.
 - Visual problems to fix: mixed fonts, corner radii that don't match, and no
   accent colour.
 
-## 5. Where things live today
+## 5. Fresh start, and where the old work went
 
-This describes the repo *before* the clean-up. It still follows the rejected
-design. These files are out of date and will be removed or rewritten in the
-first task below: `AGENTS.md`, `MANGOWC_PLAN.md`, `README.md` and `docs/`.
+On 2026-12-02 the repo started fresh: `main` holds only this file, and
+everything is rebuilt from here. Nothing was lost. The old work sits on the
+`archive/old-design` branch, a frozen copy you never need to touch. `main` is
+the only place that matters.
 
-| Folder | What is there | Fate |
-| --- | --- | --- |
-| `config/` | App configs: mango, waybar, swaync, rofi, kitty, fish, luciole, portal | Keep the content, reorganise into stow folders |
-| `themes/palettes/` | Monochrome, Catppuccin, Gruvbox colour lists | Keep as the palette files |
-| `themes/templates/` | Colour templates for each app | Keep, convert to Matugen placeholder syntax |
-| `scripts/*.py`, `scripts/lib/` | Python installer, theme switcher, validators | Remove |
-| `scripts/` (bash) | night-light, foldersync, backup, mango, weather | Review one by one |
-| `profiles/` | Package and deployment manifests | Replace with a plain package list |
-| `tests/` | Python tests | Remove with the Python |
+Pieces to bring back, and where they come from:
+
+| What | Where it comes from |
+| --- | --- |
+| Mango keybinds, settings, layout | `archive/old-design`, folder `config/mango/` |
+| Waybar modules, SwayNC config, Luciole config, portal file | `archive/old-design`, folder `config/` |
+| Monochrome, Catppuccin, Gruvbox colour lists | `archive/old-design`, folder `themes/palettes/` |
+| ox, rmpc, starship, kitty, rofi scripts | David's old `dotfiles` repo on GitHub |
+| Walls: catppuccin, gruvbox, monochrome | David's old `dotfiles` repo, folder `Walls/` |
+| Material You walls | Only on David's PC (`~/Pictures/Walls/material-you`); save before the reinstall |
+| fish config | Only on David's PC (`~/.config/fish`) |
+
+Open question: the 9 Everforest walls. Everforest is dropped as a theme, so
+they either move into another theme's folder or are left behind.
 
 ## 6. Remaining work (in order)
 
-1. Strip the Python and reorganise the repo into stow folders.
+1. Bring the pieces above into stow folders (no Python), plus the walls.
 2. Monochrome theme plus the theme switcher skeleton.
 3. Install script.
 4. Waybar minimal layout.
@@ -186,5 +198,6 @@ Anything not yet seen live is listed as unverified.
 Add one entry per task: what changed, why, test evidence, what was verified
 live, and what is left.
 
-- **2026-12-02:** Created this file. No code or config changed.
+- **2026-12-02:** Fresh start. Created this file and removed everything else
+  from `main`. The old work was kept on `archive/old-design`.
   Verified live: nothing (documentation only).

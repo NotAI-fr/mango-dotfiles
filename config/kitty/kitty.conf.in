@@ -1,6 +1,0 @@
-# Coexist includes the user's kitty.conf first only when that path resolves to a
-# regular file; a final symlink is followed, while dangling symlinks and
-# directories are rejected. Standalone includes the maintained behavior base.
-# The generated theme file is loaded last in both profiles.
-@KITTY_BASE_INCLUDE@
-include @KITTY_THEME_COLORS@

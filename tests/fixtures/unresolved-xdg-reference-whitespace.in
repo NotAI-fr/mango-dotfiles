@@ -1,2 +1,0 @@
-# Deliberately unresolved XDG reference with whitespace for diagnostics tests.
-include xdg_config://mango/my file.conf

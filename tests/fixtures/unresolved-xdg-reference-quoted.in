@@ -1,2 +1,0 @@
-# Deliberately unresolved quoted XDG reference with whitespace.
-include "xdg_config://mango/my file.conf"
