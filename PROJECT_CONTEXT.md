@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (Monochrome theme and theme switcher skeleton).
+Last updated: 2026-12-02 (Wayland tool scripts and ports).
 
 ## 1. Direction
 
@@ -200,7 +200,8 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 2. ~~Monochrome theme plus the theme switcher skeleton.~~ Done 2026-12-02,
    see the progress log. Its live checks are still owed (see "Theme: still to
    check live" below).
-3. Install script. It should run stow with `--no-folding` (see the map), stow
+3. Install script. It should install the package list below ("Packages the
+   install script needs"), run stow with `--no-folding` (see the map), stow
    the new `bin`, `gtk` and `qt6ct` packages, install `adw-gtk-theme`,
    `qt6ct`, `ttf-jetbrains-mono-nerd`, `papirus-icon-theme` and
    `bibata-cursor-theme`, and then run `~/.local/bin/theme monochrome` once.
@@ -210,8 +211,9 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
    these, not settings.ini).
 4. Waybar minimal layout.
 5. SwayNC panel.
-6. Wayland tool scripts, including the ports listed under "Needs Wayland
-   porting" below.
+6. ~~Wayland tool scripts, including the ports.~~ Done 2026-12-02 (see the
+   progress log). Their live checks are still owed (see "Wayland tools: still
+   to check live" below).
 7. Dry-run review of the whole thing.
 8. Before the reinstall, copy from the PC into the repo: `~/.config/fish`
    (as a `fish/` package) and `~/Pictures/Walls/material-you` (into
@@ -219,15 +221,59 @@ The 9 Everforest walls are left behind, along with the Everforest theme.
 9. Reinstall Arch.
 10. Material You, then Catppuccin, then Gruvbox, then the notch layout.
 
-### Needs Wayland porting (imported as-is, will not work yet)
+### Packages the install script needs
 
-| File | Problem | Fix planned |
-| --- | --- | --- |
-| `rofi/.config/rofi/rofi-record.sh` | Records with `ffmpeg -f x11grab` (X11 only) | Rewrite around wf-recorder + slurp |
-| `rofi/.config/rofi/clipboard-menu.sh` | Pastes with `xclip` (X11 only) | Swap `xclip -selection clipboard` for `wl-copy`; Mango also needs `exec_once=wl-paste --watch cliphist store` so history gets recorded |
-| `wlogout/.config/wlogout/layout` | "Logout" runs `hyprctl dispatch exit` (Hyprland only) | Use Mango's quit command |
-| `mango/.config/mango/cli/night-light` | Uses gammastep; the agreed tool is wlsunset | Port when building the SwayNC panel |
-| `waybar/.config/waybar/modules.jsonc` | Media module is the `mpd` one; the agreed one is MPRIS (left prev, middle play/pause, right next) | Change when building the Waybar minimal layout |
+Kept here so the install script can copy the list. Everything is in the
+official Arch repos unless marked AUR.
+
+- Desktop: `mangowc` (AUR), `waybar`, `swaync`, `rofi` (Wayland-capable;
+  rofi 2.0 or newer), `kitty`, `hyprlock`, `hypridle`, `wlogout` (AUR),
+  `xdg-desktop-portal-wlr`, `libnotify` (`notify-send`).
+- Theme (from the theme task): `adw-gtk-theme`, `qt6ct`,
+  `ttf-jetbrains-mono-nerd`, `papirus-icon-theme`, `papirus-folders` (AUR),
+  `bibata-cursor-theme` (AUR).
+- Wayland tools (this task): `grim`, `slurp`, `wf-recorder`, `wl-clipboard`
+  (`wl-copy`, `wl-paste`), `cliphist`, `wlsunset`, `playerctl`,
+  `mpd-mpris` (AUR, lets the Waybar music module see mpd), `networkmanager`
+  (`nmcli`), `bluez-utils` (`bluetoothctl`), `bc` (the Bluetooth script uses
+  it), `rsync`, `pipewire-pulse` (`pactl`, used by the recorder).
+- Music: `mpd`, `rmpc`.
+- Install: `stow`.
+- No longer needed (X11 or replaced): `xclip`, `slop`, `xorg-xdpyinfo`,
+  `gammastep`, `mpc`.
+
+The AUR marks are from memory and should be checked when the install script
+is written.
+
+### Wayland tools: still to check live
+
+Nothing below has been run on the real desktop. The automatic test only
+proves each script calls the right programs with the right options.
+
+- Recorder (Super+R): does wf-recorder record the region, the full screen and
+  each sound choice? "Mic + PC Audio" builds a temporary PipeWire mix
+  (`module-null-sink` + two `module-loopback`); check both sounds are heard
+  and that pressing Super+R again removes the mix.
+- Screenshot (Super+Shift+S or Print): copy and save, region and full screen.
+- Clipboard (Super+Shift+V): history fills up as you copy, picking an entry
+  pastes it, images too, and "Clear" empties it.
+- Wi-Fi menu (Super+W): connect to a saved network, a new one with a
+  password, an open one; disconnect and forget; Wi-Fi on/off.
+- Night light (Waybar button, Super+Shift+N, SwayNC panel): wlsunset is run
+  with a fixed temperature (`-t T -T T+1 -S 06:00 -s 18:00`). Check it
+  really stays at that warmth all day, that stopping it puts colours back,
+  that the SwayNC slider works, and that it comes back on after logging in.
+- Caffeine (Waybar button, Super+Shift+C): stopping hypridle should stop the
+  automatic lock; the button turns accent-coloured while on.
+- Waybar music module: shows rmpc's song (needs `mpd-mpris` running, started
+  from `launch.conf`) and other players; left = previous, middle =
+  play/pause, right = next.
+- wlogout "Logout" runs `mmsg dispatch quit`.
+- Mango keybinds: `bind=NONE,Print,...` and `$HOME` in `spawn` commands are
+  taken from Mango's own docs, not seen working here.
+- music-sync: set `usb_mount` at the top of `~/.local/bin/music-sync` to
+  where the stick really mounts (`/run/media/<you>/<stick name>` when the
+  file manager mounts it), then try `music-sync --dry-run` first.
 
 ### Theme: still to check live
 
@@ -265,8 +311,12 @@ Nothing below has been seen on a real screen yet.
 - **btop:** there is no btop config in the old repo, so btop runs with its
   defaults until one is added.
 - **Wayland-only Hyprland files:** only `hypridle.conf`, `hyprlock.conf` and
-  the two scripts hyprlock uses were taken. Mango does not start hypridle yet;
-  add `exec_once=hypridle` when the lock/idle task comes up.
+  the two scripts hyprlock uses were taken. Mango now starts hypridle
+  (`launch.conf`, added with the caffeine toggle).
+- **rofi-bluetooth.sh** was not changed. It is a third-party script and has
+  two old shellcheck warnings; it works the same on Wayland.
+- **The music module's right click** used to open rmpc. It now means "next"
+  as agreed, so rmpc is opened from the launcher or a terminal.
 
 ## 7. Testing rule
 
@@ -350,6 +400,49 @@ live, and what is left.
   removed at his request.) Section 9 has the per-app table. The test (424
   checks, passing; shellcheck clean) now also fails if `theme` ever touches
   gsettings, D-Bus or qt6ct.conf. None of the reloads has been seen live.
+- **2026-12-02:** Wayland tool scripts and ports.
+  Ported: the recorder (`rofi-record.sh`: ffmpeg x11grab + slop became
+  wf-recorder + slurp; same two menus; "Mic + PC Audio" now mixes the two
+  through a temporary PipeWire mix, because wf-recorder takes one sound
+  source; this also fixes an old bug where that choice was caught by the
+  "PC Audio" test and recorded PC sound only), the clipboard menu (`xclip`
+  became `wl-copy`; Mango starts `wl-paste --watch cliphist store`), wlogout's
+  logout (`hyprctl dispatch exit` became `mmsg dispatch quit`), night light
+  (`mango/cli/night-light`: gammastep became wlsunset, plus `toggle` with no
+  word, `restore` at login and `waybar` output; the SwayNC button and slider
+  call it the same way as before) and the Waybar music module (`mpd` became
+  `mpris`: left previous, middle play/pause, right next, via playerctl).
+  Added: `rofi-screenshot.sh` (grim + slurp; region or full screen, copy or
+  save to `~/Pictures/Screenshots`), `rofi-wifi.sh` (nmcli, in the Bluetooth
+  script's style), `mango/cli/caffeine` (stops/starts hypridle), Waybar
+  buttons for night light and caffeine (accent colour while on, colours from
+  the theme's `colors.css`), and `music-sync` (`~/.local/bin`, rsync with
+  `--delete`; the stick's path is a variable at the top, and it refuses to
+  run unless the stick is actually mounted, so `--delete` can never empty a
+  plain folder). Mango now also starts hypridle, night-light restore and
+  mpd-mpris (`launch.conf`). All keys now live in `keybinds.conf`, as section
+  2 says; the three app keys moved there from `launch.conf`.
+  New keys: Super+Shift+S or Print screenshot, Super+R record (again to
+  stop), Super+Shift+V clipboard, Super+W Wi-Fi, Super+B Bluetooth,
+  Super+Shift+N night light, Super+Shift+C caffeine.
+  Why wlsunset gets a fixed temperature: wlsunset is built to follow the sun,
+  but the agreed behaviour is a plain on/off with a slider. Giving it the
+  same temperature for day and night (it insists the two differ, hence
+  T and T+1) turns it into exactly that, with no extra tool.
+  Checked by Claude: `bash tests/scripts-test.sh` passes (87 checks). It runs
+  every script against a throwaway home folder with fake rofi, grim, slurp,
+  wf-recorder, pactl, nmcli, cliphist, wlsunset, hypridle, rsync and so on,
+  and checks the commands each one would run; it also checks no X11 tool or
+  gammastep/hyprctl is left, modules.jsonc parses with the agreed mpris
+  clicks, the Waybar signals match the scripts, every script a keybind
+  points at exists, no key is bound twice, and the new files hold no fixed
+  colours. Putting `xclip` back into the clipboard script made it fail, as it
+  should. shellcheck is clean on every new or changed script.
+  `bash tests/theme-test.sh` still passes.
+  Verified live by David: nothing yet. See "Wayland tools: still to check
+  live" in section 6.
+  Left: the live checks, the package list for the install script (section
+  6), and setting `usb_mount` in `music-sync`.
 
 ## 9. Where things live
 
@@ -367,15 +460,16 @@ stay out of the repo.
 | | `config.d/colors.conf` | Window colours. **Not in the repo:** written by `theme` | generated |
 | | `config.d/env.conf` | Environment variables for apps (tells Qt apps to use qt6ct) | new |
 | | `config.d/layout.conf` | Five workspaces, dwindle tiling | |
-| | `config.d/keybinds.conf` | Window and workspace keys | |
-| | `config.d/launch.conf` | Starts SwayNC and Waybar at login; Super+Space rofi, Super+Q kitty, Super+N panel | rebuilt from the old template |
+| | `config.d/keybinds.conf` | Every key: windows, workspaces, apps, rofi menus, toggles | |
+| | `config.d/launch.conf` | What starts at login: SwayNC, Waybar, the clipboard watcher, hypridle, night-light restore, mpd-mpris | rebuilt from the old template |
 | | `scripts/weather-tui.sh` | Weather window opened by clicking the Waybar weather module | |
-| | `cli/night-light` | Night-light on/off and temperature, used by the SwayNC panel | |
+| | `cli/night-light` | Night light on/off and temperature (runs wlsunset), used by the Waybar button, Super+Shift+N and the SwayNC panel | gammastep version ported 2026-12-02 |
+| | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button and Super+Shift+C | new |
 | `waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
 | | `modules.jsonc` | What every module shows and where it sits (shared by all layouts) | |
 | | `minimal/config.jsonc`, `minimal/style.css` | The minimal layout's size and look | |
 | `swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel | `archive/old-design` |
-| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the Bluetooth, clipboard and recorder scripts | old `dotfiles` repo |
+| `rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `clipboard-menu.sh`, `rofi-record.sh`, `rofi-screenshot.sh` (new) | old `dotfiles` repo |
 | `kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
 | `starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
 | `ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
@@ -389,7 +483,7 @@ stay out of the repo.
 | `portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini` | GTK theme (adw-gtk3-dark), icons, cursor, font | new |
 | `qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `bin/` | `~/.local/bin/theme` | The theme switcher script | new |
+| `bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync` | The theme switcher, and the copy-music-to-USB script (edit `usb_mount` at its top) | new |
 | `walls/` | `~/Pictures/Walls/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
 
 Not stowed:
@@ -406,15 +500,33 @@ Not stowed:
   how an app is coloured, edit its template, then run `theme <name>`.
 - `tests/theme-test.sh`: checks the `theme` script against a throwaway home
   folder. Run it with `bash tests/theme-test.sh`.
+- `tests/scripts-test.sh`: checks the Wayland tool scripts with fake
+  programs, plus the keybinds and Waybar entries that call them. Run it with
+  `bash tests/scripts-test.sh`.
 - `PROJECT_CONTEXT.md` (this file) and `.gitignore`.
 
 How the pieces talk to each other:
 
-- Mango starts **SwayNC** and **Waybar** (`launch.conf`).
+- Mango starts **SwayNC**, **Waybar**, the clipboard watcher
+  (`wl-paste --watch cliphist store`: every copy goes into cliphist's
+  history), **hypridle**, `night-light restore` and **mpd-mpris**
+  (`launch.conf`).
 - **Waybar** buttons open other things: weather opens `weather-tui.sh` in
-  kitty, power opens **wlogout**, the music module talks to **mpd**, network
-  and Bluetooth open their settings apps.
-- The **SwayNC** night-light button and slider run `mango/cli/night-light`.
+  kitty, power opens **wlogout**, network and Bluetooth open their settings
+  apps. The night-light and caffeine buttons run `mango/cli/night-light` and
+  `mango/cli/caffeine`; after a change those scripts send Waybar a signal
+  (RTMIN+8 and RTMIN+9) so the button redraws at once.
+- The **music module** uses MPRIS, the standard way Linux players announce
+  what they play. Any player shows up (Spotify, a browser); mpd does not speak
+  MPRIS itself, so **mpd-mpris** translates for it. Clicks run `playerctl`.
+- The **SwayNC** night-light button and slider run `mango/cli/night-light`,
+  which starts or stops **wlsunset** (the program that warms the colours).
+- **Caffeine** works by stopping hypridle (nothing then locks the screen by
+  itself) and starting it again when switched off.
+- The **rofi menus** are opened by keys in `keybinds.conf`. The recorder
+  runs **wf-recorder**, screenshots use **grim**, both use **slurp** to drag a
+  region; the clipboard menu reads **cliphist** and copies with **wl-copy**;
+  the Wi-Fi menu talks to NetworkManager with **nmcli**.
 - **wlogout**'s lock button runs **hyprlock**; **hypridle** also runs it after
   5 minutes (once Mango starts hypridle).
 - **rmpc** is a front end for **mpd**; both read `~/Music`.

@@ -5,13 +5,15 @@
     "tray"
   ],
   "modules-center": [
-    "mpd"
+    "mpris"
   ],
   "modules-right": [
     "network",
     "bluetooth",
     "wireplumber",
     "temperature",
+    "custom/night-light",
+    "custom/caffeine",
     "clock",
     "custom/power"
   ],
@@ -24,24 +26,34 @@
   "mango/layout": {
     "format": "{symbol}"
   },
-  "mpd": {
-    "server": "127.0.0.1",
-    "port": 6600,
-    "format": "󰐊 {artist} — {title}",
-    "format-paused": "󰏤 {artist} — {title}",
+  "mpris": {
+    "format": "{status_icon} {artist} — {title}",
     "format-stopped": "",
-    "format-disconnected": "",
+    "status-icons": {
+      "playing": "󰐊",
+      "paused": "󰏤"
+    },
     "artist-len": 24,
     "title-len": 36,
     "max-length": 64,
-    "interval": 5,
-    "playing-interval": 2000,
-    "tooltip": true,
-    "tooltip-format": "{artist}\n{albumArtist}\n{album} ({date})\n{title}\n{elapsedTime}/{totalTime}\n{uri}",
-    "on-click": "mpc toggle",
-    "on-click-right": "kitty -e rmpc",
-    "on-scroll-up": "mpc next",
-    "on-scroll-down": "mpc prev"
+    "tooltip-format": "{player}: {artist} — {title}\n{album}",
+    "on-click": "playerctl previous",
+    "on-click-middle": "playerctl play-pause",
+    "on-click-right": "playerctl next"
+  },
+  "custom/night-light": {
+    "exec": "~/.config/mango/cli/night-light waybar",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 8,
+    "on-click": "~/.config/mango/cli/night-light toggle"
+  },
+  "custom/caffeine": {
+    "exec": "~/.config/mango/cli/caffeine waybar",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/mango/cli/caffeine toggle"
   },
   "network": {
     "format-wifi": "󰤨",

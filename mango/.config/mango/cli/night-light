@@ -1,4 +1,18 @@
 #!/usr/bin/env bash
+# night-light: warm the screen colours with wlsunset.
+#
+#   night-light toggle           flip on/off (the Waybar button)
+#   night-light toggle true|false  switch on or off (the SwayNC button)
+#   night-light set 3500         switch on at 3500 K (the SwayNC slider)
+#   night-light get              print the saved temperature
+#   night-light status           print true or false
+#   night-light restore          at login: switch on again if it was on
+#   night-light waybar           one line of JSON for the Waybar button
+#
+# wlsunset normally follows the sun. Here it is given a fixed temperature
+# (night = T, day = T+1, so every hour looks the same) and simply runs while
+# night light is on. Stopping wlsunset puts the normal colours back.
+# On/off and the temperature are remembered in night-light.state.
 set -euo pipefail
 
 readonly default_temperature=3500
@@ -6,14 +20,11 @@ readonly min_temperature=2500
 readonly max_temperature=6500
 readonly config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango/cli"
 readonly state_file="$config_dir/night-light.state"
+readonly waybar_signal=8 # matches "signal" in waybar/modules.jsonc
 
 fail() {
   printf 'night-light: %s\n' "$1" >&2
   exit 1
-}
-
-require_gammastep() {
-  command -v gammastep >/dev/null 2>&1 || fail "gammastep is required (install the Arch Extra package gammastep)"
 }
 
 read_state() {
@@ -44,50 +55,56 @@ write_state() {
     rm -f -- "$temporary"
     fail "cannot replace $state_file"
   fi
+  # Ask Waybar to redraw the button.
+  pkill -RTMIN+"$waybar_signal" -x waybar 2>/dev/null || true
 }
 
-apply_temperature() {
+turn_on() {
   local temperature=$1
-  require_gammastep
-  gammastep -m wayland -P -O "$temperature" || fail "gammastep failed to apply ${temperature}K"
+  command -v wlsunset >/dev/null 2>&1 || fail "wlsunset is not installed (pacman -S wlsunset)"
+  pkill -x wlsunset 2>/dev/null || true
+  setsid -f wlsunset -t "$temperature" -T "$((temperature + 1))" -S 06:00 -s 18:00 >/dev/null 2>&1
+  write_state true "$temperature"
 }
 
-reset_gamma() {
-  require_gammastep
-  gammastep -m wayland -x || fail "gammastep failed to reset the gamma ramp"
+turn_off() {
+  pkill -x wlsunset 2>/dev/null || true
+  write_state false "$1"
 }
+
+read -r enabled temperature <<< "$(read_state)"
 
 case ${1:-} in
   status)
-    state=$(read_state)
-    read -r enabled _ <<< "$state"
     printf '%s\n' "$enabled"
     ;;
   get)
-    state=$(read_state)
-    read -r _ temperature <<< "$state"
     printf '%s\n' "$temperature"
     ;;
   set)
     [[ $# == 2 && $2 =~ ^[0-9]+$ ]] || fail "usage: night-light set TEMPERATURE_K"
-    temperature=$2
-    (( temperature >= min_temperature && temperature <= max_temperature )) || fail "temperature must be between $min_temperature and $max_temperature K"
-    apply_temperature "$temperature"
-    write_state true "$temperature"
+    (( $2 >= min_temperature && $2 <= max_temperature )) || fail "temperature must be between $min_temperature and $max_temperature K"
+    turn_on "$2"
     ;;
   toggle)
-    [[ $# == 2 && ($2 == true || $2 == false) ]] || fail "usage: night-light toggle true|false"
-    state=$(read_state)
-    read -r _ temperature <<< "$state"
-    if [[ $2 == true ]]; then
-      apply_temperature "$temperature"
-      write_state true "$temperature"
+    want=${2:-}
+    if [[ -z $want ]]; then
+      if [[ $enabled == true ]]; then want=false; else want=true; fi
+    fi
+    [[ $want == true || $want == false ]] || fail "usage: night-light toggle [true|false]"
+    if [[ $want == true ]]; then turn_on "$temperature"; else turn_off "$temperature"; fi
+    ;;
+  restore)
+    if [[ $enabled == true ]]; then turn_on "$temperature"; fi
+    ;;
+  waybar)
+    if [[ $enabled == true ]]; then
+      printf '{"text":"󰖔","class":"on","tooltip":"Night light on (%sK)"}\n' "$temperature"
     else
-      reset_gamma
-      write_state false "$temperature"
+      printf '{"text":"󰖨","class":"off","tooltip":"Night light off"}\n'
     fi
     ;;
   *)
-    fail "usage: night-light {status|get|set TEMPERATURE_K|toggle true|false}"
+    fail "usage: night-light {status|get|set TEMPERATURE_K|toggle [true|false]|restore|waybar}"
     ;;
 esac
