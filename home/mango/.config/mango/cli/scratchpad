@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# One key (Super+minus) to tuck a window away and get it back.
+# If a window is already tucked away (minimised), bring it back; otherwise
+# tuck away the focused one. Mango keeps minimised windows off-screen until
+# they are restored.
+
+if mmsg get all-clients | grep -q '"is_minimized":true'; then
+    mmsg dispatch restore_minimized
+else
+    mmsg dispatch minimized
+fi

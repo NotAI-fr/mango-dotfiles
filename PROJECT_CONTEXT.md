@@ -986,6 +986,17 @@ live, and what is left.
   package itself needs his password (`sudo pacman -S otf-firamono-nerd`).
   Material You: David says it is good but needs a few fixes, to go over with
   him later (not listed yet).
+  Key table answered by David: keep Super+Shift+F floating, Super+P
+  recording, Super+arrows focus with Shift to move, caffeine on
+  Super+Shift+C; Wi-Fi only in the SwayNC panel; drop brightness, Super+D,
+  Super+A, Super+Shift+E. Added: Super+Alt+Left/Right/Space previous/next/
+  play-pause (playerctl); the keyboard's volume keys (up to 150%, wpctl) and
+  media keys; Super+X calculator (`rofi-calc`, added to the packages);
+  Super+minus, one key that hides the focused window and brings it back
+  (`mango/cli/scratchpad`: restores a minimised window if there is one,
+  otherwise minimises the focused one; Mango has no single built-in toggle
+  for this). Reloaded live; tests: scripts 151, install 94, theme 579.
+  Verified live by David: not yet (these keys).
 
 ## 9. Where things live
 
@@ -1010,6 +1021,7 @@ stay out of the repo.
 | | `cli/caffeine` | Stops/starts hypridle so the screen does not lock; Waybar button, Super+Shift+C and the SwayNC panel | new |
 | | `cli/screenshot` | Screenshot of a dragged area, saved to `~/Pictures/Screenshots` and copied (Super+S and the SwayNC button) | new 2026-12-02 |
 | | `cli/reload` | Super+Shift+R: reloads Mango, restarts Waybar (through `bar-layout`), reloads SwayNC's config and style | new 2026-12-02 |
+| | `cli/scratchpad` | Super+minus: hides the focused window, or brings a hidden one back | new 2026-12-02 |
 | `home/waybar/` | `~/.config/waybar/` | The top bar | `archive/old-design` |
 | | `modules.jsonc` | What every module shows and what clicking it does (shared by all layouts; no placement) | |
 | | `layouts/minimal/config.jsonc` | Where the minimal layout puts each module | modelled on the old Polybar |
