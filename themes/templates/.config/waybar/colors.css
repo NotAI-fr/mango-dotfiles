@@ -4,6 +4,7 @@
 @define-color surface_container {{colors.surface_container.default.hex}};
 @define-color on_surface {{colors.on_surface.default.hex}};
 @define-color on_surface_variant {{colors.on_surface_variant.default.hex}};
+@define-color outline {{colors.outline.default.hex}};
 @define-color outline_variant {{colors.outline_variant.default.hex}};
 @define-color primary {{colors.primary.default.hex}};
 @define-color secondary {{colors.secondary.default.hex}};

@@ -20,7 +20,7 @@
 /* The bar: 75% opaque like the Polybar one, thin line underneath. */
 window#waybar {
     background-color: alpha(@surface, 0.75);
-    border-bottom: 1px solid @outline_variant;
+    border-bottom: 2px solid @outline; /* outline, not outline_variant: visible on every theme */
     color: @on_surface;
 }
 
@@ -51,9 +51,9 @@ window#waybar {
 #clock,
 #tray {
     padding: 0 11px;
-    margin: 9px 0; /* leaves a line about 22px tall, like Polybar's "|" */
+    margin: 8px 0; /* leaves a line about 20px tall, like Polybar's "|" */
     /* The "|" line: 2px, in the theme's accent so it shows on every theme. */
-    border-left: 2px solid alpha(@primary, 0.6);
+    border-left: 2px solid alpha(@primary, 0.9);
     color: @on_surface;
 }
 
@@ -75,15 +75,18 @@ window#waybar {
 /* Workspaces: plain numbers; the active one is bright and underlined. */
 #workspaces {
     margin: 0;
+    border-left: none; /* the leftmost module never gets a "|" line */
     padding-top: 0;
     padding-bottom: 0;
 }
 
+/* Workspaces: bright text when it has windows, dim (outline) when empty,
+ * accent and underlined when active. */
 #workspaces button {
     background: transparent;
     background-image: none;
     box-shadow: none;
-    color: @on_surface_variant;
+    color: @on_surface;
     min-width: 0;
     padding: 0 4px;
 }
@@ -101,6 +104,7 @@ window#waybar {
 
 #workspaces button.empty {
     color: @outline;
+    box-shadow: none;
 }
 
 #workspaces button.urgent {
