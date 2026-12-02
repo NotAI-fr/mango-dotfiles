@@ -66,13 +66,13 @@ window#waybar.floating {
     padding: 0 7px;
 }
 
-#mpd {
+#mpris {
     color: @on_surface;
     font-weight: 500;
     padding: 0 10px;
 }
 
-#mpd.paused {
+#mpris.paused {
     color: @on_surface_variant;
 }
 
@@ -84,6 +84,8 @@ window#waybar.floating {
 #temperature,
 #battery,
 #custom-weather,
+#custom-night-light,
+#custom-caffeine,
 #clock,
 #tray {
     padding: 0 7px;
@@ -96,6 +98,8 @@ window#waybar.floating {
 #temperature,
 #battery,
 #custom-weather,
+#custom-night-light,
+#custom-caffeine,
 #clock,
 #tray {
     border-left: 1px solid @divider;
@@ -160,6 +164,17 @@ window#waybar.floating {
 
 #custom-weather {
     color: @on_surface_variant;
+}
+
+/* Night light and caffeine buttons: accent colour while switched on. */
+#custom-night-light,
+#custom-caffeine {
+    color: @on_surface_variant;
+}
+
+#custom-night-light.on,
+#custom-caffeine.on {
+    color: @primary;
 }
 
 #clock {

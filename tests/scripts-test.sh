@@ -1,0 +1,284 @@
+#!/usr/bin/env bash
+# Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
+# night light, caffeine, music sync) and the files that call them.
+# Run from anywhere:  bash tests/scripts-test.sh
+#
+# Every outside program (rofi, grim, wf-recorder, nmcli, rsync, ...) is
+# replaced by a fake that only writes down how it was called, so nothing on
+# your screen, network or USB stick is touched. Each test then checks the
+# script called the right programs with the right options.
+# Passing here does NOT prove anything works on the live desktop.
+
+set -uo pipefail
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+rofi_dir="$repo/rofi/.config/rofi"
+cli_dir="$repo/mango/.config/mango/cli"
+scripts=(
+    "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh"
+    "$rofi_dir/clipboard-menu.sh" "$rofi_dir/rofi-wifi.sh"
+    "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/bin/.local/bin/music-sync"
+)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passes=0
+failures=0
+check() {
+    local message=$1
+    shift
+    if "$@"; then passes=$((passes + 1)); else failures=$((failures + 1)); echo "FAIL: $message"; fi
+}
+not() { ! "$@"; }
+logged() { grep -qF -- "$1" "$log"; }   # logged "wf-recorder -g"  => some call contained it
+
+# Fakes. Each logs "name args" to $FAKE_LOG.
+#   rofi answers with the next line of $FAKE_ANSWERS.
+#   pgrep succeeds only for names listed in $FAKE_RUNNING.
+#   Fakes listed in $FAKE_FAIL exit 1.
+#   nmcli and pactl print canned output; mountpoint succeeds if $FAKE_MOUNTED=1.
+mkdir -p "$work/fakebin"
+for cmd in rofi slurp grim wl-copy notify-send pgrep pkill pactl wf-recorder setsid \
+    wlsunset hypridle cliphist nmcli mountpoint rsync sleep; do
+    cat >"$work/fakebin/$cmd" <<'EOF'
+#!/usr/bin/env bash
+name=$(basename "$0")
+echo "$name $*" >>"$FAKE_LOG"
+[[ " ${FAKE_FAIL:-} " == *" $name "* ]] && exit 1
+case $name in
+    rofi)
+        cat >/dev/null
+        n=$(( $(cat "$FAKE_LOG.n" 2>/dev/null || echo 0) + 1 ))
+        echo "$n" >"$FAKE_LOG.n"
+        sed -n "${n}p" "$FAKE_ANSWERS"
+        ;;
+    slurp) echo "10,20 300x200" ;;
+    pgrep) [[ " ${FAKE_RUNNING:-} " == *" ${*: -1} "* ]]; exit ;;
+    pactl)
+        case $1 in
+            get-default-source) echo mic0 ;;
+            get-default-sink) echo speakers0 ;;
+            load-module) echo $((RANDOM % 100 + 500)) ;;
+        esac
+        ;;
+    cliphist) [[ $1 == list ]] && printf '1\thello\n2\tworld\n'; [[ $1 == decode ]] && cat ;;
+    wl-copy) cat >/dev/null ;;
+    mountpoint) [[ ${FAKE_MOUNTED:-0} == 1 ]]; exit ;;
+    nmcli)
+        case "$*" in
+            "-t -f WIFI radio") echo "${FAKE_WIFI:-enabled}" ;;
+            "-t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no")
+                printf '*:80:WPA2:Home\n :40:WPA2:Cafe\\:Guest\n :90::Open Net\n :30:WPA2:Home\n :50:WPA2:\n' ;;
+            "-t -f NAME connection show") echo Home ;;
+        esac
+        ;;
+esac
+exit 0
+EOF
+    chmod +x "$work/fakebin/$cmd"
+done
+
+# run <script> [args...] with HOME, answers and fakes set up fresh.
+# Set ANSWERS, RUNNING, MOUNTED, FAIL, WIFI before calling.
+run() {
+    home="$work/home$((++runs))"
+    mkdir -p "$home/Music"
+    log="$home/calls.log"
+    : >"$log"
+    printf '%s\n' "${ANSWERS[@]}" >"$home/answers"
+    HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_RUNTIME_DIR="$home" USER=tester \
+        PATH="$work/fakebin:$PATH" FAKE_LOG="$log" FAKE_ANSWERS="$home/answers" \
+        FAKE_RUNNING="${RUNNING:-}" FAKE_MOUNTED="${MOUNTED:-0}" FAKE_FAIL="${FAIL:-}" \
+        FAKE_WIFI="${WIFI:-enabled}" "$@" >"$home/out" 2>&1 </dev/null
+    # The recorder starts wf-recorder in the background; give it a moment to log.
+    [[ $1 == *rofi-record.sh ]] && sleep 0.3
+    return 0
+}
+runs=0
+
+# 1. shellcheck and executable bits.
+if command -v shellcheck >/dev/null; then
+    check "shellcheck found problems" shellcheck "${scripts[@]}" "$repo/tests/scripts-test.sh"
+else
+    echo "skip: shellcheck not installed"
+fi
+for s in "${scripts[@]}"; do check "$s is not executable" test -x "$s"; done
+
+# 2. No X11-only or replaced tools are left in configs and scripts.
+check "an X11 tool or gammastep is still used" \
+    not grep -rlE 'xclip|x11grab|xdpyinfo|\bslop\b|gammastep|hyprctl' \
+    "$repo/rofi" "$repo/mango" "$repo/waybar" "$repo/wlogout" "$repo/swaync" "$repo/hypr" "$repo/bin"
+
+# 3. Recorder.
+ANSWERS=("󰆏  Select Region" "󰍭  Muted (No Audio)"); RUNNING=""
+run "$rofi_dir/rofi-record.sh"
+check "recorder: region, muted" logged "wf-recorder -g 10,20 300x200 -c libx264"
+check "recorder: muted has no audio" not logged "--audio"
+check "recorder: file in ~/Videos/Recordings" grep -qE "wf-recorder .*-f $home/Videos/Recordings/rec_.*\.mp4" "$log"
+
+ANSWERS=("󰹑  Capture Fullscreen" "󰍬  Microphone Only")
+run "$rofi_dir/rofi-record.sh"
+check "recorder: fullscreen has no -g" not logged "wf-recorder -g"
+check "recorder: mic" logged "wf-recorder --audio=mic0"
+
+ANSWERS=("󰹑  Capture Fullscreen" "󰎆  PC Audio Only")
+run "$rofi_dir/rofi-record.sh"
+check "recorder: PC audio" logged "wf-recorder --audio=speakers0.monitor"
+
+ANSWERS=("󰹑  Capture Fullscreen" "󰋎  Mic + PC Audio")
+run "$rofi_dir/rofi-record.sh"
+check "recorder: mix makes a null sink" logged "pactl load-module module-null-sink sink_name=rec_mix"
+check "recorder: mix loops the mic" logged "module-loopback source=mic0 sink=rec_mix"
+check "recorder: mix loops PC sound" logged "module-loopback source=speakers0.monitor sink=rec_mix"
+check "recorder: mix records rec_mix" logged "wf-recorder --audio=rec_mix.monitor"
+check "recorder: mix ids saved" test "$(wc -l <"$home/rofi-record-mix")" -eq 3
+mixhome=$home
+
+# Stop: second press while wf-recorder runs. Reuse the home with the mix file.
+home=$mixhome log="$home/calls.log"; : >"$log"
+HOME="$home" XDG_RUNTIME_DIR="$home" PATH="$work/fakebin:$PATH" FAKE_LOG="$log" \
+    FAKE_RUNNING="wf-recorder" "$rofi_dir/rofi-record.sh" >/dev/null 2>&1
+check "recorder: stop sends INT" logged "pkill -INT -x wf-recorder"
+check "recorder: stop removes the mix" test "$(grep -c 'pactl unload-module' "$log")" -eq 3
+check "recorder: stop deletes the id file" not test -e "$home/rofi-record-mix"
+check "recorder: stop opens no menu" not logged "rofi"
+
+ANSWERS=("")
+run "$rofi_dir/rofi-record.sh"
+check "recorder: Escape records nothing" not grep -q "^wf-recorder" "$log"
+
+# 4. Screenshot.
+ANSWERS=("󰆏  Region → Copy")
+run "$rofi_dir/rofi-screenshot.sh"
+check "screenshot: region copy" logged "grim -g 10,20 300x200 -"
+check "screenshot: copies a PNG" logged "wl-copy --type image/png"
+ANSWERS=("󰹑  Fullscreen → Save")
+run "$rofi_dir/rofi-screenshot.sh"
+check "screenshot: full save" grep -qE "^grim $home/Pictures/Screenshots/shot_.*\.png$" "$log"
+check "screenshot: save folder made" test -d "$home/Pictures/Screenshots"
+check "screenshot: save does not copy" not logged "wl-copy"
+ANSWERS=("")
+run "$rofi_dir/rofi-screenshot.sh"
+check "screenshot: Escape takes nothing" not logged "grim"
+
+# 5. Clipboard.
+ANSWERS=($'2\tworld')
+run "$rofi_dir/clipboard-menu.sh"
+check "clipboard: decodes the pick" logged "cliphist decode"
+check "clipboard: copies with wl-copy" logged "wl-copy"
+ANSWERS=($'CLEAR\t Clear clipboard history')
+run "$rofi_dir/clipboard-menu.sh"
+check "clipboard: clear wipes" logged "cliphist wipe"
+check "clipboard: clear copies nothing" not logged "wl-copy"
+
+# 6. Wi-Fi. The fake list has Home (connected, saved), "Cafe:Guest", an open
+# network, a duplicate Home and a hidden (nameless) network.
+ANSWERS=("Exit")
+run "$rofi_dir/rofi-wifi.sh"
+menu_calls=$(grep -c '^rofi' "$log")
+check "wifi: one menu opened" test "$menu_calls" -eq 1
+ANSWERS=("󰤢  Cafe:Guest 󰌾" "secret")
+run "$rofi_dir/rofi-wifi.sh"
+check "wifi: asks for a password" logged "rofi -dmenu -password -p Password for Cafe:Guest"
+check "wifi: connects with it (colon unescaped)" logged "nmcli device wifi connect Cafe:Guest password secret"
+ANSWERS=("󰤨  Open Net")
+run "$rofi_dir/rofi-wifi.sh"
+check "wifi: open network, no password" logged "nmcli device wifi connect Open Net"
+check "wifi: open network asks nothing" not logged "-password"
+ANSWERS=("󰤨  Home 󰌾  " "Disconnect")
+run "$rofi_dir/rofi-wifi.sh"
+check "wifi: connected network can be disconnected" logged "nmcli connection down id Home"
+ANSWERS=("Wi-Fi: on" "Exit")
+run "$rofi_dir/rofi-wifi.sh"
+check "wifi: power off" logged "nmcli radio wifi off"
+WIFI=disabled ANSWERS=("Exit")
+run "$rofi_dir/rofi-wifi.sh"
+check "wifi: off shows no networks" not logged "device wifi list"
+WIFI=enabled
+
+# 7. Night light.
+nl="$cli_dir/night-light"
+ANSWERS=()
+run "$nl" status
+check "night-light: off by default" grep -qx false "$home/out"
+run "$nl" toggle
+check "night-light: toggle starts wlsunset at 3500" logged "setsid -f wlsunset -t 3500 -T 3501"
+check "night-light: toggle saves on" grep -qx "true 3500" "$home/.config/mango/cli/night-light.state"
+check "night-light: toggle redraws Waybar" logged "pkill -RTMIN+8 -x waybar"
+nlhome=$home
+nl_again() { HOME="$nlhome" XDG_CONFIG_HOME="$nlhome/.config" PATH="$work/fakebin:$PATH" FAKE_LOG="$nlhome/calls.log" "$nl" "$@" 2>/dev/null; }
+check "night-light: waybar shows on" eval 'nl_again waybar | grep -q "\"class\":\"on\""'
+nl_again set 4200 >/dev/null 2>&1
+check "night-light: set restarts at 4200" logged "setsid -f wlsunset -t 4200 -T 4201"
+check "night-light: get" test "$(nl_again get)" = 4200
+: >"$nlhome/calls.log"; nl_again toggle >/dev/null 2>&1
+check "night-light: toggle again stops wlsunset" logged "pkill -x wlsunset"
+check "night-light: and starts nothing" not logged "setsid"
+check "night-light: keeps the temperature" grep -qx "false 4200" "$nlhome/.config/mango/cli/night-light.state"
+: >"$nlhome/calls.log"; nl_again restore
+check "night-light: restore does nothing when off" not logged "setsid"
+nl_again toggle true >/dev/null 2>&1; : >"$nlhome/calls.log"; nl_again restore
+check "night-light: restore switches on" logged "setsid -f wlsunset -t 4200"
+nl_again toggle false
+check "night-light: SwayNC false" grep -qx "false 4200" "$nlhome/.config/mango/cli/night-light.state"
+check "night-light: too cold refused" not nl_again set 1000
+check "night-light: bad word refused" not nl_again toggle maybe
+
+# 8. Caffeine.
+cf="$cli_dir/caffeine"
+RUNNING="hypridle"
+run "$cf" toggle
+check "caffeine: on stops hypridle" logged "pkill -x hypridle"
+check "caffeine: redraws Waybar" logged "pkill -RTMIN+9 -x waybar"
+RUNNING=""
+run "$cf" toggle
+check "caffeine: off starts hypridle" logged "setsid -f hypridle"
+run "$cf" waybar
+check "caffeine: waybar on when hypridle is not running" grep -q '"class":"on"' "$home/out"
+RUNNING="hypridle"
+run "$cf" status
+check "caffeine: status off when hypridle runs" grep -qx off "$home/out"
+RUNNING=""
+
+# 9. Music sync.
+ms="$repo/bin/.local/bin/music-sync"
+MOUNTED=0
+run "$ms"
+check "music-sync: refuses without a stick" not logged "rsync"
+check "music-sync: says why" grep -q "no USB stick mounted at /run/media/tester/USB" "$home/out"
+MOUNTED=1
+run "$ms" --dry-run
+check "music-sync: dry run" logged "--dry-run"
+check "music-sync: mirrors with --delete" grep -qE "^rsync -rt --modify-window=1 --delete .*$home/Music/ /run/media/tester/USB/Music/$" "$log"
+MOUNTED=0
+
+# 10. Config files that call the scripts.
+modules="$repo/waybar/.config/waybar/modules.jsonc"
+if command -v jq >/dev/null; then
+    check "modules.jsonc is not valid JSON" jq -e . "$modules" >/dev/null
+    check "media module is mpris, centred" eval "jq -e '.\"modules-center\" == [\"mpris\"]' '$modules' >/dev/null"
+    check "mpris left = previous" eval "jq -e '.mpris.\"on-click\" == \"playerctl previous\"' '$modules' >/dev/null"
+    check "mpris middle = play/pause" eval "jq -e '.mpris.\"on-click-middle\" == \"playerctl play-pause\"' '$modules' >/dev/null"
+    check "mpris right = next" eval "jq -e '.mpris.\"on-click-right\" == \"playerctl next\"' '$modules' >/dev/null"
+    check "night-light signal matches the script" eval "jq -e '.\"custom/night-light\".signal == 8' '$modules' >/dev/null"
+    check "caffeine signal matches the script" eval "jq -e '.\"custom/caffeine\".signal == 9' '$modules' >/dev/null"
+else
+    echo "skip: jq not installed"
+fi
+check "wlogout logout uses Mango's quit" grep -q '"mmsg dispatch quit"' "$repo/wlogout/.config/wlogout/layout"
+launch="$repo/mango/.config/mango/config.d/launch.conf"
+check "Mango starts the clipboard watcher" grep -qx 'exec_once=wl-paste --watch cliphist store' "$launch"
+check "Mango starts hypridle" grep -qx 'exec_once=hypridle' "$launch"
+# Every script a keybind points at exists in the repo.
+keybinds="$repo/mango/.config/mango/config.d/keybinds.conf"
+while read -r path; do
+    rel=${path#\$HOME/}
+    pkg=$(cd "$repo" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
+    check "keybind points at a missing file: $path" test -n "$pkg"
+done < <(grep -hoE "^[^#]*,spawn,[$]HOME/[^ ]+|^exec_once=[$]HOME/[^ ]+" "$keybinds" "$launch" | grep -oE "[$]HOME/[^ ]+" | sort -u)
+check "no keybind is bound twice" eval "[[ -z \$(grep -E '^bind=' '$keybinds' '$launch' | cut -d: -f2- | cut -d, -f1,2 | sort | uniq -d) ]]"
+check "Waybar style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/waybar/.config/waybar/minimal/style.css"
+check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$rofi_dir/rofi-screenshot.sh" "$rofi_dir/rofi-wifi.sh"
+
+echo "$passes passed, $failures failed"
+[[ $failures -eq 0 ]]
