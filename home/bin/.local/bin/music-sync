@@ -22,7 +22,8 @@ fi
 dry=()
 [[ ${1:-} == --dry-run ]] && dry=(--dry-run)
 
-mkdir -p "$usb_music"
+# A dry run changes nothing, not even the folder on the stick.
+((${#dry[@]})) || mkdir -p "$usb_music"
 # -r folders, -t keep dates (so unchanged songs are skipped next time),
 # --modify-window=1 because FAT/exFAT sticks store times to 2 seconds.
 # No -a: USB sticks can't hold Linux owners and permissions.

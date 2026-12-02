@@ -289,9 +289,13 @@ Do these on the current PC, in order, before wiping anything.
 6. **Personal files** to a USB drive or Syncthing: `~/Documents`,
    `~/Pictures`, `~/Music` (if not already on the stick), `~/Downloads`
    anything worth keeping, `~/.ssh` (keys), `~/.gnupg` if you use GPG.
-7. **Syncthing identity** (optional): copy `~/.local/state/syncthing` (or
-   `~/.config/syncthing` on older setups) to keep the same device ID, so other
-   devices don't need re-pairing.
+   (Checked 2026-12-02: `~/.ssh` holds only a `config`, GPG has no private
+   keys.)
+7. **Syncthing identity and the mpdscribble login:** done 2026-12-02 with
+   `secrets-backup`, which wrote `~/secrets-backup/secrets.tar.gz`. Copy that
+   file to the USB stick with the personal files. It holds private keys and
+   the Last.fm password: never commit it (`.gitignore` blocks the usual
+   names). Run `secrets-backup` again if either changes before the wipe.
 8. **Logins:** browser bookmarks/profile (Helium can export bookmarks), and
    make sure Proton Pass, Vesktop and the like are logins you know.
 9. **Security:** the old public `dotfiles` repo holds PlayStation Network
@@ -299,8 +303,9 @@ Do these on the current PC, in order, before wiping anything.
 10. **During the Arch install** (archinstall): profile "minimal", audio
     "pipewire", network "NetworkManager", and a user account with sudo
     (administrator). Then: `git clone https://github.com/NotAI-fr/mango-dotfiles
-    ~/mango-dotfiles`, `cd ~/mango-dotfiles`, `./install.sh`, reboot, log in
-    on tty1. Keep the repo in that folder: your configs link into it.
+    ~/mango-dotfiles`, `cd ~/mango-dotfiles`, then
+    `./install.sh --secrets /path/on/usb/secrets.tar.gz` (copy the file off
+    the stick first, or point at the mounted stick), reboot, log in on tty1. Keep the repo in that folder: your configs link into it.
 
 ### Packages the install script needs
 
@@ -319,7 +324,9 @@ in the official Arch repos unless marked AUR.
   `mpd-mpris` (AUR, lets the Waybar music module see mpd), `networkmanager`
   (`nmcli`), `bluez-utils` (`bluetoothctl`), `bc` (the Bluetooth script uses
   it), `rsync`, `pipewire-pulse` (`pactl`, used by the recorder).
-- Music: `mpd`, `rmpc`.
+- Music: `mpd`, `rmpc`, `mpdscribble` (Last.fm; its login comes from
+  `install.sh --secrets`), `cava` (terminal visualiser). Added 2026-12-02.
+- Material You: `matugen` (colours from the wallpaper). Added 2026-12-02.
 - Install: `stow`.
 - Waybar (this task): `pavucontrol` (volume right click); `wpctl` comes with
   `wireplumber`.
@@ -781,6 +788,36 @@ live, and what is left.
   losslesscut-bin, yt-dlp, uv, python-pipx, docker, lutris, prismlauncher,
   mangohud, proton-vpn-gtk-app, papirus-icon-theme-git. Not checked: nothing
   was run on the live desktop; install.sh was not run.
+- **2026-12-02:** Secrets backup and restore (Claude, on the old PC).
+  David wants Syncthing's identity and his mpdscribble (Last.fm) login carried
+  over by the install, but both are secrets, so they never go in git.
+  `secrets-backup [DIR]` packs exactly six files (Syncthing's `cert.pem`,
+  `key.pem`, `https-cert.pem`, `https-key.pem`, `config.xml`, and
+  `mpdscribble.conf`) into `DIR/secrets.tar.gz` (default `~/secrets-backup`),
+  readable only by David. Syncthing's 27 MB file index is left out; it
+  rebuilds. `install.sh --secrets FILE` puts them back at the start of step 6,
+  before Syncthing starts (so it comes up as the same device): it refuses an
+  archive holding any other path, never overwrites a file already there, and
+  sets the folders to 700 and the files to 600. mpdscribble's user service is
+  turned on only when its config exists. Without `--secrets` it says so and
+  skips. Added `matugen`, `mpdscribble` and `cava` to `packages/pacman.txt`
+  (vesktop was already in `aur.txt`); David doesn't want the other apps from
+  the old-PC lists. Ran the backup on the PC: 6 files in
+  `~/secrets-backup/secrets.tar.gz`, outside the repo.
+  Also fixed: `music-sync --dry-run` created the Music folder on the stick
+  (a dry run now changes nothing); this was also why two music-sync tests
+  failed on the PC. `tests/install-test.sh` now hides a real paru/yay from the
+  script it tests (on the PC it was calling the real paru) and no longer
+  trips on `/usr/sbin/fish`; it ran here with a stow copied into a temporary
+  folder (stow isn't installed on the old PC).
+  Tests: install 93 passed, scripts 141 passed, theme 407 passed, 0 failed.
+  Not checked: a real restore on the new install (does Syncthing show the old
+  device ID, does mpdscribble log in). Noticed, not changed: mpdscribble's
+  config writes its offline journal to `/var/cache/mpdscribble/`, which it
+  can't write to as David's user (the log shows "Permission denied" every 10
+  minutes), so scrobbles made while offline are lost. Fix: point `journal =`
+  at a folder in his home, e.g. `~/.cache/mpdscribble/lastfm.journal` with
+  the full path written out.
 
 ## 9. Where things live
 
@@ -824,7 +861,7 @@ stay out of the repo.
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), and the Waybar layout switcher | new |
+| `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | The theme switcher, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox}/` | Wallpapers (about 200 MB) | old `dotfiles` repo |
 
 Not stowed:

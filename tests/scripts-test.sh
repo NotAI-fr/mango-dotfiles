@@ -19,6 +19,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
+    "$repo/home/bin/.local/bin/secrets-backup"
 )
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

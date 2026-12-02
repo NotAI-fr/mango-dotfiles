@@ -70,6 +70,20 @@ for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep;
     fake "$name" "[[ \$1 == is-enabled ]] && exit 1; $log_line; [[ \$(basename \$0) == pgrep ]] && exit 1; exit 0"
 done
 
+# The real programs, minus any AUR helper installed on this computer: the tests
+# decide whether "paru" exists, and a real paru must never be reached.
+hostbin="$work/hostbin"
+mkdir -p "$hostbin"
+IFS=: read -ra host_path <<<"$PATH"
+for dir in "${host_path[@]}"; do
+    for prog in "$dir"/*; do
+        name=${prog##*/}
+        [[ -x $prog && ! -d $prog && ! -e $hostbin/$name ]] || continue
+        [[ $name == paru || $name == yay ]] && continue
+        ln -s "$prog" "$hostbin/$name"
+    done
+done
+
 # One full run: fresh_home <name>, then installer [--dry-run] with $answer on stdin.
 new_home() {
     home="$work/$1"
@@ -87,7 +101,7 @@ new_home() {
 }
 installer() {
     out="$work/out"
-    echo "${answer:-y}" | HOME="$home" PATH="$fakes:$PATH" TMPDIR="$work" \
+    echo "${answer:-y}" | HOME="$home" PATH="$fakes:$hostbin" TMPDIR="$work" \
         bash "$repo/install.sh" "$@" >"$out" 2>&1
 }
 links_to_repo() { [[ -L $1 && $(readlink -f "$1") == "$repo"/* ]]; }
@@ -145,13 +159,15 @@ check "Bluetooth not enabled" logged "sudo systemctl enable --now bluetooth.serv
 check "NetworkManager not enabled" logged "sudo systemctl enable NetworkManager.service"
 check "NetworkManager started mid-install" not logged "enable --now NetworkManager"
 check "mpd/Syncthing not enabled" logged "systemctl --user enable --now mpd.service syncthing.service"
+check "mpdscribble turned on without its login" not logged "mpdscribble.service"
+check "no-secrets run didn't explain the skip" said "No --secrets file given"
 check "shell not changed to /usr/bin/fish" logged "chsh -s /usr/bin/fish"
 check "the install changed files in the repo" test "$(git -C "$repo" status --porcelain --ignored)" = "$repo_before"
 
 # 4. Re-run after switching theme: keeps the theme, builds nothing again.
 HOME="$home" PATH="$fakes:$PATH" "$home/.local/bin/theme" gruvbox >/dev/null 2>&1
 : >"$FAKE_LOG"
-FAKE_SHELL=$(command -v fish || echo /usr/bin/fish) installer
+FAKE_SHELL=/usr/bin/fish installer # the path install.sh picks (from /etc/shells)
 check "re-run failed: $(tail -5 "$out")" test $? -eq 0
 check "re-run went back to Monochrome" test "$(cat "$home/.config/current-theme")" = gruvbox
 check "re-run built paru again" not logged "makepkg"
@@ -214,6 +230,62 @@ echo rmpc >>"$FAKE_STATE/installed"
 installer --dry-run
 check "missing-only: claimed everything is installed" not said "everything in the list is installed"
 check "missing-only: didn't point at the missing name" said "were not found"
+
+# 10. --secrets: an archive made by the real secrets-backup on a fake old home
+#     is put back with private permissions, before the services start.
+old="$work/old-home"
+mkdir -p "$old/.local/state/syncthing/index-v2" "$old/.config/mpdscribble"
+for f in cert.pem key.pem https-cert.pem https-key.pem config.xml; do
+    echo "old $f" >"$old/.local/state/syncthing/$f"
+done
+echo "big index" >"$old/.local/state/syncthing/index-v2/db"
+echo "password = hunter2" >"$old/.config/mpdscribble/mpdscribble.conf"
+HOME="$old" bash "$repo/home/bin/.local/bin/secrets-backup" "$work/usb" >"$work/backup-out" 2>&1
+check "secrets-backup failed: $(cat "$work/backup-out")" test -f "$work/usb/secrets.tar.gz"
+check "secrets archive is readable by others" test "$(stat -c %a "$work/usb/secrets.tar.gz")" = 600
+check "secrets-backup took Syncthing's index" not grep -q index-v2 <(tar -tzf "$work/usb/secrets.tar.gz")
+
+new_home secrets-dry
+installer --dry-run --secrets "$work/usb/secrets.tar.gz"
+check "secrets dry run failed: $(tail -3 "$out")" test $? -eq 0
+check "secrets dry run wrote files" test ! -e "$home/.local/state/syncthing"
+check "secrets dry run doesn't show the restore" said "would run: tar -xzf"
+check "secrets dry run doesn't show mpdscribble" said "mpdscribble.service"
+
+new_home secrets
+installer --secrets "$work/usb/secrets.tar.gz"
+check "secrets run failed: $(tail -5 "$out")" test $? -eq 0
+check "Syncthing key not restored" test "$(cat "$home/.local/state/syncthing/key.pem" 2>/dev/null)" = "old key.pem"
+check "mpdscribble login not restored" test -f "$home/.config/mpdscribble/mpdscribble.conf"
+check "restored key readable by others" test "$(stat -c %a "$home/.local/state/syncthing/key.pem")" = 600
+check "Syncthing folder readable by others" test "$(stat -c %a "$home/.local/state/syncthing")" = 700
+check "mpdscribble not turned on" logged "systemctl --user enable --now mpdscribble.service"
+# Restored inside step 6, which turns the services on after it.
+step6=$(grep -n "6/7" "$out" | cut -d: -f1)
+restored=$(grep -n "Restoring from" "$out" | cut -d: -f1)
+step7=$(grep -n "7/7" "$out" | cut -d: -f1)
+check "restore not inside step 6" test "${step6:-0}" -lt "${restored:-0}" -a "${restored:-0}" -lt "${step7:-0}"
+
+# Run again after Syncthing made changes: nothing is overwritten.
+echo "changed by syncthing" >"$home/.local/state/syncthing/config.xml"
+installer --secrets "$work/usb/secrets.tar.gz"
+check "secrets re-run overwrote a newer file" test "$(cat "$home/.local/state/syncthing/config.xml")" = "changed by syncthing"
+
+# An archive with anything else in it is refused whole.
+mkdir -p "$work/evil/.config/fish"
+echo "evil" >"$work/evil/.config/fish/config.fish"
+echo "evil" >"$work/evil/.bashrc"
+tar -czf "$work/evil.tar.gz" -C "$work/evil" .config/fish/config.fish .bashrc
+new_home secrets-evil
+installer --secrets "$work/evil.tar.gz"
+check "foreign archive was unpacked" not test -e "$home/.bashrc"
+check "foreign archive not reported" said "Did not restore"
+
+# A missing file stops before anything happens.
+new_home secrets-missing
+installer --secrets "$work/nope.tar.gz"
+check "missing secrets file not refused" test $? -ne 0
+check "missing secrets file still ran things" test ! -s "$FAKE_LOG"
 
 echo "$passes passed, $failures failed"
 ((failures == 0))

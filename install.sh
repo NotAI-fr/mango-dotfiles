@@ -3,6 +3,10 @@
 #
 #   ./install.sh            install everything
 #   ./install.sh --dry-run  only show what would happen; changes nothing
+#   ./install.sh --secrets FILE
+#                           also put back Syncthing's identity and the
+#                           mpdscribble login from FILE, made on the old
+#                           computer by `secrets-backup` (both options mix)
 #
 # Run it as your normal user (not root), from the cloned repo. It asks for
 # your password (sudo) when it installs packages. It is safe to run again:
@@ -17,19 +21,33 @@
 #   3. AUR packages from packages/aur.txt, with paru, after showing the list.
 #   4. Link every config into your home folder with GNU Stow.
 #   5. Colours (`theme`), and the GTK theme, icons, cursor and font.
-#   6. Background services: network, Bluetooth, sound, mpd, Syncthing.
+#   6. Your saved private files (only with --secrets), then the background
+#      services: network, Bluetooth, sound, mpd, Syncthing, mpdscribble.
 #   7. fish as your shell. Logging in on tty1 then starts Mango.
 
 set -euo pipefail
 
 repo=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 
+usage="usage: $0 [--dry-run] [--secrets FILE]"
 dry_run=false
-case ${1:-} in
-    --dry-run) dry_run=true ;;
-    "") ;;
-    *) echo "usage: $0 [--dry-run]" >&2; exit 1 ;;
-esac
+secrets=""
+while (($#)); do
+    case $1 in
+        --dry-run) dry_run=true ;;
+        --secrets)
+            [[ -n ${2:-} ]] || { echo "$usage" >&2; exit 1; }
+            secrets=$(readlink -f "$2")
+            shift
+            ;;
+        *) echo "$usage" >&2; exit 1 ;;
+    esac
+    shift
+done
+if [[ -n $secrets && ! -f $secrets ]]; then
+    echo "No such file: $secrets" >&2
+    exit 1
+fi
 
 not_found=() # package names nobody could find, listed at the end
 notes=()     # warnings, repeated at the end so they aren't missed
@@ -241,7 +259,33 @@ if $first_time; then
 fi
 
 # ---------------------------------------------------------------------------
-step "6/7 Background services"
+step "6/7 Private files and background services"
+
+# Syncthing's identity and the mpdscribble login are secrets, so they are not
+# in the repo. `secrets-backup` packed them on the old computer; put them back
+# before the services start, so Syncthing comes up as the same device instead
+# of making a new identity. Files already here are never overwritten, so this
+# is safe to run again.
+secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.local/state/syncthing/config\.xml|\.config/mpdscribble/mpdscribble\.conf)$'
+if [[ -z $secrets ]]; then
+    info "No --secrets file given: Syncthing starts as a new device and"
+    info "mpdscribble stays off. Run again with --secrets FILE to put them back."
+elif ! listing=$(tar -tzf "$secrets" 2>/dev/null); then
+    warn "Did not restore $secrets: it is not a readable .tar.gz archive."
+elif unexpected=$(grep -Ev "$secret_paths" <<<"$listing"); then
+    # Only the files secrets-backup writes are accepted, so a wrong or
+    # damaged archive can't scatter files around your home folder.
+    warn "Did not restore $secrets: it holds files secrets-backup never writes: $(echo "$unexpected" | head -3 | tr '\n' ' ')"
+else
+    info "Restoring from $secrets:"
+    sed 's/^/      ~\//' <<<"$listing"
+    run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble"
+    run chmod 700 "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble"
+    run tar -xzf "$secrets" -C "$HOME" --skip-old-files --no-same-owner
+    for path in $listing; do
+        run chmod 600 "$HOME/$path"
+    done
+fi
 
 run sudo systemctl enable --now bluetooth.service ||
     warn "Could not turn on Bluetooth."
@@ -262,6 +306,16 @@ run systemctl --user enable pipewire.socket pipewire-pulse.socket wireplumber.se
     warn "Could not turn on the sound services."
 run systemctl --user enable --now mpd.service syncthing.service ||
     warn "Could not turn on mpd and Syncthing."
+
+# mpdscribble sends what you play to Last.fm. It needs the login from the
+# secrets file; without it it would only fail at every login.
+if [[ -f $HOME/.config/mpdscribble/mpdscribble.conf ]] ||
+    { [[ -n $secrets ]] && $dry_run; }; then
+    run systemctl --user enable --now mpdscribble.service ||
+        warn "Could not turn on mpdscribble."
+else
+    info "mpdscribble stays off: no ~/.config/mpdscribble/mpdscribble.conf."
+fi
 
 # ---------------------------------------------------------------------------
 step "7/7 Shell and login"
