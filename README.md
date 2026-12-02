@@ -10,7 +10,7 @@ mango-dotfiles/
 ├── PROJECT_CONTEXT.md   the plan, decisions and progress (source of truth)
 ├── install.sh           sets up a fresh Arch install (try --dry-run first)
 ├── packages/            pacman.txt and aur.txt: what install.sh installs
-├── themes/              palettes (colour lists) + templates (one per app)
+├── themes/              palettes (colour lists), templates (one per app), matugen/
 ├── tests/               test scripts (bash tests/<name>.sh)
 └── home/                one folder per app, linked into ~ by GNU Stow
     ├── mango/       window manager: config.d/ (keys, startup, ...) and cli/
@@ -23,7 +23,7 @@ mango-dotfiles/
     ├── gtk/  qt6ct/  portal/   app look and file dialogs
     ├── rmpc/  mpd/  mpv/   music and video
     ├── ox/  luciole/   editor, file manager
-    ├── bin/         your commands: theme, bar-layout, music-sync
+    ├── bin/         your commands: theme, wallpaper, bar-layout, music-sync
     └── wallpapers/  wallpapers, one folder per theme
 ```
 

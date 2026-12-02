@@ -26,6 +26,7 @@ xdg-user-dirs           # creates ~/Music, ~/Pictures, ~/Downloads ...
 
 # Look
 matugen                 # Material You: makes the colours from the wallpaper
+swaybg                  # draws the wallpaper
 adw-gtk-theme
 qt6ct
 ttf-jetbrains-mono-nerd

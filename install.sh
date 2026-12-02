@@ -230,9 +230,7 @@ step "5/7 Colours, icons, cursor and font"
 # The theme script writes every app's colours file. On a re-run, keep the
 # theme you picked rather than going back to Monochrome.
 theme="$repo/home/bin/.local/bin/theme"
-first_time=true
 if [[ -f $HOME/.config/current-theme ]]; then
-    first_time=false
     run "$theme" "$(<"$HOME/.config/current-theme")"
 else
     run "$theme" monochrome
@@ -251,12 +249,8 @@ gset cursor-size 24
 gset font-name 'JetBrainsMono Nerd Font 10'
 gset monospace-font-name 'JetBrainsMono Nerd Font 10'
 
-# Grey folder icons to match Monochrome. Only the first time, so a later
-# choice of yours isn't undone.
-if $first_time; then
-    run sudo papirus-folders -C grey --theme Papirus-Dark ||
-        warn "papirus-folders failed (is it installed? see step 3)."
-fi
+# Folder icon colours need nothing here: the theme script above sets them
+# (in ~/.local/share/icons, so no password is needed).
 
 # ---------------------------------------------------------------------------
 step "6/7 Private files and background services"

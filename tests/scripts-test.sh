@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
-# night light, caffeine, music sync, bar layout) and the files that call them.
+# night light, caffeine, music sync, bar layout, wallpaper, theme menu) and
+# the files that call them.
 # Run from anywhere:  bash tests/scripts-test.sh
 #
 # Every outside program (rofi, grim, wf-recorder, nmcli, rsync, ...) is
@@ -20,6 +21,7 @@ scripts=(
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
     "$repo/home/bin/.local/bin/secrets-backup"
+    "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -49,7 +51,7 @@ echo "$name $*" >>"$FAKE_LOG"
 [[ " ${FAKE_FAIL:-} " == *" $name "* ]] && exit 1
 case $name in
     rofi)
-        cat >/dev/null
+        cat >"$FAKE_LOG.stdin"
         n=$(( $(cat "$FAKE_LOG.n" 2>/dev/null || echo 0) + 1 ))
         echo "$n" >"$FAKE_LOG.n"
         sed -n "${n}p" "$FAKE_ANSWERS"
@@ -313,6 +315,90 @@ check "bar menu: pick is saved" grep -qx minimal "$blhome/.config/waybar/current
 ANSWERS=("")
 bl_run "$rofi_dir/rofi-bar-layout.sh"
 check "bar menu: Escape changes nothing" not logged "setsid"
+
+# 10b. Wallpaper setter, wallpaper picker and theme menu.
+#      wp_run <home> <script> [args...] runs a script in a prepared home.
+#      A fake `theme` sits next to a copy of `wallpaper` (which calls the
+#      theme script beside it) and in the home's ~/.local/bin for the menus:
+#      it prints $FAKE_THEME for --current, a fixed list for --list, and logs
+#      everything else (failing if $FAKE_THEME_FAIL is set).
+wp_run() {
+    local home=$1
+    shift
+    log="$home/calls.log"
+    : >"$log"; rm -f "$log.n"
+    printf '%s\n' "${ANSWERS[@]}" >"$home/answers"
+    HOME="$home" PATH="$work/fakebin:$PATH" FAKE_LOG="$log" FAKE_ANSWERS="$home/answers" \
+        FAKE_RUNNING="${RUNNING:-}" FAKE_THEME="${THEME:-monochrome}" FAKE_THEME_FAIL="${THEME_FAIL:-}" \
+        WAYLAND_DISPLAY="${WAYLAND-wayland-1}" "$@" >"$home/out" 2>&1 </dev/null
+}
+fake_theme() {
+    cat >"$1" <<'FAKE'
+#!/usr/bin/env bash
+case $1 in
+    --current) echo "$FAKE_THEME" ;;
+    --list) printf 'monochrome\ngruvbox\nmaterial-you\n' ;;
+    *) echo "theme $*" >>"$FAKE_LOG"; [[ -z $FAKE_THEME_FAIL ]] || { echo "matugen is missing" >&2; exit 1; } ;;
+esac
+FAKE
+    chmod +x "$1"
+}
+wp="$work/wpbin/wallpaper"
+mkdir -p "$work/wpbin"
+cp "$repo/home/bin/.local/bin/wallpaper" "$wp"
+fake_theme "$work/wpbin/theme"
+wphome="$work/wphome"
+walls="$wphome/Pictures/Wallpapers"
+mkdir -p "$walls/gruvbox" "$walls/monochrome" "$wphome/.local/bin"
+# a.jpg is a link, like the pictures stow puts there.
+touch "$work/picture.jpg" "$walls/gruvbox/b.png" "$walls/gruvbox/notes.txt" "$walls/monochrome/c.png"
+ln -s "$work/picture.jpg" "$walls/gruvbox/a.jpg"
+saved="$wphome/.config/current-wallpaper"
+
+wp_run "$wphome" "$wp" "$walls/gruvbox/a.jpg"
+check "wallpaper: choice not saved (as the ~/Pictures path, not the link's target)" grep -qx "$walls/gruvbox/a.jpg" "$saved"
+check "wallpaper: swaybg not started" logged "setsid -f swaybg -i $walls/gruvbox/a.jpg -m fill"
+check "wallpaper: re-coloured a fixed theme" not logged "theme "
+THEME=material-you wp_run "$wphome" "$wp" "$walls/gruvbox/b.png"
+check "wallpaper: Material You not re-coloured" logged "theme material-you"
+wp_run "$wphome" "$wp"
+check "wallpaper: login does not show the saved one" logged "swaybg -i $walls/gruvbox/b.png"
+check "wallpaper: --current" eval "wp_run '$wphome' '$wp' --current && grep -qx '$walls/gruvbox/b.png' '$wphome/out'"
+check "wallpaper: a missing file was accepted" not wp_run "$wphome" "$wp" "$walls/nope.png"
+check "wallpaper: a missing file replaced the choice" grep -qx "$walls/gruvbox/b.png" "$saved"
+WAYLAND="" wp_run "$wphome" "$wp" "$walls/gruvbox/a.jpg"
+check "wallpaper: started swaybg outside Mango" not logged "swaybg"
+check "wallpaper: outside Mango the choice is still saved" grep -qx "$walls/gruvbox/a.jpg" "$saved"
+
+# The picker lists only the active theme's pictures, with previews.
+ln -sf "$wp" "$wphome/.local/bin/wallpaper"
+fake_theme "$wphome/.local/bin/theme"
+echo "$walls/gruvbox/b.png" >"$saved"
+ANSWERS=("a.jpg")
+THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: rofi not asked for previews" logged "rofi -dmenu -i -show-icons -p Wallpaper -selected-row 1"
+# (rofi's separators \0 and \x1f shown as | and ^ to compare them)
+check "picker: rows are not name + preview" grep -qxF "a.jpg|icon^$walls/gruvbox/a.jpg" <(tr '\0\037' '|^' <"$log.stdin")
+check "picker: listed another theme's picture" not grep -qa "c.png" "$log.stdin"
+check "picker: listed a file that is not a picture" not grep -qa "notes.txt" "$log.stdin"
+check "picker: pick not set" grep -qx "$walls/gruvbox/a.jpg" "$saved"
+ANSWERS=("")
+THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: Escape changed the wallpaper" grep -qx "$walls/gruvbox/a.jpg" "$saved"
+THEME=catppuccin wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: an empty folder was not reported" logged "notify-send Wallpapers No pictures in $walls/catppuccin"
+
+# The theme menu.
+ANSWERS=("material-you")
+wp_run "$wphome" "$rofi_dir/rofi-theme.sh"
+check "theme menu: does not preselect the active theme" logged "rofi -dmenu -i -p Theme -selected-row 0"
+check "theme menu: pick not applied" logged "theme material-you"
+ANSWERS=("")
+wp_run "$wphome" "$rofi_dir/rofi-theme.sh"
+check "theme menu: Escape changed the theme" not logged "theme "
+ANSWERS=("gruvbox")
+THEME_FAIL=1 wp_run "$wphome" "$rofi_dir/rofi-theme.sh"
+check "theme menu: a failure was not shown" logged "notify-send -u critical Theme matugen is missing"
 
 # 11. Config files that call the scripts.
 # Waybar files are JSONC (JSON with // comments); drop comment lines for jq.
