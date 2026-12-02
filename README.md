@@ -1,0 +1,50 @@
+# Mango dotfiles
+
+David's Arch Linux desktop on the MangoWC compositor: configs, colour themes
+and one install script. `PROJECT_CONTEXT.md` explains every decision and
+where each file ends up.
+
+```
+mango-dotfiles/
+├── README.md            this file
+├── PROJECT_CONTEXT.md   the plan, decisions and progress (source of truth)
+├── install.sh           sets up a fresh Arch install (try --dry-run first)
+├── packages/            pacman.txt and aur.txt: what install.sh installs
+├── themes/              palettes (colour lists) + templates (one per app)
+├── tests/               test scripts (bash tests/<name>.sh)
+└── home/                one folder per app, linked into ~ by GNU Stow
+    ├── mango/       window manager: config.d/ (keys, startup, ...) and cli/
+    ├── waybar/      top bar: modules.jsonc + layouts/<name>/
+    ├── swaync/      notifications + quick-settings panel
+    ├── rofi/        launcher look + every rofi-*.sh menu
+    ├── hypr/        lock screen + idle timer
+    ├── wlogout/     power menu
+    ├── kitty/  fish/  starship/  fastfetch/   terminal and shell
+    ├── gtk/  qt6ct/  portal/   app look and file dialogs
+    ├── rmpc/  mpd/  mpv/   music and video
+    ├── ox/  luciole/   editor, file manager
+    ├── bin/         your commands: theme, bar-layout, music-sync
+    └── wallpapers/  wallpapers, one folder per theme
+```
+
+Inside `home/<app>/` a file sits at the path it gets in your home folder:
+`home/kitty/.config/kitty/kitty.conf` becomes `~/.config/kitty/kitty.conf`,
+a link back into this repo, so editing either edits both.
+
+Where scripts live: commands you type are in `home/bin/`, rofi menus in
+`home/rofi/`, and helpers for one app stay with that app (Mango's in
+`home/mango/.config/mango/cli/`).
+
+## Install
+
+On a fresh minimal Arch install with a sudo user:
+
+```
+git clone https://github.com/NotAI-fr/mango-dotfiles ~/mango-dotfiles
+cd ~/mango-dotfiles
+./install.sh --dry-run   # shows everything, changes nothing
+./install.sh
+```
+
+Then reboot and log in on the first text screen: Mango starts by itself.
+Keep the repo in `~/mango-dotfiles`; your configs link into it.

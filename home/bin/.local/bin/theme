@@ -17,9 +17,9 @@
 
 set -euo pipefail
 
-# The repo is three folders above this script (bin/.local/bin/theme), even when
+# The repo is four folders above this script (home/bin/.local/bin/theme), even when
 # it is run through the ~/.local/bin/theme link that stow makes.
-repo=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
+repo=$(cd "$(dirname "$(readlink -f "$0")")/../../../.." && pwd)
 palettes="$repo/themes/palettes"
 templates="$repo/themes/templates"
 current_file="$HOME/.config/current-theme"
