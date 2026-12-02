@@ -404,6 +404,28 @@ check "picker: rows are not readable name + preview" grep -qxF "a|icon^$walls/gr
 check "picker: listed another theme's picture" not grep -qa "c.png" "$log.stdin"
 check "picker: listed a file that is not a picture" not grep -qa "notes.txt" "$log.stdin"
 check "picker: pick not set" grep -qx "$walls/gruvbox/a.jpg" "$saved"
+check "picker: a picture ffmpeg cannot read has no preview" grep -qaF "icon$(printf '\037')$walls/gruvbox/b.png" "$log.stdin"
+# Previews: a real picture gets a small cached copy, made again only when
+# the picture changes.
+if command -v ffmpeg >/dev/null; then
+    ffmpeg -v error -f lavfi -i color=c=red:s=1600x900 -frames:v 1 "$walls/gruvbox/big.png" </dev/null
+    ANSWERS=("")
+    THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
+    thumb="$wphome/.cache/wallpaper-thumbs/Pictures%Wallpapers%gruvbox%big.png.jpg"
+    check "picker: no cached preview made" test -s "$thumb"
+    check "picker: rofi not shown the preview" grep -qaF "big|icon^$thumb" <(tr '\0\037' '|^' <"$log.stdin")
+    touch -d '2000-01-01' "$thumb"
+    old=$(stat -c %Y "$thumb")
+    THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
+    check "picker: preview not made again for a newer picture" not test "$(stat -c %Y "$thumb")" = "$old"
+    old=$(stat -c %Y "$thumb")
+    sleep 1
+    THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
+    check "picker: preview made again although the picture did not change" test "$(stat -c %Y "$thumb")" = "$old"
+    rm -f "$walls/gruvbox/big.png"
+else
+    echo "skip: ffmpeg not installed (picker previews)"
+fi
 ANSWERS=("")
 THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
 check "picker: Escape changed the wallpaper" grep -qx "$walls/gruvbox/a.jpg" "$saved"
