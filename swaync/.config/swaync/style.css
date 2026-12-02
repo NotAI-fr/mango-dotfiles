@@ -1,0 +1,156 @@
+@import url("colors.css");
+
+* {
+  font-family: "FiraMono Nerd Font", monospace;
+  font-size: 12px;
+}
+
+.notification-window {
+  background: transparent;
+}
+
+.control-center {
+  background: @surface;
+  color: @on_surface;
+  border: 1px solid @outline_variant;
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.notification-row {
+  outline: none;
+  margin: 5px 0;
+}
+
+.notification {
+  background: @surface_container_low;
+  color: @on_surface;
+  border: 1px solid @outline_variant;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.widget-title,
+.widget-label {
+  color: @on_surface_variant;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin: 5px 2px 7px;
+}
+
+.widget-title > label {
+  color: @on_surface;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.widget-title > button,
+.widget-buttons-grid flowboxchild > button {
+  background: @surface_container_high;
+  color: @on_surface;
+  border: 1px solid @outline_variant;
+  border-radius: 8px;
+  padding: 7px 10px;
+  box-shadow: none;
+}
+
+.widget-buttons-grid flowboxchild > button.toggle:checked {
+  background: @primary;
+  color: @on_primary;
+  border-color: @primary;
+}
+
+.widget-title > button:hover,
+.widget-buttons-grid flowboxchild > button:hover {
+  background: @hover;
+}
+
+.widget-dnd switch {
+  background: @surface_container_high;
+  border: 1px solid @outline_variant;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.widget-dnd switch:checked {
+  background: @primary;
+  border-color: @primary;
+}
+
+.widget-dnd switch slider {
+  background: @on_surface;
+  border-radius: 6px;
+}
+
+.widget-dnd switch:checked slider {
+  background: @on_primary;
+}
+
+.widget-slider,
+.widget-volume,
+.widget-dnd {
+  background: @surface_container;
+  color: @on_surface;
+  border-radius: 9px;
+  margin: 4px 0;
+  padding: 9px 11px;
+}
+
+.widget-slider scale trough,
+.widget-volume scale trough {
+  background: @surface_container_high;
+  border-radius: 999px;
+  min-height: 5px;
+}
+
+.widget-slider scale highlight,
+.widget-volume scale highlight {
+  background: @primary;
+  border-radius: 999px;
+}
+
+.widget-slider scale slider,
+.widget-volume scale slider {
+  background: @on_surface;
+  border: 2px solid @primary;
+  min-width: 12px;
+  min-height: 12px;
+  border-radius: 999px;
+}
+
+.notification-content {
+  color: @on_surface;
+}
+
+.notification-content .summary {
+  color: @on_surface;
+  font-weight: 700;
+}
+
+.notification-content .body {
+  color: @on_surface_variant;
+}
+
+.notification.critical {
+  border-color: @error;
+}
+
+.notification.critical .summary {
+  color: @error;
+}
+
+.notification-action button,
+.close-button {
+  background: @surface_container_high;
+  color: @on_surface;
+  border-radius: 7px;
+  border: 1px solid @outline_variant;
+  box-shadow: none;
+}
+
+.notification-action button:hover,
+.close-button:hover {
+  background: @hover;
+}

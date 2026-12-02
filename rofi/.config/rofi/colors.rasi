@@ -1,0 +1,10 @@
+/* Monochrome colours for rofi (copied from the old colorschemes/monochrome/rofi/monochrome.rasi).
+ * The theme switcher will replace this file later. */
+* {
+    background:     #1E1E1EBF;
+    background-alt: #2D2D2D99;
+    foreground:     #FFFFFFFF;
+    selected:       #FFFFFF26;
+    active:         #FFFFFF12;
+    urgent:         #FF555566;
+}
