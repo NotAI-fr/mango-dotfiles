@@ -4,7 +4,8 @@ configuration {
     // Look icons up in Papirus directly instead of searching the fallback
     // themes first (faster to open, and the same icons as everywhere else).
     icon-theme: "Papirus-Dark";
-    drun-display-format: "{name} [<span weight='light' size='small'><i>({generic})</i></span>]";
+    // App names bold, the kind of app ("Web Browser") small and light after it.
+    drun-display-format: "<b>{name}</b> [<span weight='light' size='small'><i>({generic})</i></span>]";
 }
 
 @import "colors.rasi"
