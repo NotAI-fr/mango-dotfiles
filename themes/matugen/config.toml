@@ -1,0 +1,18 @@
+# Matugen settings for the Material You theme. Read by the `theme` script
+# (theme material-you), which adds the list of templates itself: every file in
+# themes/templates/ is filled, the same templates the fixed themes use.
+#
+# You only need to touch this file to change the six terminal colours below.
+
+[config]
+# The six extra colour names the templates use for the terminal (kitty's 16
+# colours and rmpc). Matugen has no red/green/... of its own, so these are
+# "custom colours": a starting colour that Matugen shifts slightly towards
+# the wallpaper's colours (blend), so they still match it.
+[config.custom_colors]
+red = "#E06C75"
+green = "#98C379"
+yellow = "#E5C07B"
+blue = "#61AFEF"
+magenta = "#C678DD"
+cyan = "#56B6C2"

@@ -1,85 +1,150 @@
 #!/usr/bin/env bash
 # theme: switch the whole desktop to one colour theme.
 #
-#   theme monochrome      switch to Monochrome
+#   theme monochrome      switch to Monochrome (or catppuccin, gruvbox, ...)
+#   theme material-you    colours made from the current wallpaper by Matugen
 #   theme                 list the themes and show the active one
+#   theme --list          print the theme names, one per line
+#   theme --current       print the active theme's name
 #
-# How it works, in three steps:
-#   1. Read the palette, themes/palettes/<name>.colors (lines of "name = #hex").
+# How it works, in four steps:
+#   1. Pick the wallpaper. When you change theme, the wallpaper moves to the
+#      new theme's folder, ~/Pictures/Wallpapers/<theme>/ (its first picture),
+#      unless the current one is already in there. Re-applying the same theme
+#      never changes the wallpaper.
 #   2. Fill every template in themes/templates/. That folder is shaped like your
 #      home folder, so themes/templates/.config/kitty/colors.conf is written to
 #      ~/.config/kitty/colors.conf. A template holds placeholders such as
-#      {{colors.primary.default.hex}} (Matugen's syntax, so Material You can
-#      reuse the same templates later); this script swaps each one for the
-#      palette's colour.
-#   3. Save the theme's name in ~/.config/current-theme and ask the running
-#      apps to reload. Apps that aren't running are skipped.
+#      {{colors.primary.default.hex}} (Matugen's syntax).
+#        - Fixed themes: the palette, themes/palettes/<name>.colors (lines of
+#          "name = #hex"), is swapped into the placeholders with sed.
+#        - Material You: Matugen reads the wallpaper and fills the very same
+#          templates itself (settings in themes/matugen/config.toml).
+#   3. Colour the folder icons to match the accent (see color_folders below).
+#   4. Save the theme's name in ~/.config/current-theme, show the wallpaper and
+#      ask the running apps to reload. Apps that aren't running are skipped.
 
 set -euo pipefail
 
 # The repo is four folders above this script (home/bin/.local/bin/theme), even when
 # it is run through the ~/.local/bin/theme link that stow makes.
-repo=$(cd "$(dirname "$(readlink -f "$0")")/../../../.." && pwd)
+here=$(dirname "$(readlink -f "$0")")
+repo=$(cd "$here/../../../.." && pwd)
 palettes="$repo/themes/palettes"
 templates="$repo/themes/templates"
+matugen_config="$repo/themes/matugen/config.toml"
 current_file="$HOME/.config/current-theme"
+wallpaper_file="$HOME/.config/current-wallpaper"
+walls="$HOME/Pictures/Wallpapers"
 
-list_themes() {
-    local active=""
-    [[ -f $current_file ]] && active=$(<"$current_file")
+# Every theme: one per palette, plus Material You when Matugen is installed.
+theme_names() {
+    local file
     for file in "$palettes"/*.colors; do
-        local name
-        name=$(basename "$file" .colors)
-        if [[ $name == "$active" ]]; then
-            echo "$name (active)"
-        else
-            echo "$name"
-        fi
+        basename "$file" .colors
     done
+    if command -v matugen >/dev/null; then echo material-you; fi
+    return 0
 }
 
-if [[ $# -ne 1 ]]; then
-    list_themes
-    exit 0
-fi
+is_theme() { grep -qxF -- "$1" < <(theme_names); }
+
+active_theme() {
+    if [[ -f $current_file ]]; then cat "$current_file"; fi
+}
+
+list_themes() {
+    local name active
+    active=$(active_theme)
+    while IFS= read -r name; do
+        if [[ $name == "$active" ]]; then echo "$name (active)"; else echo "$name"; fi
+    done < <(theme_names)
+}
+
+case ${1:-} in
+    "") list_themes; exit 0 ;;
+    --list) theme_names; exit 0 ;;
+    --current) active_theme; exit 0 ;;
+esac
 
 name=$1
-palette="$palettes/$name.colors"
-if [[ ! -f $palette ]]; then
+if ! is_theme "$name"; then
     echo "theme: no theme called '$name'. Available themes:" >&2
     list_themes >&2
     exit 1
 fi
 
-# Step 1: turn the palette into sed replacements. A line "primary = #FFFFFF"
-# becomes two rules:
-#   {{colors.primary.default.hex}}          -> #FFFFFF
-#   {{colors.primary.default.hex_stripped}} -> FFFFFF
-sed_rules=()
-while IFS= read -r line; do
-    [[ $line =~ ^[[:space:]]*([a-z_]+)[[:space:]]*=[[:space:]]*#([0-9A-Fa-f]{6})[[:space:]]*$ ]] || continue
-    key=${BASH_REMATCH[1]}
-    hex=${BASH_REMATCH[2]}
-    sed_rules+=(-e "s/{{colors\.$key\.default\.hex}}/#$hex/g")
-    sed_rules+=(-e "s/{{colors\.$key\.default\.hex_stripped}}/$hex/g")
-done <"$palette"
+# Step 1: which wallpaper goes with this theme.
+wallpaper=""
+[[ -f $wallpaper_file ]] && wallpaper=$(<"$wallpaper_file")
+if [[ $name != "$(active_theme)" && $wallpaper != "$walls/$name/"* ]]; then
+    first=$(find -L "$walls/$name" -maxdepth 1 -type f \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+        2>/dev/null | sort | head -n 1 || true)
+    if [[ -n $first ]]; then wallpaper=$first; fi
+fi
 
-# Step 2: fill each template and write it where the app reads it.
-# Everything is filled in a scratch folder first. Only if every file came out
-# complete are they moved into place, so a bad palette changes nothing.
+# Step 2: fill each template into a scratch folder first. Only if every file
+# came out complete are they moved into place, so a failure changes nothing.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+mkdir -p "$scratch/home"
+
+if [[ $name == material-you ]]; then
+    if [[ ! -f $wallpaper ]]; then
+        echo "theme: Material You needs a wallpaper, and none is set." >&2
+        echo "Put pictures in $walls/material-you/ or pick one with: wallpaper FILE" >&2
+        exit 1
+    fi
+    # Matugen's settings, plus one [templates.*] entry per template: read it
+    # from the repo, write it into the scratch folder.
+    {
+        cat "$matugen_config"
+        n=0
+        while IFS= read -r -d '' template; do
+            n=$((n + 1))
+            printf "\n[templates.t%d]\ninput_path = '%s'\noutput_path = '%s'\n" \
+                "$n" "$template" "$scratch/home/${template#"$templates"/}"
+        done < <(find "$templates" -type f -print0)
+    } >"$scratch/matugen.toml"
+    # --mode dark: dark colours. --source-color-index 0: use the wallpaper's
+    # main colour instead of asking which one.
+    if ! matugen image "$wallpaper" --config "$scratch/matugen.toml" --mode dark \
+        --source-color-index 0 --quiet </dev/null; then
+        echo "theme: Matugen could not make colours from $wallpaper; nothing was changed." >&2
+        exit 1
+    fi
+else
+    # A palette line "primary = #FFFFFF" becomes two sed rules:
+    #   {{colors.primary.default.hex}}          -> #FFFFFF
+    #   {{colors.primary.default.hex_stripped}} -> FFFFFF
+    sed_rules=()
+    while IFS= read -r line; do
+        [[ $line =~ ^[[:space:]]*([a-z_]+)[[:space:]]*=[[:space:]]*#([0-9A-Fa-f]{6})[[:space:]]*$ ]] || continue
+        key=${BASH_REMATCH[1]}
+        hex=${BASH_REMATCH[2]}
+        sed_rules+=(-e "s/{{colors\.$key\.default\.hex}}/#$hex/g")
+        sed_rules+=(-e "s/{{colors\.$key\.default\.hex_stripped}}/$hex/g")
+    done <"$palettes/$name.colors"
+    while IFS= read -r -d '' template; do
+        relative=${template#"$templates"/}
+        mkdir -p "$scratch/home/$(dirname "$relative")"
+        sed "${sed_rules[@]}" "$template" >"$scratch/home/$relative"
+    done < <(find "$templates" -type f -print0)
+fi
+
 failed=0
 while IFS= read -r -d '' template; do
     relative=${template#"$templates"/}
-    mkdir -p "$scratch/$(dirname "$relative")"
-    sed "${sed_rules[@]}" "$template" >"$scratch/$relative"
-    if grep -q '{{' "$scratch/$relative"; then
-        echo "theme: $name has no colour for: $(grep -o '{{[^}]*}}' "$scratch/$relative" | sort -u | tr '\n' ' ')(in $relative)" >&2
+    filled="$scratch/home/$relative"
+    if [[ ! -f $filled ]]; then
+        echo "theme: $relative was not written" >&2
+        failed=1
+    elif grep -q '{{' "$filled"; then
+        echo "theme: $name has no colour for: $(grep -o '{{[^}]*}}' "$filled" | sort -u | tr '\n' ' ')(in $relative)" >&2
         failed=1
     fi
 done < <(find "$templates" -type f -print0)
-
 if [[ $failed -ne 0 ]]; then
     echo "theme: nothing was changed; fix the palette and run it again." >&2
     exit 1
@@ -88,14 +153,78 @@ fi
 # Move the filled files into place. Each one is copied next to its target and
 # then renamed over it, so an app never reads a half-written file.
 while IFS= read -r -d '' filled; do
-    target="$HOME/${filled#"$scratch"/}"
+    target="$HOME/${filled#"$scratch/home/"}"
     mkdir -p "$(dirname "$target")"
     cp "$filled" "$target.tmp"
     mv -f "$target.tmp" "$target"
-done < <(find "$scratch" -type f -print0)
+done < <(find "$scratch/home" -type f -print0)
 
-# Step 3: remember the theme and reload what is running.
+# Step 3: folder icons in the accent colour.
+#
+# Papirus ships every folder icon in about 25 colours (folder-blue.svg,
+# folder-grey.svg, ...). The usual tool, papirus-folders, picks one by changing
+# files in /usr/share/icons, which needs your password. Instead, this makes a
+# small Papirus-Dark folder in ~/.local/share/icons holding only links named
+# folder.svg, folder-music.svg, ... that point at the chosen colour's icons.
+# Icon lookups check your home folder first and fall back to /usr/share for
+# everything else, so no password, and Arch updates can't undo it.
+#
+# The colour is the Papirus one nearest the theme's accent (primary): grey when
+# the accent has almost no colour (Monochrome), otherwise the closest hue.
+folder_color() {
+    local hex=$1 r g b max min delta hue best=grey best_gap=999 entry gap
+    r=$((16#${hex:0:2})) g=$((16#${hex:2:2})) b=$((16#${hex:4:2}))
+    max=$(( r > g ? (r > b ? r : b) : (g > b ? g : b) ))
+    min=$(( r < g ? (r < b ? r : b) : (g < b ? g : b) ))
+    delta=$((max - min))
+    # Less than 20% saturated: a grey.
+    if (( max == 0 || delta * 100 / max < 20 )); then echo grey; return; fi
+    if (( max == r )); then hue=$(( (60 * (g - b) / delta + 360) % 360 ))
+    elif (( max == g )); then hue=$(( 120 + 60 * (b - r) / delta ))
+    else hue=$(( 240 + 60 * (r - g) / delta )); fi
+    for entry in red:0 deeporange:14 orange:30 yellow:45 green:88 teal:168 cyan:187 \
+        blue:212 indigo:232 violet:262 magenta:288 pink:340 red:360; do
+        gap=$(( hue - ${entry#*:} )); gap=${gap#-}
+        if (( gap < best_gap )); then best_gap=$gap; best=${entry%%:*}; fi
+    done
+    echo "$best"
+}
+
+color_folders() {
+    local color=$1 system=${PAPIRUS_DIR:-/usr/share/icons/Papirus-Dark}
+    local mine="$HOME/.local/share/icons/Papirus-Dark" size file base
+    [[ -f $system/index.theme ]] || return 0          # Papirus not installed
+    # Only ever replace a folder this script made (it holds .made-by-theme).
+    if [[ -e $mine && ! -e $mine/.made-by-theme ]]; then
+        echo "theme: $mine was not made by theme; folder colours left alone." >&2
+        return 0
+    fi
+    rm -rf "$mine"
+    mkdir -p "$mine"
+    touch "$mine/.made-by-theme"
+    ln -s "$system/index.theme" "$mine/index.theme"
+    for size in 22x22 24x24 32x32 48x48 64x64; do
+        for file in "$system/$size/places/"{folder,user}-"$color"{-*,}.svg; do
+            [[ -e $file ]] || continue
+            base=${file##*/}
+            mkdir -p "$mine/$size/places"
+            ln -sf "$(readlink -f "$file")" "$mine/$size/places/${base/-$color/}"
+        done
+    done
+    # Kate and other KDE apps keep their own icon cache; drop it so they look again.
+    rm -f "$HOME/.cache/icon-cache.kcache"
+}
+
+primary=$(sed -n 's/^@define-color primary #\([0-9A-Fa-f]\{6\}\);$/\1/p' \
+    "$HOME/.config/waybar/colors.css")
+color_folders "$(folder_color "${primary:-808080}")"
+
+# Step 4: remember the theme and wallpaper, show the wallpaper, reload what is running.
 echo "$name" >"$current_file"
+if [[ -n $wallpaper && $wallpaper != "$(cat "$wallpaper_file" 2>/dev/null)" ]]; then
+    echo "$wallpaper" >"$wallpaper_file"
+    "$here/wallpaper" >/dev/null || true
+fi
 
 running() { pgrep -x "$1" >/dev/null 2>&1; }
 have() { command -v "$1" >/dev/null; }
@@ -121,6 +250,7 @@ fi
 #   rmpc watches its own files (enable_config_hot_reload: true in its config).
 #   Luciole is expected to watch its colors.toml (to confirm live).
 #   Rofi, wlogout and hyprlock read their colours each time they open.
-#   GTK and Qt apps (and Kate) pick up the colours when you restart them.
+#   GTK and Qt apps (and Kate) pick up the colours, and the new folder icons,
+#   when you restart them.
 
 echo "Theme: $name"

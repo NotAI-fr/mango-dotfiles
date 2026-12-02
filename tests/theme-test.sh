@@ -4,7 +4,8 @@
 #
 # It runs `theme` with HOME pointing at a throwaway folder and with fake
 # pgrep, pkill, mmsg, swaync-client, gsettings and dbus-send, so no real app
-# gets a signal and your real GTK settings could never be touched.
+# gets a signal and your real GTK settings could never be touched. Material
+# You is tried with a fake matugen, and with the real one if it is installed.
 # Passing here does NOT prove the desktop looks right or reloads live.
 
 set -uo pipefail
@@ -44,14 +45,15 @@ done
 run_theme() {
     local script=$1 home=$2 apps=$3
     shift 3
-    HOME="$home" PATH="$work/fakebin:$PATH" FAKE_LOG="$home/calls.log" FAKE_RUNNING="$apps" "$script" "$@"
+    HOME="$home" PATH="$work/fakebin:${TEST_PATH:-$PATH}" FAKE_LOG="$home/calls.log" FAKE_RUNNING="$apps" \
+        PAPIRUS_DIR="${PAPIRUS_DIR:-$work/no-papirus}" WAYLAND_DISPLAY="" "$script" "$@"
 }
 
 templates_list() { (cd "$templates" && find . -type f | sed 's|^\./||' | sort); }
 
 # 1. shellcheck, when it is installed.
 if command -v shellcheck >/dev/null; then
-    check "shellcheck found problems" shellcheck "$theme" "$repo/tests/theme-test.sh"
+    check "shellcheck found problems" shellcheck "$theme" "$repo/home/bin/.local/bin/wallpaper" "$repo/tests/theme-test.sh"
 else
     echo "skip: shellcheck not installed"
 fi
@@ -62,6 +64,12 @@ for palette in "$repo"/themes/palettes/*.colors; do
     check "$(basename "$palette") does not have the same colour names as monochrome.colors" \
         same "$(names "$palette")" "$(names "$repo/themes/palettes/monochrome.colors")"
 done
+
+# A PATH without the real matugen (if it is installed), so each test below
+# decides which matugen it gets: none, a fake, or the real one.
+no_matugen_path=$(tr ':' '\n' <<<"$PATH" | while IFS= read -r d; do [[ -x $d/matugen ]] || echo "$d"; done | paste -sd:)
+real_matugen=$(command -v matugen || true)
+TEST_PATH=$no_matugen_path
 
 # 3. Every theme fills every template completely.
 for palette in "$repo"/themes/palettes/*.colors; do
@@ -142,6 +150,171 @@ if command -v stow >/dev/null; then
     check "theme via the stow link wrote nothing" test -f "$home/.config/kitty/colors.conf"
 else
     echo "skip: stow not installed"
+fi
+
+# 12. Material You is listed only when Matugen is installed.
+#     The fake matugen behaves like the real one: it reads the [templates.*]
+#     entries from --config and fills each with a fixed set of colours
+#     (gruvbox's, in lower case like Matugen prints them). It logs its options.
+mkdir -p "$work/fakematugen"
+cat >"$work/fakematugen/matugen" <<'FAKE'
+#!/usr/bin/env bash
+echo "matugen $*" >>"$FAKE_LOG"
+[[ -n ${FAKE_MATUGEN_FAIL:-} ]] && exit 1
+while [[ $# -gt 0 ]]; do [[ $1 == --config ]] && config=$2; shift; done
+cp "$config" "$FAKE_LOG.toml"
+rules=()
+while read -r key _ hex; do
+    rules+=(-e "s/{{colors\.$key\.default\.hex}}/${hex,,}/g" -e "s/{{colors\.$key\.default\.hex_stripped}}/${hex:1}/g")
+done < <(grep -E '^[a-z_]+ = #' "$FAKE_PALETTE")
+paste -d' ' <(sed -n "s/^input_path = '\(.*\)'$/\1/p" "$config") <(sed -n "s/^output_path = '\(.*\)'$/\1/p" "$config") |
+    while read -r in out; do mkdir -p "$(dirname "$out")"; sed "${rules[@]}" "$in" >"$out"; done
+FAKE
+chmod +x "$work/fakematugen/matugen"
+export FAKE_PALETTE="$repo/themes/palettes/gruvbox.colors"
+
+home="$work/home-listing"
+mkdir -p "$home"
+check "material-you listed without matugen" not grep -qx material-you <(run_theme "$theme" "$home" "" --list)
+check "material-you not listed with matugen" grep -qx material-you <(TEST_PATH="$work/fakematugen:$no_matugen_path" run_theme "$theme" "$home" "" --list)
+check "material-you accepted without matugen" not run_theme "$theme" "$home" "" material-you 2>/dev/null
+check "theme --current wrong" same "$(run_theme "$theme" "$work/home-monochrome" "" --current)" monochrome
+
+# 13. Material You with the fake matugen: every template filled, from the
+#     wallpaper, dark, without the interactive colour question.
+#     make_walls: a made-up wallpaper folder, two pictures per theme. a.jpg
+#     is a link, like the pictures stow puts in ~/Pictures/Wallpapers.
+make_walls() {
+    local t
+    touch "$work/picture.jpg"
+    for t in monochrome gruvbox material-you; do
+        mkdir -p "$1/Pictures/Wallpapers/$t"
+        touch "$1/Pictures/Wallpapers/$t/b.png"
+        ln -s "$work/picture.jpg" "$1/Pictures/Wallpapers/$t/a.jpg"
+    done
+}
+export TEST_PATH="$work/fakematugen:$no_matugen_path"
+home="$work/home-my"
+make_walls "$home"
+walls="$home/Pictures/Wallpapers"
+run_theme "$theme" "$home" "" monochrome >/dev/null
+check "material-you failed with the fake matugen" run_theme "$theme" "$home" "mango waybar" material-you >/dev/null
+check "material-you not recorded" same "$(cat "$home/.config/current-theme")" material-you
+check "material-you did not move the wallpaper to its folder" same "$(cat "$home/.config/current-wallpaper")" "$walls/material-you/a.jpg"
+check "matugen not run on the wallpaper" grep -qF "matugen image $walls/material-you/a.jpg --config " "$home/calls.log"
+check "matugen not run dark, quiet, without the colour question" \
+    grep -qE -- "--mode dark --source-color-index 0 --quiet$" "$home/calls.log"
+check "matugen config lacks the custom colours" grep -qxF '[config.custom_colors]' "$home/calls.log.toml"
+check "matugen config does not list every template once" \
+    same "$(grep -c '^\[templates\.' "$home/calls.log.toml")" "$(templates_list | wc -l)"
+check "matugen was told to write straight into the home folder" not grep -q "^output_path = '$home" "$home/calls.log.toml"
+while IFS= read -r rel; do
+    check "material-you: $rel was not written" test -f "$home/$rel"
+    check "material-you: $rel still has a placeholder" not grep -q '{{' "$home/$rel"
+done < <(templates_list)
+check "material-you colours did not land" grep -qx '@define-color primary #fabd2f;' "$home/.config/waybar/colors.css"
+check "material-you did not reload waybar" grep -qxF "pkill -USR2 -x waybar" "$home/calls.log"
+
+# 14. Every placeholder the templates use is a name Matugen makes: one of its
+#     standard colour names, or a custom colour from themes/matugen/config.toml.
+custom=$(sed -n 's/^\([a-z_]*\) = "#.*/\1/p' "$repo/themes/matugen/config.toml" | tr '\n' ' ')
+matugen_names=" primary on_primary primary_container on_primary_container secondary on_secondary
+ tertiary on_tertiary error on_error surface surface_container_lowest surface_container_low
+ surface_container surface_container_high surface_container_highest on_surface on_surface_variant
+ outline outline_variant shadow $custom "
+matugen_names=${matugen_names//$'\n'/ }
+check "config.toml lost its six custom colours" same "$custom" "red green yellow blue magenta cyan "
+while IFS= read -r key; do
+    check "templates use $key, which Matugen does not make" eval "[[ '$matugen_names' == *' $key '* ]]"
+done < <(grep -rhoE '[{][{]colors[.][a-z_]+[.]default[.]hex(_stripped)?[}][}]' "$templates" | sed -E 's/^[{][{]colors[.]([a-z_]+)[.].*/\1/' | sort -u)
+
+# 15. Failures change nothing: no wallpaper at all, or matugen failing.
+home="$work/home-my-nowall"
+mkdir -p "$home"
+check "material-you without a wallpaper did not fail" not run_theme "$theme" "$home" "" material-you 2>/dev/null
+check "material-you without a wallpaper wrote files" not test -e "$home/.config/kitty"
+home="$work/home-my-fail"
+make_walls "$home"
+run_theme "$theme" "$home" "" monochrome >/dev/null
+cp "$home/.config/kitty/colors.conf" "$work/kitty-before"
+export FAKE_MATUGEN_FAIL=1
+check "a failing matugen was not reported" not run_theme "$theme" "$home" "" material-you 2>/dev/null
+unset FAKE_MATUGEN_FAIL
+check "a failing matugen changed kitty's colours" cmp -s "$work/kitty-before" "$home/.config/kitty/colors.conf"
+check "a failing matugen changed the theme" same "$(cat "$home/.config/current-theme")" monochrome
+check "a failing matugen changed the wallpaper" same "$(cat "$home/.config/current-wallpaper")" "$home/Pictures/Wallpapers/monochrome/a.jpg"
+
+# 16. The wallpaper follows a theme change, and only a change.
+home="$work/home-walls"
+make_walls "$home"
+walls="$home/Pictures/Wallpapers"
+run_theme "$theme" "$home" "" monochrome >/dev/null
+check "first theme did not pick its first wallpaper" same "$(cat "$home/.config/current-wallpaper")" "$walls/monochrome/a.jpg"
+run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "switching to gruvbox did not move the wallpaper" same "$(cat "$home/.config/current-wallpaper")" "$walls/gruvbox/a.jpg"
+echo "$walls/monochrome/b.png" >"$home/.config/current-wallpaper"
+run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "re-applying a theme changed the wallpaper" same "$(cat "$home/.config/current-wallpaper")" "$walls/monochrome/b.png"
+echo "$walls/gruvbox/b.png" >"$home/.config/current-wallpaper"
+run_theme "$theme" "$home" "" catppuccin >/dev/null
+check "a theme without a wallpaper folder changed the wallpaper" same "$(cat "$home/.config/current-wallpaper")" "$walls/gruvbox/b.png"
+
+# 17. Folder icons: links in ~/.local/share/icons to the accent's Papirus
+#     colour, so no password is needed. A tiny fake Papirus-Dark stands in for
+#     the real one (folder-<colour>[-name].svg in two sizes, 48x48 a link into
+#     Papirus like in the real package).
+papirus="$work/papirus/Papirus-Dark"
+mkdir -p "$papirus/22x22/places" "$work/papirus/Papirus/48x48/places"
+ln -s ../Papirus/48x48 "$papirus/48x48"
+touch "$papirus/index.theme"
+for c in grey yellow indigo blue bluegrey; do
+    for d in "$papirus/22x22/places" "$work/papirus/Papirus/48x48/places"; do
+        touch "$d/folder-$c.svg" "$d/folder-$c-music.svg" "$d/user-$c-home.svg"
+    done
+done
+export PAPIRUS_DIR="$papirus"
+home="$work/home-folders"
+mkdir -p "$home/.cache"
+make_walls "$home"
+mine="$home/.local/share/icons/Papirus-Dark"
+folder_is() { [[ $(readlink "$mine/$1/places/folder$2.svg") == "$3" ]]; }
+touch "$home/.cache/icon-cache.kcache"
+run_theme "$theme" "$home" "" monochrome >/dev/null
+check "monochrome folders are not grey" folder_is 22x22 "" "$papirus/22x22/places/folder-grey.svg"
+check "monochrome music folder is not grey" folder_is 48x48 -music "$work/papirus/Papirus/48x48/places/folder-grey-music.svg"
+check "home folder icon not linked" test -L "$mine/22x22/places/user-home.svg"
+check "index.theme not linked" test -L "$mine/index.theme"
+check "KDE icon cache not dropped" not test -e "$home/.cache/icon-cache.kcache"
+run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "gruvbox folders are not yellow" folder_is 22x22 "" "$papirus/22x22/places/folder-yellow.svg"
+run_theme "$theme" "$home" "" catppuccin >/dev/null
+check "catppuccin folders are not indigo" folder_is 22x22 -music "$papirus/22x22/places/folder-indigo-music.svg"
+check "a grey link was left behind" not grep -q grey < <(find "$mine" -type l -exec readlink {} \;)
+run_theme "$theme" "$home" "" material-you >/dev/null
+check "material-you folders do not follow its accent (fake colours: yellow)" folder_is 22x22 "" "$papirus/22x22/places/folder-yellow.svg"
+home="$work/home-own-icons"
+mkdir -p "$home/.local/share/icons/Papirus-Dark"
+echo mine >"$home/.local/share/icons/Papirus-Dark/keep"
+run_theme "$theme" "$home" "" monochrome >/dev/null 2>&1
+check "a Papirus-Dark folder not made by theme was replaced" test -f "$home/.local/share/icons/Papirus-Dark/keep"
+unset PAPIRUS_DIR
+
+# 18. The real Matugen, when installed: each Material You wallpaper in the
+#     repo gives complete files with no placeholder left.
+if [[ -n $real_matugen ]]; then
+    TEST_PATH="$(dirname "$real_matugen"):$no_matugen_path"
+    for wall in "$repo"/home/wallpapers/Pictures/Wallpapers/material-you/*; do
+        home="$work/home-real-$(basename "$wall")"
+        mkdir -p "$home/.config"
+        echo "$wall" >"$home/.config/current-wallpaper"
+        check "real matugen failed on $(basename "$wall")" run_theme "$theme" "$home" "" material-you >/dev/null
+        while IFS= read -r rel; do
+            check "real matugen: $rel was not written" test -f "$home/$rel"
+            check "real matugen: $rel still has a placeholder" not grep -q '{{' "$home/$rel"
+        done < <(templates_list)
+    done
+else
+    echo "skip: matugen not installed, the real Material You run was not tried"
 fi
 
 echo "$passes passed, $failures failed"
