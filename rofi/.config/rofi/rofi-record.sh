@@ -19,7 +19,7 @@ fi
 # ==========================================
 VIDEO_OPTS="󰆏  Select Region\n󰹑  Capture Fullscreen"
 VIDEO_CHOICE=$(echo -e "$VIDEO_OPTS" | rofi -dmenu -i -p "󰕧 Video" -theme-str '
-  window { width: 300px; border-radius: 12px; padding: 10px; }
+  window { width: 300px; border-radius: 10px; padding: 10px; }
   listview { lines: 2; }
 ')
 
@@ -30,7 +30,7 @@ if [[ -z "$VIDEO_CHOICE" ]]; then exit 0; fi
 # ==========================================
 AUDIO_OPTS="󰍭  Muted (No Audio)\n󰍬  Microphone Only\n󰎆  PC Audio Only\n󰋎  Mic + PC Audio"
 AUDIO_CHOICE=$(echo -e "$AUDIO_OPTS" | rofi -dmenu -i -p "󰎆 Audio" -theme-str '
-  window { width: 300px; border-radius: 12px; padding: 10px; }
+  window { width: 300px; border-radius: 10px; padding: 10px; }
   listview { lines: 4; }
 ')
 
