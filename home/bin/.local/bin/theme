@@ -96,16 +96,29 @@ if [[ $name == material-you ]]; then
         echo "Put pictures in $walls/material-you/ or pick one with: wallpaper FILE" >&2
         exit 1
     fi
-    # Matugen's settings, plus one [templates.*] entry per template: read it
-    # from the repo, write it into the scratch folder.
+    # The terminal's blue, magenta and cyan are decoration (prompt, syntax
+    # highlighting, fastfetch, btop, ox), so under Material You they become
+    # the wallpaper's own colours: blue -> primary, magenta -> secondary,
+    # cyan -> tertiary. Red, green and yellow keep their meaning (error, OK,
+    # warning) and stay Matugen custom colours. Copies of the templates with
+    # those names swapped go into the scratch folder; the repo is untouched.
+    mkdir -p "$scratch/templates"
+    while IFS= read -r -d '' template; do
+        copy="$scratch/templates/${template#"$templates"/}"
+        mkdir -p "$(dirname "$copy")"
+        sed -e 's/{{colors\.blue\./{{colors.primary./g' \
+            -e 's/{{colors\.magenta\./{{colors.secondary./g' \
+            -e 's/{{colors\.cyan\./{{colors.tertiary./g' "$template" >"$copy"
+    done < <(find "$templates" -type f -print0)
+    # Matugen's settings, plus one [templates.*] entry per template copy.
     {
         cat "$matugen_config"
         n=0
         while IFS= read -r -d '' template; do
             n=$((n + 1))
             printf "\n[templates.t%d]\ninput_path = '%s'\noutput_path = '%s'\n" \
-                "$n" "$template" "$scratch/home/${template#"$templates"/}"
-        done < <(find "$templates" -type f -print0)
+                "$n" "$template" "$scratch/home/${template#"$scratch/templates"/}"
+        done < <(find "$scratch/templates" -type f -print0)
     } >"$scratch/matugen.toml"
     # --mode dark: dark colours. --source-color-index 0: use the wallpaper's
     # main colour instead of asking which one.
