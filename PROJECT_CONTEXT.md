@@ -1495,15 +1495,17 @@ live, and what is left.
     59 columns by 16 lines (was 109 by 18). Labels keep the theme's
     blue/magenta/cyan. David turned down two sets of logos (small
     mango/laptop/wordmark, then tall grenade/fuse/REZE: "ascii art aint
-    my thing", he likes detailed, fuller styling). Now: the flower Reze
-    holds, three ways, the height of the info block: in letters
-    (`logos/flower.txt`), in braille dots (`logos/flower-dots.txt`), both
-    made from one original drawing turned into characters, petals in the
-    terminal's red, centre yellow, stem green; and as a real picture that
-    kitty shows (fastfetch `--logo-type kitty`), which would be redrawn in
-    each theme's colours. The picture option is only a mock-up so far; if
-    David picks it, `theme` needs to redraw it per theme. The small Arch
-    logo stays until David picks.
+    my thing"). He liked the flower Reze holds drawn in braille dots, and
+    asked for detailed eyes in the Chainsaw Man style. Now in
+    `home/fastfetch/.config/fastfetch/logos/`, all braille, all the height
+    of the info block, all original drawings (made from SVGs turned into
+    dots): `flower.txt`, and three tall upright eyes, `eye-reze.txt`
+    (fine strands and a glint), `eye-makima.txt` (ringed iris),
+    `eye-power.txt` (cross pupil). Colours are the terminal's own, so
+    themes recolour them. `ffl flower|reze|makima|power|arch`
+    (`~/.local/bin/ffl`) shows one without touching the config. A picture
+    logo (kitty images) was mocked up but not built. The small Arch logo
+    stays until David picks.
   Checked: scripts tests 227 (one sound menu only, no slurp, crf 16, Intel
   tried first and x264 after it fails, no Intel try without the driver),
   dots 35, install 103, theme 1180; fastfetch run on the PC.
