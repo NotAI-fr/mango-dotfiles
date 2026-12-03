@@ -1308,6 +1308,24 @@ live, and what is left.
   the music; put back to notch. Removed the leftover `styles/` and
   `layouts/bottom` links from `~/.config/waybar`.
   Verified live by David: not yet.
+
+- **2026-12-03:** Rofi brought in line with the rest (David: rofi "looks a
+  bit out of place", could not say why). Compared with the bar, SwayNC and
+  the windows: rofi had a grey (`outline`) border where the focused window
+  and the bar use the accent; full-width rows with a hairline under each
+  (nothing else on the desktop has divider lines); a square grey slab for
+  the selected row, where SwayNC rounds its buttons (6px) and the bar
+  marks the active thing in the accent; and the search field flush against
+  the edges. Now (`config.rasi`, `colors.rasi`): 2px accent border, 10px
+  panel radius with 10px inner padding; search field a 6px-round
+  `surface_container_highest` box with an accent search icon; rows 6px
+  round with no dividers; the selected row the accent at 18%
+  (`accent-soft`) with accent text; 28px icons; matches bold and
+  underlined; 98% opaque (88% let the window behind show through too
+  much). The wallpaper picker uses the same field and the same selected
+  tint. Checked live: screenshots of the app launcher and the wallpaper
+  picker; tests unchanged and passing.
+  Verified live by David: not yet.
   Verified live by David: not yet.
   Verified live by David: not yet.
 

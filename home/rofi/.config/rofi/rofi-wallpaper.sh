@@ -58,17 +58,17 @@ rows() {
 
 # The look, on top of the normal rofi colours (config.rasi, colors.rasi):
 #   - a title on the left ("Wallpapers · material-you") and how many pictures
-#     match on the right, above the search field;
+#     match on the right, in the search field;
 #   - 4 columns, filled left to right like reading, 2 rows visible at a time;
 #     it scrolls one row at a time, and the bar on the right shows where you
 #     are in the list;
 #   - room around and between the previews; the one you are on gets the
 #     accent colour as a frame, the others none.
 grid='
-window { width: 1240px; border-color: @accent; }
-mainbox { padding: 20px; spacing: 16px; children: [ "inputbar", "listview" ]; }
+window { width: 1240px; }
+mainbox { padding: 10px; spacing: 16px; children: [ "inputbar", "listview" ]; }
 inputbar {
-    padding: 0px 4px 12px 4px; spacing: 12px; border: 0px 0px 1px 0px;
+    spacing: 12px;
     children: [ "prompt", "entry", "num-filtered-rows", "textbox-of", "num-rows" ];
 }
 prompt { text-color: @accent; font: "FiraMono Nerd Font Bold 13"; background-color: transparent; }
@@ -85,7 +85,7 @@ element {
     border: 2px solid; border-radius: 10px; border-color: transparent;
 }
 element normal.normal, element alternate.normal { background-color: transparent; }
-element selected.normal { background-color: @background-alt; border-color: @accent; text-color: @accent; }
+element selected.normal { background-color: @accent-soft; border-color: @accent; text-color: @accent; }
 element-icon { size: 260px; horizontal-align: 0.5; }
 element-text { horizontal-align: 0.5; }
 '
