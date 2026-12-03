@@ -1392,7 +1392,53 @@ live, and what is left.
   not installed on this PC yet: the next `install.sh` (or `paru -S
   budslink-git`) installs it.
   Verified live by David: not yet.
-  Verified live by David: not yet.
+- **2026-12-03:** Lighter on a small CPU (David: RAM use is "a good amount",
+  and on his dual-core anything that polls "just kills it"; the i5-4200U
+  is 2 cores, 4 threads). Measured first, on the running PC:
+  - **CPU over 60 s, per background program** (music playing on
+    Bluetooth earbuds): WirePlumber 7% of one core (its audio thread; it
+    encodes the sound for the earbuds, so this is the price of Bluetooth
+    audio while music plays, not a fault), mpd 1.9% (decoding the music),
+    everything else 0.1% or less: Syncthing, cloudflared, SwayNC,
+    mpd-mpris, Waybar, the Discord RPC, Mango itself. Nothing in the
+    desktop is busy while idle; the browser and Claude's own app are what
+    use the CPU.
+  - **Polls**: the only things that wake up on a timer are in Waybar.
+    Placed in the bars: recording dot (started a shell and pgrep every
+    10 s), temperature (every 10 s, but Waybar reads one file itself,
+    no new process), clock (60 s, in Waybar), weather (curl every 15 min,
+    kept as David wants it). cpu, memory and battery are defined in
+    `modules.jsonc` but in no bar, so they cost nothing. No user timers,
+    no sleep loops (caffeine, wallpaper, bar-layout only sleep briefly
+    when used). Running services are all ones David uses.
+  - **Memory (PSS, the real share)**: Claude desktop about 1 GB and
+    Vesktop about 640 MB (apps David chose, left alone), SwayNC 131 MB,
+    kitty 86, Syncthing 75, mpd 50, cloudflared 42, Mango 34, Waybar 26.
+  Found and fixed:
+  - **music.sh left a playerctl behind every time Waybar restarted**
+    (78 of them after a day). playerctl only notices its reader is gone
+    at the next song change, so a script stopped by Waybar left it
+    running. music.sh now keeps playerctl's process id and stops it on
+    exit. Honest size: `ps` showed about 640 MB for the 78, but that
+    counts shared libraries again for each; the real total was small
+    (`free` moved by a few MB when they were killed). Still a leak that
+    grows with every restart and layout switch.
+  - **Recording dot checks once a minute instead of every 10 s.** The
+    signal from rofi-record.sh already shows and hides it at once; the
+    timer only catches a recording that stopped by itself.
+  - **SwayNC starts with `GSK_RENDERER=cairo`** (launch.conf), so GTK4
+    draws the panel with the CPU instead of loading the graphics driver
+    into it. Measured with a throwaway SwayNC on its own D-Bus, panel
+    opened once: 82 MB with the driver, 50 MB with cairo. The live one is
+    131 MB after a day (the rest is notifications and album art it holds).
+  Left alone (David's features, or too small to matter): temperature at
+  10 s, clock, weather, Syncthing, the Discord art tunnel, mpd-mpris.
+  Checked: tests (scripts 224, new: stopping music.sh stops its
+  playerctl, and the old music.sh fails that check; theme 1180, install
+  100, dots 35); live, 3 Waybar restarts leave exactly 1 playerctl. Not
+  checked live: SwayNC with cairo (takes effect at the next log-in; the
+  running SwayNC was not restarted because it held a notification), so
+  how the panel looks and opens with it is for David to see.
   Verified live by David: not yet.
 
 ## 9. Where things live

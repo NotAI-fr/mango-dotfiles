@@ -180,6 +180,18 @@ check "music: starts with a stop square" eval '[[ $(head -1 <<<"$music_out") == 
 check "music: playing shows the song, quotes escaped" grep -qF '{"text":"󰐊 Artist - A \"quoted\" song","class":"playing"' <<<"$music_out"
 check "music: paused" grep -qF '"class":"paused"' <<<"$music_out"
 check "music: stopped and no player both show the square" test "$(grep -c '"class":"stopped"' <<<"$music_out")" -eq 3
+# Waybar stops music.sh on every restart; the playerctl it started must stop
+# with it (they used to pile up, one per restart).
+mkdir -p "$work/musicbin2"
+printf '#!/usr/bin/env bash\necho "Playing\tA\tB"\nexec -a "follow-%s" sleep 300\n' "$work" >"$work/musicbin2/playerctl"
+chmod +x "$work/musicbin2/playerctl"
+PATH="$work/musicbin2:$PATH" "$repo/home/waybar/.config/waybar/music.sh" >/dev/null &
+music_pid=$!
+for _ in {1..20}; do pgrep -f "follow-$work" >/dev/null && break; sleep 0.1; done
+check "music: its playerctl is running" pkill -0 -f "follow-$work"
+kill -TERM "$music_pid"; wait "$music_pid" 2>/dev/null
+for _ in {1..20}; do pgrep -f "follow-$work" >/dev/null || break; sleep 0.1; done
+check "music: stopping it stops its playerctl" not pkill -0 -f "follow-$work"
 
 # Scratchpad: one key hides the focused window, or brings a hidden one back.
 run "$cli_dir/scratchpad"
