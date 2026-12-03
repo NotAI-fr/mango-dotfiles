@@ -1,0 +1,36 @@
+{
+  // The "islands" layout: three separate rounded pills floating a little
+  // below the top edge, with the wallpaper showing between and around them:
+  // workspaces on the left, music and clock in the middle, tray and system
+  // on the right. Same modules as minimal.
+  // Modules are defined in ../../modules.jsonc; the look is in style.css.
+  "include": ["~/.config/waybar/modules.jsonc"],
+
+  "name": "islands",
+  "layer": "top",
+  "position": "top",
+  "height": 34,
+  "margin-top": 8,
+  "margin-left": 10,
+  "margin-right": 10,
+  "spacing": 0,
+  "fixed-center": true,
+  "exclusive": true,
+
+  "modules-left": [
+    "mango/workspaces",
+    "custom/weather"
+  ],
+  "modules-center": [
+    "custom/music",
+    "clock"
+  ],
+  "modules-right": [
+    "tray",
+    "bluetooth",
+    "wireplumber",
+    "temperature",
+    "custom/notification",
+    "custom/power"
+  ]
+}
