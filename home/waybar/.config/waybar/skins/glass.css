@@ -1,6 +1,6 @@
 /* The "glass" skin: darker and more see-through; the edge and "|" lines are the
- * accent at about half strength (a grey edge looked the same on every
- * wallpaper: David, 2026-12-03). Groups are not drawn, so a strip bar stays one piece.
+ * full accent (half strength still read as dark grey on the notch: David,
+ * 2026-12-03); the "|" lines a little softer. Groups are not drawn, so a strip bar stays one piece.
  * A skin is the colours of a bar, shared by the layouts that use it (each
  * layout's style.css imports one; you pick a layout, not a skin). It names
  * the colours common.css and the layouts use, from the theme's roles in
@@ -17,12 +17,12 @@
  * A skin never changes sizes or positions. */
 
 @define-color bar_bg alpha(@surface, 0.45);
-@define-color bar_line alpha(@primary, 0.55);
+@define-color bar_line @primary;
 @define-color group_bg alpha(@surface, 0);
 @define-color group_line alpha(@surface, 0);
 @define-color pill_bg alpha(@surface, 0.5);
-@define-color pill_line alpha(@primary, 0.55);
-@define-color sep_line alpha(@primary, 0.5);
+@define-color pill_line @primary;
+@define-color sep_line alpha(@primary, 0.8);
 @define-color fg @on_surface;
 @define-color fg_soft mix(@primary, @on_surface, 0.55);
 @define-color fg_dim alpha(mix(@primary, @on_surface, 0.4), 0.6);
