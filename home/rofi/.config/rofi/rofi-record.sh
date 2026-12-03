@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Screen recorder. Run it once to pick what to record, run it again to stop.
-# Records with wf-recorder (Wayland); slurp lets you drag a region.
-# Videos go to ~/Videos/Recordings.
+# Screen recorder (Super+P). Run it once to pick the sound and record the
+# whole screen the mouse is on; run it again to stop. Records with
+# wf-recorder (Wayland). Videos go to ~/Videos/Recordings.
 
 TARGET_DIR="$HOME/Videos/Recordings"
 mkdir -p "$TARGET_DIR"
@@ -29,18 +29,7 @@ if pgrep -x "wf-recorder" > /dev/null; then
 fi
 
 # ==========================================
-#  STEP 1: Select Video Area
-# ==========================================
-VIDEO_OPTS="󰆏  Select Region\n󰹑  Capture Fullscreen"
-VIDEO_CHOICE=$(echo -e "$VIDEO_OPTS" | rofi -dmenu -i -p "󰕧 Video" -theme-str '
-  window { width: 300px; border-radius: 10px; padding: 10px; }
-  listview { lines: 2; }
-')
-
-if [[ -z "$VIDEO_CHOICE" ]]; then exit 0; fi
-
-# ==========================================
-#  STEP 2: Select Audio Source
+#  Pick the sound
 # ==========================================
 AUDIO_OPTS="󰍭  Muted (No Audio)\n󰍬  Microphone Only\n󰎆  PC Audio Only\n󰋎  Mic + PC Audio"
 AUDIO_CHOICE=$(echo -e "$AUDIO_OPTS" | rofi -dmenu -i -p "󰎆 Audio" -theme-str '
@@ -51,19 +40,13 @@ AUDIO_CHOICE=$(echo -e "$AUDIO_OPTS" | rofi -dmenu -i -p "󰎆 Audio" -theme-str
 if [[ -z "$AUDIO_CHOICE" ]]; then exit 0; fi
 
 # ==========================================
-#  AREA: a dragged region, or the whole screen
+#  SCREEN: the one the mouse is on
 # ==========================================
+# Named as Mango reports it, so wf-recorder never has to guess (the laptop
+# panel is switched off).
 AREA=()
-if [[ "$VIDEO_CHOICE" == *"Region"* ]]; then
-    GEOM=$(slurp)
-    if [[ -z "$GEOM" ]]; then exit 0; fi
-    AREA=(-g "$GEOM")
-else
-    # Fullscreen: name the screen the mouse is on, as Mango reports it, so
-    # wf-recorder never has to guess (the laptop panel is switched off).
-    OUTPUT=$(mmsg get cursorpos 2>/dev/null | sed -n 's/.*"monitor":"\([^"]*\)".*/\1/p')
-    if [[ -n "$OUTPUT" ]]; then AREA=(-o "$OUTPUT"); fi
-fi
+OUTPUT=$(mmsg get cursorpos 2>/dev/null | sed -n 's/.*"monitor":"\([^"]*\)".*/\1/p')
+if [[ -n "$OUTPUT" ]]; then AREA=(-o "$OUTPUT"); fi
 
 # ==========================================
 #  SOUND
@@ -95,7 +78,29 @@ notify-send "Recorder" "󰕧 Recording starting... Press your shortcut again to 
 # Let the Rofi menu completely fade out before recording
 sleep 0.5
 
-wf-recorder "${AREA[@]}" "${SOUND[@]}" \
-    -c libx264 -p preset=ultrafast -p crf=22 -x yuv420p -C aac \
-    -f "$FILE" > /dev/null 2>&1 &
+# The picture is made (encoded) by the Intel graphics chip when it can, so
+# the CPU stays free: that needs Haswell's video driver (libva-intel-driver,
+# "i965"). The Radeon can't encode video at all. If the driver is missing, or
+# the chip refuses, the CPU does it with x264: "ultrafast" keeps the CPU load
+# what it always was, and crf 16 (was 22; lower is sharper) gives it far more
+# room, so text and motion stay clean. Files are bigger for it.
+record() {
+    wf-recorder "${AREA[@]}" "${SOUND[@]}" "$@" -C aac -f "$FILE" > /dev/null 2>&1 &
+}
+INTEL_NODE=""
+for node in /dev/dri/renderD*; do
+    [[ $(cat "/sys/class/drm/${node##*/}/device/vendor" 2>/dev/null) == 0x8086 ]] && INTEL_NODE=$node
+done
+STARTED=false
+if [[ -n "$INTEL_NODE" && -e "${VAAPI_DRIVER_DIR:-/usr/lib/dri}/i965_drv_video.so" ]]; then
+    LIBVA_DRIVER_NAME=i965 record -c h264_vaapi -d "$INTEL_NODE" \
+        -p rc_mode=CQP -p global_quality=20
+    # wf-recorder stops at once if the chip says no.
+    sleep 1
+    kill -0 $! 2>/dev/null && STARTED=true
+fi
+if ! $STARTED; then
+    rm -f "$FILE"
+    record -c libx264 -p preset=ultrafast -p crf=16 -x yuv420p
+fi
 pkill -RTMIN+10 -x waybar   # show the bar's red recording dot

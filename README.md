@@ -38,7 +38,7 @@ Where scripts live: commands you type are in `home/bin/`, rofi menus in
 ## Saving and undoing: `dots`
 
 - `dots status` shows what changed since the last save, and new files it will add.
-- `dots save` adds new files you dropped into a managed folder (a script in `~/.local/bin`, a wallpaper, a config), then saves everything and uploads it.
+- `dots save` adds new files you dropped into a managed folder (a script in `~/.local/bin`, a wallpaper, a config), then saves everything and uploads it. It also handles deletions: a file you delete in ~ can be deleted from the repo too (it asks), and links left pointing at deleted files are removed.
 - `dots undo` lets you pick changed files and puts them back as they were at the last save; `dots undo --all` puts back everything.
 - Every save is kept by git, so nothing you change through the links is lost for good.
 

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# gpu: run a program on the Radeon instead of the Intel chip.
+#
+#   gpu steam          gpu mangohud vkcube          gpu glxinfo -B
+#
+# The ThinkPad S440 has two graphics chips. The Intel one drives the screen
+# and runs everything by default. The Radeon HD 8670M ("Hainan") has no
+# screen of its own: it can only draw for a program and hand the picture to
+# the Intel chip (this is called PRIME offload). DRI_PRIME=1 asks Mesa to do
+# that, for OpenGL and Vulkan alike. When nothing uses the Radeon it switches
+# itself off, which is why tools show no stats for it until a program runs
+# on it.
+#
+# It runs on the amdgpu driver (the kernel log says "SI support provided by
+# amdgpu": the kernel now picks it for this card, no boot options needed);
+# Vulkan needs vulkan-radeon.
+
+if [[ $# -eq 0 ]]; then
+    echo "usage: gpu PROGRAM [ARGS...]   (runs PROGRAM on the Radeon)" >&2
+    exit 1
+fi
+export DRI_PRIME=1
+exec "$@"
