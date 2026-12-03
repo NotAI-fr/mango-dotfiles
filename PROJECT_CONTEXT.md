@@ -181,8 +181,16 @@ These are agreed. Don't reopen them without new evidence.
     night-light or caffeine buttons (they live in the SwayNC panel and on
     Super+Shift+N / Super+Shift+C), and no "|" line around the music in the
     middle.
-  - *notch:* a centred pill attached to the top edge.
-  - a third layout is undecided.
+  - *notch:* (built 2026-12-03) one compact pill hanging from the middle
+    of the top edge: flat top, rounded bottom corners, accent line around
+    its sides and bottom, the rest of the bar see-through. Holds
+    workspaces, music, clock, volume, tray, bell and power.
+  - *islands:* (built 2026-12-03) three rounded pills 8px below the top
+    edge and 10px in from the sides, see-through between them: workspaces
+    and weather; music and clock; tray and system.
+  - notch and islands `@import` minimal's `style.css` and change only the
+    shape, so fonts, "|" lines and workspace colours stay the same on all
+    three. A change to minimal's look changes theirs too.
 - A rofi menu on a keybind (Super+Shift+B) switches the layout and restarts
   Waybar. The `bar-layout` script does the work and remembers the choice in
   `~/.config/waybar/current-layout`; Mango starts Waybar through it at login.
@@ -1194,6 +1202,23 @@ live, and what is left.
   `folder-public`, `folder-open` and `user-home` all resolve to the pink
   files at 96x96. A colour change now takes about 4.7s (the same colour
   still skips it). Not checked by eye: Luciole needs reopening.
+  Verified live by David: not yet.
+
+- **2026-12-03:** Waybar notch and islands layouts (David: "that notch
+  layout i wanted", plus another idea). Two new folders in
+  `home/waybar/.config/waybar/layouts/`; nothing else needed changing:
+  `bar-layout --list` and the Super+Shift+B menu list all three by
+  themselves. Both are 34px tall, see-through, and the exclusive zone is
+  only the bar's height (islands: plus its 8px top margin). Only the
+  pills are drawn (`.modules-center` / all three groups with a background,
+  2px `@primary` border, 16px radius). Windows still start below the
+  bar's full width; Waybar cannot reserve space only under the pill.
+  Checked by Claude: tests (scripts 183, theme 1146, dots 35, install 94);
+  switched live to each layout with `bar-layout` and screenshotted the
+  top of the screen: notch centred with the pill shape, islands three
+  pills with no stray "|" before the tray (fixed after the first
+  screenshot); put back to minimal afterwards (David had not saved a
+  choice, so minimal was his).
   Verified live by David: not yet.
   Verified live by David: not yet.
 
