@@ -1,0 +1,7 @@
+[Default Applications]
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/discord=vesktop.desktop
+image/png=org.gnome.gthumb.desktop
+
+[Added Associations]
+image/png=org.gnome.gthumb.desktop;

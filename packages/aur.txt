@@ -15,5 +15,9 @@ luciole-git             # file manager (name from the portal config)
 ox-bin                  # Ox text editor
 helium-browser-bin      # Helium browser
 proton-pass-bin         # Proton Pass
-vesktop                 # Discord client (paru also finds it if it is official)
-budslink                # earbuds app
+vesktop-bin             # Discord client (ready-made; the name installed on this PC)
+budslink-git            # earbuds app (Sony WF-C510: EQ, controls, transparency); the name on the old PC
+mpd-discord-rpc         # Discord status for mpd: its service file; install.sh
+                        # builds the patched program with album art over it
+claude-desktop          # Claude app
+wttr-bin                # weather in the terminal (wttr)

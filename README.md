@@ -42,6 +42,12 @@ Where scripts live: commands you type are in `home/bin/`, rofi menus in
 - `dots undo` lets you pick changed files and puts them back as they were at the last save; `dots undo --all` puts back everything.
 - Every save is kept by git, so nothing you change through the links is lost for good.
 
+What `dots save` does not cover, so a new PC is complete:
+
+- **New apps:** add each package you install for good to `packages/pacman.txt` or `packages/aur.txt`.
+- **A config for a new app:** make a folder for it in `home/` (laid out like your home folder) and run `dots save`; only folders the repo already looks after are picked up by themselves.
+- **Secrets** (Syncthing's identity, the Last.fm login): run `secrets-backup /path/to/usb` now and then; `install.sh --secrets` puts them back.
+
 ## Install
 
 On a fresh minimal Arch install with a sudo user:
