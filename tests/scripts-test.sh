@@ -20,7 +20,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/ffl" "$repo/home/bin/.local/bin/braille-logo" "$repo/home/waybar/.config/waybar/music.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/waybar/.config/waybar/music.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -220,12 +220,6 @@ check "music: stopping it stops its playerctl" not pkill -0 -f "follow-$work"
 # gpu: runs the program with DRI_PRIME=1 (the Radeon), and says how without one.
 check "gpu: sets DRI_PRIME=1" test "$("$repo/home/bin/.local/bin/gpu" sh -c 'echo $DRI_PRIME')" = 1
 check "gpu: no program is an error" not "$repo/home/bin/.local/bin/gpu"
-
-# ffl: every logo it offers is in the repo; an unknown name is an error.
-for logo in $(grep -oE 'show [a-z-]+\.txt' "$repo/home/bin/.local/bin/ffl" | cut -d' ' -f2); do
-    check "ffl: logo $logo exists" test -s "$repo/home/fastfetch/.config/fastfetch/logos/$logo"
-done
-check "ffl: unknown name is an error" not "$repo/home/bin/.local/bin/ffl" nosuchlogo
 
 # Scratchpad: one key hides the focused window, or brings a hidden one back.
 run "$cli_dir/scratchpad"

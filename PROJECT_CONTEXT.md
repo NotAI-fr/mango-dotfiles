@@ -1493,29 +1493,11 @@ live, and what is left.
   - **fastfetch:** small Arch logo (`arch_small`), padding 2/3, user and
     host on one line, no empty line, shorter cpu/disk/memory/network values:
     59 columns by 16 lines (was 109 by 18). Labels keep the theme's
-    blue/magenta/cyan. David turned down two sets of logos (small
-    mango/laptop/wordmark, then tall grenade/fuse/REZE: "ascii art aint
-    my thing"). He liked the flower Reze holds drawn in braille dots, and
-    asked for detailed eyes in the Chainsaw Man style. Now in
-    `home/fastfetch/.config/fastfetch/logos/`, all braille, all the height
-    of the info block, all original drawings (made from SVGs turned into
-    dots): `flower.txt`, and three tall upright eyes, `eye-reze.txt`
-    (fine strands and a glint), `eye-makima.txt` (ringed iris),
-    `eye-power.txt` (cross pupil). Colours are the terminal's own, so
-    themes recolour them. `ffl flower|reze|makima|power|arch`
-    (`~/.local/bin/ffl`) shows one without touching the config. David then
-    said the eyes look "done in ms paint" and don't follow the anime's eye
-    shapes. Hand-placed dots can't get there; a real picture can:
-    `braille-logo PICTURE NAME [--invert]` (`~/.local/bin/braille-logo`,
-    Python + ffmpeg, no new package) shrinks a picture to 34x16 cells,
-    dithers it (Floyd-Steinberg, so shading becomes dot density) and writes
-    `logos/NAME.txt`; `ffl NAME` shows any such file. So an anime eye
-    needs a close-up picture from David. Also added, drawn as shaded SVGs
-    and dithered the same way: `vinyl.txt`, `moon.txt` (crescent and
-    stars), `cassette.txt`; an anime-style eye drawn the same way came out
-    noisy and was left out. A picture
-    logo (kitty images) was mocked up but not built. The small Arch logo
-    stays until David picks.
+    blue/magenta/cyan. Custom logos were tried
+    and dropped: small ones, tall ones, a Reze flower, eyes, vinyl/moon/
+    cassette in braille dots, and a picture-to-braille converter. None
+    worked for David ("none of these are rly good"), so all of it was
+    removed and fastfetch keeps the small Arch logo.
   Checked: scripts tests 227 (one sound menu only, no slurp, crf 16, Intel
   tried first and x264 after it fails, no Intel try without the driver),
   dots 35, install 103, theme 1180; fastfetch run on the PC.
