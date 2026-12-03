@@ -1385,8 +1385,12 @@ live, and what is left.
   already there; the live files are links into the repo now and
   `mpd-discord-rpc.service` restarted with the `%h` drop-in and came up
   (cloudflared tunnel registered). Not checked: a real fresh install.
-  Noticed, not changed: the bar's weather module names a town in
-  `modules.jsonc`; `budslink` in aur.txt is not found by paru.
+  David's answers: the weather town in `modules.jsonc` stays as it is.
+  budslink (his Sony WF-C510 earbuds app: EQ, controls, transparency) is
+  `budslink-git` in the AUR (the name on the old PC; `budslink` alone does
+  not exist); aur.txt fixed, so the dry run now finds every name. It is
+  not installed on this PC yet: the next `install.sh` (or `paru -S
+  budslink-git`) installs it.
   Verified live by David: not yet.
   Verified live by David: not yet.
   Verified live by David: not yet.

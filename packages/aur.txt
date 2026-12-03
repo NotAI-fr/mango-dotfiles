@@ -16,7 +16,7 @@ ox-bin                  # Ox text editor
 helium-browser-bin      # Helium browser
 proton-pass-bin         # Proton Pass
 vesktop-bin             # Discord client (ready-made; the name installed on this PC)
-budslink                # earbuds app
+budslink-git            # earbuds app (Sony WF-C510: EQ, controls, transparency); the name on the old PC
 mpd-discord-rpc         # Discord status for mpd: its service file; install.sh
                         # builds the patched program with album art over it
 claude-desktop          # Claude app

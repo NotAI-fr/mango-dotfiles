@@ -39,7 +39,7 @@ said() { grep -qF -- "$1" "$out"; }
 
 # --- Fakes ------------------------------------------------------------------
 # Official repo: every name in pacman.txt except "rmpc" (to test the hand-over
-# to paru). The AUR: everything except "budslink" (to test "not found").
+# to paru). The AUR: everything except "budslink-git" (to test "not found").
 # "Installed" packages are lines in $FAKE_STATE/installed.
 fakes="$work/fakes"
 stash="$work/stash"
@@ -63,7 +63,7 @@ esac'
 cat >"$stash/paru" <<'EOF'
 #!/usr/bin/env bash
 case $1 in
-    -Si) [[ $2 != budslink ]] ;;
+    -Si) [[ $2 != budslink-git ]] ;;
     -S) echo "paru $*" >>"$FAKE_LOG"; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
     *) echo "fake paru: unexpected $*" >&2; exit 2 ;;
 esac
@@ -145,9 +145,9 @@ check "rmpc (not official here) went to pacman" not grep -q "pacman -S .* rmpc" 
 check "paru-bin was not built" logged "makepkg -si --noconfirm"
 check "AUR packages not built" logged "paru -S --needed mangowm wlogout"
 check "rmpc was not handed to paru" grep -q "paru -S --needed .* rmpc" "$FAKE_LOG"
-check "unknown budslink was passed to paru" not grep -q "paru -S .*budslink" "$FAKE_LOG"
+check "unknown budslink was passed to paru" not grep -q "paru -S .*budslink-git" "$FAKE_LOG"
 check "unknown budslink not reported" grep -A3 "were not found" "$out" -q
-check "budslink not named in the report" said "      budslink"
+check "budslink not named in the report" said "      budslink-git"
 check "kitty.conf not linked" links_to_repo "$home/.config/kitty/kitty.conf"
 check "theme script not linked" links_to_repo "$home/.local/bin/theme"
 check "fish start file not linked" links_to_repo "$home/.config/fish/conf.d/start-mango.fish"
@@ -240,7 +240,7 @@ pacman -Syu"
 #    not claim everything is installed.
 new_home missing-only
 installer
-sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/aur.txt" | grep -vx budslink >>"$FAKE_STATE/installed"
+sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/aur.txt" | grep -vx budslink-git >>"$FAKE_STATE/installed"
 echo rmpc >>"$FAKE_STATE/installed"
 installer --dry-run
 check "missing-only: claimed everything is installed" not said "everything in the list is installed"
