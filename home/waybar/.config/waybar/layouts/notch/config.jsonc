@@ -1,0 +1,31 @@
+{
+  // The "notch" layout: one compact pill hanging from the middle of the top
+  // edge (flat top, rounded bottom corners), like a phone's notch. The bar
+  // itself is see-through and only as tall as the pill, so the rest of the
+  // top of the screen shows the wallpaper.
+  // Modules are defined in ../../modules.jsonc; the look is in style.css.
+  "include": ["~/.config/waybar/modules.jsonc"],
+
+  "name": "notch",
+  "layer": "top",
+  "position": "top",
+  "height": 34,
+  "spacing": 0,
+  "exclusive": true,
+
+  // Everything sits in the middle group, which style.css draws as the pill:
+  // the essentials only. Weather, bluetooth and temperature are left out
+  // to keep it small (they are on the minimal and islands layouts).
+  "modules-left": [],
+  "modules-center": [
+    "mango/workspaces",
+    "custom/recording",
+    "custom/music",
+    "clock",
+    "wireplumber",
+    "tray",
+    "custom/notification",
+    "custom/power"
+  ],
+  "modules-right": []
+}
