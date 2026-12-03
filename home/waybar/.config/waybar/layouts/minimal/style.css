@@ -46,6 +46,7 @@ window#waybar {
 #custom-weather,
 #custom-night-light,
 #custom-caffeine,
+#custom-recording,
 #custom-notification,
 #custom-power,
 #clock,
@@ -143,6 +144,11 @@ window#waybar {
 #custom-notification.dnd-inhibited-none,
 #custom-notification.dnd-inhibited-notification {
     color: @outline;
+}
+
+/* The recording dot is always red: it only shows while recording. */
+#custom-recording {
+    color: @error;
 }
 
 #network.disconnected,

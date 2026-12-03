@@ -1220,6 +1220,34 @@ live, and what is left.
   screenshot); put back to minimal afterwards (David had not saved a
   choice, so minimal was his).
   Verified live by David: not yet.
+
+- **2026-12-03:** Recording dot, updates button, performance profile
+  (David: a recording dot "could be useful"; updates only if light, in the
+  control centre; power profile always at max; no sidebar or auto-hide).
+  Recording: `custom/recording` in `modules.jsonc`, on all three layouts
+  (minimal after the tray, notch after the workspaces, islands at the end
+  of the left pill): a red `@error` dot while `wf-recorder` runs, nothing
+  otherwise; click runs `rofi-record.sh`, which stops a running recording.
+  `rofi-record.sh` sends Waybar signal 10 when it starts and stops, so the
+  dot is immediate; a `pgrep` every 10s catches a recording that ended by
+  itself. Updates: a seventh SwayNC button, "Updates", opens kitty running
+  `paru -Syu` and waits for Enter. No count: SwayNC button labels are
+  fixed text, so a count would need a bar module or a timer, which David
+  did not want. Power: `launch.conf` sets `performance` at login with
+  `busctl` (`powerprofilesctl` fails: it needs python-gobject, not
+  installed); set live too. Also fixed the copied comment above
+  `exec_once=vesktop` in `launch.conf`.
+  Checked by Claude: tests pass (scripts 183, theme 1146, dots 35,
+  install 94); the profile reads `performance` over D-Bus; a test
+  `wf-recorder` plus signal 10 showed the dot on the live bar and it went
+  away after the recorder stopped (screenshots); SwayNC config parses and
+  was reloaded. Not checked: the Updates button pressed, and the dot's
+  click (it runs the same stop path as the Super+P key).
+  Noticed: two screens are connected (eDP-1 and HDMI-A-2); a test
+  `wf-recorder` with no `-o` or `-g` did not stop on Ctrl+C and had to be
+  killed, so "Capture Fullscreen" in the recorder may hang with two
+  screens. Not changed; needs a live check.
+  Verified live by David: not yet.
   Verified live by David: not yet.
 
 ## 9. Where things live
