@@ -1,0 +1,41 @@
+{
+  // The "floating" layout: the minimal bar with a gap from the screen's edges
+  // and rounded ends. Same modules, same order (see ../minimal/config.jsonc).
+  // This file says only where the bar is and where each module sits.
+  // What a module shows and what clicking it does lives in ../../modules.jsonc
+  // (shared by every layout); its shape is in layout.css next to this file, and
+  // its colours come from the style picked with Super+Shift+B (../../styles/).
+  "include": ["~/.config/waybar/modules.jsonc"],
+
+  "name": "floating",
+  "layer": "top",
+  "position": "top",
+  "height": 36,
+  "margin-top": 8,
+  "margin-left": 10,
+  "margin-right": 10,
+  "spacing": 0,
+  "fixed-center": true,
+  "exclusive": true,
+
+  // Same order as the old Polybar "minimal" bar, plus the notification bell
+  // on the right. Night light and caffeine are not on the bar (David,
+  // 2026-12-02): they are in the SwayNC panel and on Super+Shift+N / C.
+  "modules-left": [
+    "mango/workspaces",
+    "custom/weather",
+    "tray",
+    "custom/recording"
+  ],
+  "modules-center": [
+    "custom/music"
+  ],
+  "modules-right": [
+    "bluetooth",
+    "wireplumber",
+    "temperature",
+    "clock",
+    "custom/notification",
+    "custom/power"
+  ]
+}

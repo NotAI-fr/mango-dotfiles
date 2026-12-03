@@ -1,0 +1,28 @@
+/* The "underline" style: like default, but no "|" lines: each module has a thin
+ * accent line under it instead.
+ * A style names the colours the layouts and common.css use, from the
+ * theme's roles in colors.css, so it follows every theme:
+ *   @bar_bg @bar_line      a strip bar (minimal, bottom, floating) and its line
+ *   @group_bg @group_line  the left / middle / right groups on a strip bar
+ *   @pill_bg @pill_line    the pills of notch and islands
+ *   @sep_line              the "|" lines between modules
+ *   @fg @fg_dim            module text; dim text (empty workspaces, paused)
+ * Extra touches go after the colours, each starting with window#waybar so
+ * they win over common.css. A style never changes sizes or positions. */
+
+@define-color bar_bg alpha(@surface, 0.75);
+@define-color bar_line @primary;
+@define-color group_bg alpha(@surface, 0);
+@define-color group_line alpha(@surface, 0);
+@define-color pill_bg alpha(@surface, 0.9);
+@define-color pill_line @primary;
+@define-color sep_line alpha(@surface, 0);
+@define-color fg @on_surface;
+@define-color fg_dim @outline;
+
+/* The line under each module (workspaces have their own underline). */
+window#waybar .modules-left > widget > *:not(#workspaces),
+window#waybar .modules-center > widget > *,
+window#waybar .modules-right > widget > * {
+    box-shadow: inset 0 -2px 0 alpha(@primary, 0.7);
+}

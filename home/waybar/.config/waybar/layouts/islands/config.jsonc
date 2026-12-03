@@ -3,7 +3,8 @@
   // below the top edge, with the wallpaper showing between and around them:
   // workspaces on the left, music and clock in the middle, tray and system
   // on the right. Same modules as minimal.
-  // Modules are defined in ../../modules.jsonc; the look is in style.css.
+  // Modules are defined in ../../modules.jsonc; the shape is in layout.css,
+  // the colours in the style picked with Super+Shift+B (../../styles/).
   "include": ["~/.config/waybar/modules.jsonc"],
 
   "name": "islands",

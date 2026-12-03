@@ -3,7 +3,7 @@
 # itself when a player is stopped, so it could not show a stop sign; this
 # prints one line of JSON every time the player changes instead:
 #   playing   󰐊 Artist - Title
-#   paused    󰏤 Artist - Title   (dimmed by style.css)
+#   paused    󰏤 Artist - Title   (dimmed by common.css)
 #   stopped   󰓛                  (also when no player is open)
 # playerctld follows whichever player was used last (rmpc through mpd-mpris,
 # a browser, Spotify). Clicks are set in modules.jsonc.
