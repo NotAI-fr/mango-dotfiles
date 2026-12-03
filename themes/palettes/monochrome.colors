@@ -29,7 +29,8 @@ surface_container_highest = #2E2E2E
 on_surface = #D4D4D4
 on_surface_variant = #9A9A9A
 outline = #6E6E6E
-outline_variant = #333333
+# outline_variant: faint lines (#333333 barely showed on the background)
+outline_variant = #404040
 shadow = #000000
 
 # Terminal colours

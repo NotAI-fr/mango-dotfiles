@@ -1567,6 +1567,32 @@ live, and what is left.
   grey-blue to clear light blue; on csm-flower it is clearly teal. His
   wallpaper was put back after. Tests: scripts 235.
   Verified live by David: not yet.
+- **2026-12-03:** Theming pass on the static themes (David: after seeing
+  Material You, "some of my static themes had imperfections"; also
+  "dont forget vesktop"). Compared each palette with how Material You
+  builds its roles, and checked contrast of the main pairs. Fixed:
+  - **Catppuccin and Gruvbox `primary_container`** was a plain grey
+    surface (#313244, #3C3836); Material You's is the accent tinted into
+    the background. Now a quarter accent over the background (#444662,
+    #5C4D2A), so selections in Kate, rmpc's current song and btop's
+    selected row read as the accent, not grey.
+  - **Gruvbox `secondary`** was the grey #A89984, so btop's graphs,
+    Kate's types, kitty's links, rofi's "active" rows and Mango's
+    scratchpad border were grey. Now Gruvbox orange #FE8019, a warm
+    neighbour of the yellow accent, the way Material You's secondary
+    relates to its primary.
+  - **Monochrome `outline_variant`** #333333 was 1.5:1 on the background
+    (faint lines barely showed; Material You's is about 2:1): now #404040.
+  - **Vesktop:** danger buttons (leave, delete) turned grey or took the
+    accent on hover; they now stay the theme's error colour.
+  - The palette headers no longer say "not wired up or checked live".
+  Checked: theme tests 1036 (the count is lower than before only because
+  David removed wallpapers it loops over); every theme switched live for
+  a screenshot of the bar and the launcher (then Material You and his
+  wallpaper put back): bars and rofi follow each accent. Not checked by
+  eye: Vesktop (it was not on screen), Kate, btop, rmpc, wlogout and the
+  lock screen under the static themes.
+  Verified live by David: not yet.
 
 ## 9. Where things live
 

@@ -82,7 +82,9 @@
     --link: {{colors.on_surface.default.hex}};
     --link-hover: {{colors.primary.default.hex}};
 
-    /* Borders, scrollbars, and states (danger = error, online = green). */
+    /* Borders, scrollbars, and states (danger = error, online = green).
+     * Danger buttons (leave server, delete) stay the error colour when you
+     * point at them; they used to turn grey or take the accent. */
     --border-subtle: {{colors.surface_container_high.default.hex}};
     --border-muted: {{colors.surface_container_highest.default.hex}};
     --border-normal: {{colors.outline_variant.default.hex}};
@@ -111,17 +113,17 @@
     --control-secondary-text-default: {{colors.on_surface.default.hex}};
     --control-secondary-text-hover: {{colors.primary.default.hex}};
     --control-critical-primary-background-default: {{colors.error.default.hex}};
-    --control-critical-primary-background-hover: {{colors.outline.default.hex}};
-    --control-critical-primary-border-default: {{colors.outline.default.hex}};
-    --control-critical-primary-border-hover: {{colors.outline.default.hex}};
+    --control-critical-primary-background-hover: {{colors.error.default.hex}}D9;
+    --control-critical-primary-border-default: {{colors.error.default.hex}};
+    --control-critical-primary-border-hover: {{colors.error.default.hex}};
     --control-critical-primary-text-default: {{colors.on_error.default.hex}};
     --control-critical-primary-text-hover: {{colors.on_error.default.hex}};
-    --control-critical-secondary-background-default: {{colors.primary.default.hex}}12;
-    --control-critical-secondary-background-hover: {{colors.primary.default.hex}}24;
-    --control-critical-secondary-border-default: {{colors.outline.default.hex}};
-    --control-critical-secondary-border-hover: {{colors.on_surface_variant.default.hex}};
+    --control-critical-secondary-background-default: {{colors.error.default.hex}}14;
+    --control-critical-secondary-background-hover: {{colors.error.default.hex}}26;
+    --control-critical-secondary-border-default: {{colors.error.default.hex}}80;
+    --control-critical-secondary-border-hover: {{colors.error.default.hex}};
     --control-critical-secondary-text-default: {{colors.on_surface.default.hex}};
-    --control-critical-secondary-text-hover: {{colors.primary.default.hex}};
+    --control-critical-secondary-text-hover: {{colors.error.default.hex}};
     --control-connected-background-default: {{colors.surface_container_highest.default.hex}};
     --control-connected-background-hover: {{colors.outline_variant.default.hex}};
     --control-icon-only-background-active: {{colors.outline_variant.default.hex}};

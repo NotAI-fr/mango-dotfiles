@@ -1,11 +1,15 @@
-# Gruvbox Dark with yellow as the accent. Not wired up or checked live yet.
-# Same names as monochrome.colors.
+# Gruvbox Dark with yellow as the accent. Same names as monochrome.colors.
+# Containers are tinted with the accent, the way Material You makes them
+# (primary_container: a quarter yellow over the background), and secondary is
+# Gruvbox orange, a warm neighbour of the yellow like Material You's
+# secondary (it was the grey #A89984, which made btop's graphs, Kate's
+# types and rofi's active rows grey).
 
 primary = #FABD2F
 on_primary = #282828
-primary_container = #3C3836
+primary_container = #5C4D2A
 on_primary_container = #FABD2F
-secondary = #A89984
+secondary = #FE8019
 on_secondary = #282828
 tertiary = #B8BB26
 on_tertiary = #282828
