@@ -166,48 +166,39 @@ These are agreed. Don't reopen them without new evidence.
 
 - **Shared pieces:** `modules.jsonc` (what each module does) and `colors.css`
   (written by the theme switcher).
-- **Layout and style are separate choices** (since 2026-12-03, David asked
-  for a style switcher). Any style works with any layout.
-  - A **layout** is the shape: a folder `layouts/<name>/` with
-    `config.jsonc` (where the bar is, which modules sit where) and
-    `layout.css` (strip or pills, radii, margins). A layout never picks a
-    colour; it uses the names a style defines.
-  - A **style** is the look: `styles/<name>.css` defines nine colour names
-    from the theme's roles: `@bar_bg @bar_line` (strip bars),
-    `@group_bg @group_line` (the three groups on a strip bar, invisible in
-    default), `@pill_bg @pill_line` (notch and islands), `@sep_line` (the
-    "|" lines), `@fg @fg_dim` (text). It may add touches after them, each
-    starting `window#waybar` so they win over `common.css`; it never
-    changes sizes or positions.
-  - `common.css` holds what every bar has: font, module room, "|" lines,
-    workspace and state colours, tooltip.
-  - `bar-layout` writes `~/.config/waybar/active.css`, which Waybar loads:
-    `@import` colors.css, the style, common.css, the layout's layout.css,
-    in that order. Changing layout restarts Waybar; changing style only
-    rewrites active.css and sends USR2 (no restart). Choices are kept in
-    `current-layout` and `current-style` (`dots` skips them and
-    active.css).
-  - Adding a layout or style means adding a folder or file (and re-running
-    stow); the lists find them.
-  - Layouts: *minimal* (slim strip, line underneath; modelled on David's
-    old Polybar bar, not on the earlier Waybar attempt; 36px, 16px bold
-    FiraMono, 20px tray icons, "|" lines, active workspace accent and
-    underlined, no night-light/caffeine buttons), *bottom* (minimal at the
-    bottom, line on top), *floating* (minimal with an 8px gap and rounded
-    ends, line all round), *notch* (one pill hanging from the top middle:
-    workspaces, music, clock, volume, tray, bell, power), *islands* (three
-    pills 8px below the top: workspaces and weather; music and clock; tray
-    and system).
-  - Styles: *default* (the original look: 75% see-through strip, accent
-    line and "|" lines), *solid* (no see-through), *outlined* (no bar, each
-    group or pill outlined in the accent), *blocks* (no bar, each group or
-    pill a solid tinted block, quiet lines), *glass* (darker, more
-    see-through, faint edges), *underline* (no "|" lines, a thin accent
-    line under each module).
-- **Menu:** Super+Shift+B asks "Layout: <now>" or "Style: <now>", then
-  lists those with the current one preselected (one key, two short steps;
-  chosen over a second key so there is only one to remember). Mango starts
-  Waybar through `bar-layout` at login.
+- **Four finished bars, no style mixing** (David, 2026-12-03). A style
+  switcher (any look on any shape) was built and tried the same evening:
+  several mixes looked odd (outlined and blocks turned minimal into
+  floating, glass on minimal looked like islands on a background) and he
+  liked only a few pairs. So each bar is a fixed preset; Super+Shift+B
+  lists the bars, nothing else. Do not bring the style menu back without
+  a new request.
+  - Each bar is a folder `layouts/<name>/`: `config.jsonc` (where the bar
+    is, which modules sit where) and `style.css`, which imports
+    `../../colors.css`, one skin `../../skins/<skin>.css` and
+    `../../common.css` in that order, then gives the bar's own shape.
+  - A **skin** names nine colours from the theme's roles (`@bar_bg
+    @bar_line @group_bg @group_line @pill_bg @pill_line @sep_line @fg
+    @fg_dim`); shapes use only those names. Two skins: *default* (the
+    theme's `surface_container` at 60%: tinted and see-through; the old 75%
+    `surface` "often looks like a black bg") and *glass* (`surface` at
+    45-50% with a faint `on_surface` edge instead of the accent line).
+  - `common.css`: what every bar shares (font, room, "|" lines, workspace
+    and state colours, tooltip). The workspaces open every bar and never
+    get a "|" line: named in common.css, and a test checks every layout
+    puts them first (the line came back twice).
+  - Bars: *minimal* + default (slim strip, accent line underneath;
+    modelled on David's old Polybar bar, 36px, 16px bold FiraMono, "|"
+    lines, active workspace accent and underlined; "for sure a must"),
+    *floating* + glass (minimal with an 8px gap, 10px corners), *notch* +
+    glass (one pill hanging from the top middle, 12px bottom corners),
+    *islands* + glass (three pills, 10px corners; on probation: David may
+    drop it, which is deleting `layouts/islands` and restowing).
+  - Removed after trying: the *bottom* bar, and the solid, outlined,
+    blocks and underline looks.
+- **Menu:** Super+Shift+B lists the bars, the current one preselected.
+  `bar-layout` does the work and remembers the choice in
+  `~/.config/waybar/current-layout`; Mango starts Waybar through it at login.
 - **Media module:** `custom/music`, run by `waybar/music.sh` (since
   2026-12-02; it was Waybar's built-in MPRIS module, which hides itself when
   a player is stopped). It follows the last-used player through playerctld
@@ -1298,6 +1289,24 @@ live, and what is left.
   floating and bottom; the first menu step showed "Layout: notch / Style:
   default". Fixed after the screenshots: a "|" line before the tray when
   it opens islands' right pill. Put back to notch / default.
+  Verified live by David: not yet.
+
+- **2026-12-03:** Style switcher replaced by four fixed bars (David tried
+  everything: bottom "can go", minimal is a must but odd with some looks,
+  underline and solid bad, glass good on notch, default "too dark",
+  islands "kinda meh", floating too rounded). See "Four finished bars"
+  above. `bar-layout` and its menu are back to one list; `styles/` became
+  `skins/` with default and glass only; each layout's shape and skin are
+  in its own `style.css` again. The "|" line before the workspaces (and
+  before the music in the middle) came back because those modules are not
+  wrapped the way the generic first-child rule expects; both are now
+  named in `common.css` (notch gives the music its line back). Tests:
+  scripts 222 (every bar imports colours, an existing skin and common in
+  order, picks no theme colour itself, puts the workspaces first, and
+  common.css names the workspaces), theme 1146, dots 35, install 94.
+  Live: screenshots of all four bars, no line before the workspaces or
+  the music; put back to notch. Removed the leftover `styles/` and
+  `layouts/bottom` links from `~/.config/waybar`.
   Verified live by David: not yet.
   Verified live by David: not yet.
   Verified live by David: not yet.
