@@ -1493,17 +1493,17 @@ live, and what is left.
   - **fastfetch:** small Arch logo (`arch_small`), padding 2/3, user and
     host on one line, no empty line, shorter cpu/disk/memory/network values:
     59 columns by 16 lines (was 109 by 18). Labels keep the theme's
-    blue/magenta/cyan. David turned down a first set of small
-    logos (mango, laptop, wordmark): small logos sit off-centre beside the
-    tall info block. He likes Reze (Chainsaw Man), but not a whole figure,
-    so three tall original logos, the height of the info block, are in
-    `home/fastfetch/.config/fastfetch/logos/`: a grenade with its pin ring
-    (her choker pin), a firework on a fuse, and REZE in block letters top
-    to bottom. Coloured with the terminal's red and yellow, so themes
-    recolour them. Try one with `fastfetch --logo
-    ~/.config/fastfetch/logos/reze.txt --logo-type file --logo-color-1 red
-    --logo-color-2 yellow --logo-color-3 red --logo-padding-top 0`. The
-    small Arch logo stays until David picks.
+    blue/magenta/cyan. David turned down two sets of logos (small
+    mango/laptop/wordmark, then tall grenade/fuse/REZE: "ascii art aint
+    my thing", he likes detailed, fuller styling). Now: the flower Reze
+    holds, three ways, the height of the info block: in letters
+    (`logos/flower.txt`), in braille dots (`logos/flower-dots.txt`), both
+    made from one original drawing turned into characters, petals in the
+    terminal's red, centre yellow, stem green; and as a real picture that
+    kitty shows (fastfetch `--logo-type kitty`), which would be redrawn in
+    each theme's colours. The picture option is only a mock-up so far; if
+    David picks it, `theme` needs to redraw it per theme. The small Arch
+    logo stays until David picks.
   Checked: scripts tests 227 (one sound menu only, no slurp, crf 16, Intel
   tried first and x264 after it fails, no Intel try without the driver),
   dots 35, install 103, theme 1180; fastfetch run on the PC.
