@@ -1557,6 +1557,16 @@ live, and what is left.
   foobar kept when removing foo, a failed removal edits nothing), and the
   same by hand with fish. Not run live with real paru.
   Verified live by David: not yet.
+- **2026-12-03:** Glass bars' edge in full accent (David: on the notch bar
+  "the border is still very near dark gray"). The glass skin (notch,
+  floating, islands) drew the edge as the accent at 55% over a half
+  see-through pill, which on a blue wallpaper with a pale blue accent
+  came out grey. Now `bar_line` and `pill_line` are `@primary` itself and
+  the "|" lines 80% (was 50%). Checked live with screenshots: on his
+  wallpaper (anime-girl-snow-coat, accent #a0cafd) the edge went from
+  grey-blue to clear light blue; on csm-flower it is clearly teal. His
+  wallpaper was put back after. Tests: scripts 235.
+  Verified live by David: not yet.
 
 ## 9. Where things live
 
