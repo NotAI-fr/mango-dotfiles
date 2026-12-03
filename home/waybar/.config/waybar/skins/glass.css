@@ -1,5 +1,6 @@
-/* The "glass" skin: darker and more see-through, a soft faint edge instead of the
- * accent line. Groups are not drawn, so a strip bar stays one piece.
+/* The "glass" skin: darker and more see-through; the edge and "|" lines are the
+ * accent at about half strength (a grey edge looked the same on every
+ * wallpaper: David, 2026-12-03). Groups are not drawn, so a strip bar stays one piece.
  * A skin is the colours of a bar, shared by the layouts that use it (each
  * layout's style.css imports one; you pick a layout, not a skin). It names
  * the colours common.css and the layouts use, from the theme's roles in
@@ -8,15 +9,20 @@
  *   @group_bg @group_line  the left / middle / right groups on a strip bar
  *   @pill_bg @pill_line    the pills of notch and islands
  *   @sep_line              the "|" lines between modules
- *   @fg @fg_dim            module text; dim text (empty workspaces, paused)
+ *   @fg @fg_soft @fg_dim   module text; paused music and muted volume;
+ *                          empty workspaces and stopped music. Soft and dim
+ *                          are the accent mixed into the text colour, so
+ *                          they follow the palette instead of going grey
+ *                          (David, 2026-12-03).
  * A skin never changes sizes or positions. */
 
 @define-color bar_bg alpha(@surface, 0.45);
-@define-color bar_line alpha(@on_surface, 0.15);
+@define-color bar_line alpha(@primary, 0.55);
 @define-color group_bg alpha(@surface, 0);
 @define-color group_line alpha(@surface, 0);
 @define-color pill_bg alpha(@surface, 0.5);
-@define-color pill_line alpha(@on_surface, 0.15);
-@define-color sep_line alpha(@on_surface, 0.2);
+@define-color pill_line alpha(@primary, 0.55);
+@define-color sep_line alpha(@primary, 0.5);
 @define-color fg @on_surface;
-@define-color fg_dim @outline;
+@define-color fg_soft mix(@primary, @on_surface, 0.55);
+@define-color fg_dim alpha(mix(@primary, @on_surface, 0.4), 0.6);

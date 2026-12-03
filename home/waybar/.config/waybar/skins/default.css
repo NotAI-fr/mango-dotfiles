@@ -10,7 +10,11 @@
  *   @group_bg @group_line  the left / middle / right groups on a strip bar
  *   @pill_bg @pill_line    the pills of notch and islands
  *   @sep_line              the "|" lines between modules
- *   @fg @fg_dim            module text; dim text (empty workspaces, paused)
+ *   @fg @fg_soft @fg_dim   module text; paused music and muted volume;
+ *                          empty workspaces and stopped music. Soft and dim
+ *                          are the accent mixed into the text colour, so
+ *                          they follow the palette instead of going grey
+ *                          (David, 2026-12-03).
  * A skin never changes sizes or positions. */
 
 @define-color bar_bg alpha(@surface_container, 0.6);
@@ -21,4 +25,5 @@
 @define-color pill_line @primary;
 @define-color sep_line alpha(@primary, 0.9);
 @define-color fg @on_surface;
-@define-color fg_dim @outline;
+@define-color fg_soft mix(@primary, @on_surface, 0.55);
+@define-color fg_dim alpha(mix(@primary, @on_surface, 0.4), 0.6);
