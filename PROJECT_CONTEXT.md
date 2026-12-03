@@ -1348,6 +1348,50 @@ live, and what is left.
   in the tinted colour; then put back to Material You on his wallpaper
   and his minimal bar.
   Verified live by David: not yet.
+
+- **2026-12-03:** Restore audit (David: is `dots save` all the upkeep a
+  new PC needs, and what is missing?). Compared the live PC with the repo
+  (`~/.config`, `~/.local/bin`, `~/.local/share`, `~/.local/libexec`, user
+  services, `pacman -Qqen` / `-Qqem` against `packages/`).
+  Added: `home/discord-rpc/` (David's mpd-discord-rpc album-art setup:
+  `~/.config/discord-rpc/config.toml`, the service drop-in, now with `%h`
+  instead of `/home/nobloat`, and the supervisor, art server and source
+  patch in `~/.local/libexec/mpd-discord-rpc-embedded-art/`); `home/xdg/`
+  (`~/.config/mimeapps.list`, default apps). Packages: power-profiles-
+  daemon, python-pipx, rust, cloudflared, pipewire-alsa, pipewire-jack,
+  gst-plugin-pipewire, libpulse, ttf-jetbrains-mono-nerd; AUR: vesktop
+  became vesktop-bin (what is installed), mpd-discord-rpc, claude-desktop,
+  wttr-bin. install.sh: Kate's three colour settings with kwriteconfig6
+  (not the whole katerc, which Kate rewrites with sessions and sizes);
+  power-profiles-daemon enabled; juice-lyrics with pipx from
+  NotAI-fr/juice-lyrics v2.0.0b3; the patched mpd-discord-rpc built from
+  upstream v1.11.0 (the release the PC's copy is built from) into
+  `~/.local/bin`, then its service enabled. README: what `dots save` does
+  not cover (new packages, a new app's config folder, secrets).
+  Skipped on purpose: caches and app state (fish_variables, zoxide,
+  gvfs, Trash, recently-used, Fragments, gthumb, qalculate, Helium,
+  Proton Pass, Vesktop's own files, dconf), Kate's katerc and session
+  files, `user-dirs.*` (made by xdg-user-dirs), Claude's own files, the
+  Arch base system (base, linux, firmware, efibootmgr, intel-ucode,
+  mkinitcpio, sudo, wpa_supplicant, zram-generator: set up by the Arch
+  install), paru-bin (install.sh builds it). Secrets stay on USB via
+  `secrets-backup`: mpdscribble's login, Syncthing's keys, and `gh`'s
+  login (`~/.config/gh`, not in secrets-backup: just run `gh auth login`
+  again).
+  Checked: tests (install 100: Kate settings, power profiles, pipx,
+  RPC fetch at v1.11.0, a failed build is reported and its service not
+  enabled; theme 1180, scripts 222, dots 35); `install.sh --dry-run` on
+  the PC lists the new steps and says juice-lyrics and the RPC are
+  already there; the live files are links into the repo now and
+  `mpd-discord-rpc.service` restarted with the `%h` drop-in and came up
+  (cloudflared tunnel registered). Not checked: a real fresh install.
+  David's answers: the weather town in `modules.jsonc` stays as it is.
+  budslink (his Sony WF-C510 earbuds app: EQ, controls, transparency) is
+  `budslink-git` in the AUR (the name on the old PC; `budslink` alone does
+  not exist); aur.txt fixed, so the dry run now finds every name. It is
+  not installed on this PC yet: the next `install.sh` (or `paru -S
+  budslink-git`) installs it.
+  Verified live by David: not yet.
   Verified live by David: not yet.
   Verified live by David: not yet.
 

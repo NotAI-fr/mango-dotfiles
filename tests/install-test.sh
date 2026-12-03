@@ -39,7 +39,7 @@ said() { grep -qF -- "$1" "$out"; }
 
 # --- Fakes ------------------------------------------------------------------
 # Official repo: every name in pacman.txt except "rmpc" (to test the hand-over
-# to paru). The AUR: everything except "budslink" (to test "not found").
+# to paru). The AUR: everything except "budslink-git" (to test "not found").
 # "Installed" packages are lines in $FAKE_STATE/installed.
 fakes="$work/fakes"
 stash="$work/stash"
@@ -63,7 +63,7 @@ esac'
 cat >"$stash/paru" <<'EOF'
 #!/usr/bin/env bash
 case $1 in
-    -Si) [[ $2 != budslink ]] ;;
+    -Si) [[ $2 != budslink-git ]] ;;
     -S) echo "paru $*" >>"$FAKE_LOG"; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
     *) echo "fake paru: unexpected $*" >&2; exit 2 ;;
 esac
@@ -71,6 +71,10 @@ EOF
 chmod +x "$stash/paru"
 fake git "$log_line"'; mkdir -p "${@: -1}"'
 fake makepkg "$log_line"'; cp "'"$stash"'/paru" "'"$fakes"'/paru"'
+# Your own tools: pipx and cargo would download; kwriteconfig6 is logged.
+fake pipx "$log_line"
+fake cargo "$log_line"
+fake kwriteconfig6 "$log_line"
 for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep swaybg; do
     fake "$name" "[[ \$1 == is-enabled ]] && exit 1; $log_line; [[ \$(basename \$0) == pgrep ]] && exit 1; exit 0"
 done
@@ -141,9 +145,9 @@ check "rmpc (not official here) went to pacman" not grep -q "pacman -S .* rmpc" 
 check "paru-bin was not built" logged "makepkg -si --noconfirm"
 check "AUR packages not built" logged "paru -S --needed mangowm wlogout"
 check "rmpc was not handed to paru" grep -q "paru -S --needed .* rmpc" "$FAKE_LOG"
-check "unknown budslink was passed to paru" not grep -q "paru -S .*budslink" "$FAKE_LOG"
+check "unknown budslink was passed to paru" not grep -q "paru -S .*budslink-git" "$FAKE_LOG"
 check "unknown budslink not reported" grep -A3 "were not found" "$out" -q
-check "budslink not named in the report" said "      budslink"
+check "budslink not named in the report" said "      budslink-git"
 check "kitty.conf not linked" links_to_repo "$home/.config/kitty/kitty.conf"
 check "theme script not linked" links_to_repo "$home/.local/bin/theme"
 check "fish start file not linked" links_to_repo "$home/.config/fish/conf.d/start-mango.fish"
@@ -166,6 +170,12 @@ check "NetworkManager not enabled" logged "sudo systemctl enable NetworkManager.
 check "NetworkManager started mid-install" not logged "enable --now NetworkManager"
 check "mpd/Syncthing not enabled" logged "systemctl --user enable --now mpd.service syncthing.service"
 check "mpdscribble turned on without its login" not logged "mpdscribble.service"
+check "power profiles not turned on" logged "sudo systemctl enable --now power-profiles-daemon.service"
+check "Kate not told to use the Mango colours" logged "kwriteconfig6 --file katerc --group UiSettings --key ColorScheme Mango"
+check "juice-lyrics not installed with pipx" logged "pipx install git+https://github.com/NotAI-fr/juice-lyrics.git@v2.0.0b3"
+check "mpd-discord-rpc source not fetched at the release" logged "git clone --depth 1 --branch v1.11.0 https://github.com/JakeStanger/mpd-discord-rpc.git"
+check "a failed RPC build was not reported" said "Could not build the patched mpd-discord-rpc"
+check "mpd-discord-rpc turned on without its program" not logged "mpd-discord-rpc.service"
 check "no-secrets run didn't explain the skip" said "No --secrets file given"
 check "shell not changed to /usr/bin/fish" logged "chsh -s /usr/bin/fish"
 check "the install changed files in the repo" test "$(git -C "$repo" status --porcelain --ignored)" = "$repo_before"
@@ -230,7 +240,7 @@ pacman -Syu"
 #    not claim everything is installed.
 new_home missing-only
 installer
-sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/aur.txt" | grep -vx budslink >>"$FAKE_STATE/installed"
+sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/aur.txt" | grep -vx budslink-git >>"$FAKE_STATE/installed"
 echo rmpc >>"$FAKE_STATE/installed"
 installer --dry-run
 check "missing-only: claimed everything is installed" not said "everything in the list is installed"
