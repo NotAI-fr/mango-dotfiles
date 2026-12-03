@@ -57,6 +57,9 @@ case $name in
         sed -n "${n}p" "$FAKE_ANSWERS"
         ;;
     slurp) echo "10,20 300x200" ;;
+    # A 1 second wait (the recorder giving wf-recorder time to fail) takes
+    # 0.2 s here, enough for a fake wf-recorder to have stopped.
+    sleep) [[ $1 == 1 ]] && /usr/bin/sleep 0.2 ;;
     mmsg) [[ "$*" == "get cursorpos" ]] && echo '{"x":10.5,"y":20.2,"monitor":"HDMI-A-2"}' ;;
     pgrep) [[ " ${FAKE_RUNNING:-} " == *" ${*: -1} "* ]]; exit ;;
     pactl)
@@ -115,23 +118,44 @@ check "an X11 tool or gammastep is still used" \
     "$repo/home/rofi" "$repo/home/mango" "$repo/home/waybar" "$repo/home/wlogout" "$repo/home/swaync" "$repo/home/hypr" "$repo/home/bin"
 
 # 3. Recorder.
-ANSWERS=("󰆏  Select Region" "󰍭  Muted (No Audio)"); RUNNING=""
+# No Intel video driver here, so x264 makes the picture.
+export VAAPI_DRIVER_DIR="$work/no-vaapi"
+ANSWERS=("󰍭  Muted (No Audio)"); RUNNING=""
 run "$rofi_dir/rofi-record.sh"
-check "recorder: region, muted" logged "wf-recorder -g 10,20 300x200 -c libx264"
+check "recorder: asks only for the sound (one menu)" test "$(grep -c '^rofi ' "$log")" -eq 1
+check "recorder: no region picking" not logged "slurp"
+check "recorder: muted, whole screen under the mouse" logged "wf-recorder -o HDMI-A-2 -c libx264 -p preset=ultrafast -p crf=16"
 check "recorder: muted has no audio" not logged "--audio"
+check "recorder: no driver, no hardware try" not logged "h264_vaapi"
 check "recorder: file in ~/Videos/Recordings" grep -qE "wf-recorder .*-f $home/Videos/Recordings/rec_.*\.mp4" "$log"
 
-ANSWERS=("󰹑  Capture Fullscreen" "󰍬  Microphone Only")
+ANSWERS=("󰍬  Microphone Only")
 run "$rofi_dir/rofi-record.sh"
-check "recorder: fullscreen has no -g" not logged "wf-recorder -g"
-check "recorder: fullscreen not on the screen the mouse is on" logged "wf-recorder -o HDMI-A-2 --audio=mic0"
-check "recorder: mic" logged "--audio=mic0"
+check "recorder: mic" logged "wf-recorder -o HDMI-A-2 --audio=mic0"
 
-ANSWERS=("󰹑  Capture Fullscreen" "󰎆  PC Audio Only")
+ANSWERS=("󰎆  PC Audio Only")
 run "$rofi_dir/rofi-record.sh"
 check "recorder: PC audio" logged "wf-recorder -o HDMI-A-2 --audio=speakers0.monitor"
 
-ANSWERS=("󰹑  Capture Fullscreen" "󰋎  Mic + PC Audio")
+# With the Intel driver: the graphics chip is tried first. The fake
+# wf-recorder stops at once, as a refusing chip would, so x264 takes over.
+intel_node=""
+for node in /dev/dri/renderD*; do
+    [[ $(cat "/sys/class/drm/${node##*/}/device/vendor" 2>/dev/null) == 0x8086 ]] && intel_node=$node
+done
+if [[ -n $intel_node ]]; then
+    mkdir -p "$work/vaapi"; : >"$work/vaapi/i965_drv_video.so"
+    export VAAPI_DRIVER_DIR="$work/vaapi"
+    ANSWERS=("󰍭  Muted (No Audio)")
+    run "$rofi_dir/rofi-record.sh"
+    check "recorder: tries the Intel chip first" logged "wf-recorder -o HDMI-A-2 -c h264_vaapi -d $intel_node"
+    check "recorder: falls back to x264 when the chip refuses" logged "-c libx264 -p preset=ultrafast"
+    export VAAPI_DRIVER_DIR="$work/no-vaapi"
+else
+    echo "skip: no Intel graphics here, hardware-recording path not tried"
+fi
+
+ANSWERS=("󰋎  Mic + PC Audio")
 run "$rofi_dir/rofi-record.sh"
 check "recorder: mix makes a null sink" logged "pactl load-module module-null-sink sink_name=rec_mix"
 check "recorder: mix loops the mic" logged "module-loopback source=mic0 sink=rec_mix"
