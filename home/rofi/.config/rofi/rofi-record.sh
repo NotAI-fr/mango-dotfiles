@@ -18,6 +18,7 @@ MIX_FILE="${XDG_RUNTIME_DIR:-/tmp}/rofi-record-mix"
 # ==========================================
 if pgrep -x "wf-recorder" > /dev/null; then
     pkill -INT -x "wf-recorder"
+    pkill -RTMIN+10 -x waybar   # hide the bar's red recording dot
     if [[ -f "$MIX_FILE" ]]; then
         sleep 1
         while read -r module; do pactl unload-module "$module"; done < "$MIX_FILE"
@@ -57,6 +58,11 @@ if [[ "$VIDEO_CHOICE" == *"Region"* ]]; then
     GEOM=$(slurp)
     if [[ -z "$GEOM" ]]; then exit 0; fi
     AREA=(-g "$GEOM")
+else
+    # Fullscreen: name the screen the mouse is on, as Mango reports it, so
+    # wf-recorder never has to guess (the laptop panel is switched off).
+    OUTPUT=$(mmsg get cursorpos 2>/dev/null | sed -n 's/.*"monitor":"\([^"]*\)".*/\1/p')
+    if [[ -n "$OUTPUT" ]]; then AREA=(-o "$OUTPUT"); fi
 fi
 
 # ==========================================
@@ -92,3 +98,4 @@ sleep 0.5
 wf-recorder "${AREA[@]}" "${SOUND[@]}" \
     -c libx264 -p preset=ultrafast -p crf=22 -x yuv420p -C aac \
     -f "$FILE" > /dev/null 2>&1 &
+pkill -RTMIN+10 -x waybar   # show the bar's red recording dot

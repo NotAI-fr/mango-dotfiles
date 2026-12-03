@@ -57,6 +57,7 @@ case $name in
         sed -n "${n}p" "$FAKE_ANSWERS"
         ;;
     slurp) echo "10,20 300x200" ;;
+    mmsg) [[ "$*" == "get cursorpos" ]] && echo '{"x":10.5,"y":20.2,"monitor":"HDMI-A-2"}' ;;
     pgrep) [[ " ${FAKE_RUNNING:-} " == *" ${*: -1} "* ]]; exit ;;
     pactl)
         case $1 in
@@ -123,18 +124,19 @@ check "recorder: file in ~/Videos/Recordings" grep -qE "wf-recorder .*-f $home/V
 ANSWERS=("󰹑  Capture Fullscreen" "󰍬  Microphone Only")
 run "$rofi_dir/rofi-record.sh"
 check "recorder: fullscreen has no -g" not logged "wf-recorder -g"
-check "recorder: mic" logged "wf-recorder --audio=mic0"
+check "recorder: fullscreen not on the screen the mouse is on" logged "wf-recorder -o HDMI-A-2 --audio=mic0"
+check "recorder: mic" logged "--audio=mic0"
 
 ANSWERS=("󰹑  Capture Fullscreen" "󰎆  PC Audio Only")
 run "$rofi_dir/rofi-record.sh"
-check "recorder: PC audio" logged "wf-recorder --audio=speakers0.monitor"
+check "recorder: PC audio" logged "wf-recorder -o HDMI-A-2 --audio=speakers0.monitor"
 
 ANSWERS=("󰹑  Capture Fullscreen" "󰋎  Mic + PC Audio")
 run "$rofi_dir/rofi-record.sh"
 check "recorder: mix makes a null sink" logged "pactl load-module module-null-sink sink_name=rec_mix"
 check "recorder: mix loops the mic" logged "module-loopback source=mic0 sink=rec_mix"
 check "recorder: mix loops PC sound" logged "module-loopback source=speakers0.monitor sink=rec_mix"
-check "recorder: mix records rec_mix" logged "wf-recorder --audio=rec_mix.monitor"
+check "recorder: mix records rec_mix" logged "wf-recorder -o HDMI-A-2 --audio=rec_mix.monitor"
 check "recorder: mix ids saved" test "$(wc -l <"$home/rofi-record-mix")" -eq 3
 mixhome=$home
 

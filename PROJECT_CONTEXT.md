@@ -181,8 +181,18 @@ These are agreed. Don't reopen them without new evidence.
     night-light or caffeine buttons (they live in the SwayNC panel and on
     Super+Shift+N / Super+Shift+C), and no "|" line around the music in the
     middle.
-  - *notch:* a centred pill attached to the top edge.
-  - a third layout is undecided.
+  - *notch:* (built 2026-12-03) one compact pill hanging from the middle
+    of the top edge: flat top, rounded bottom corners, accent line around
+    its sides and bottom, the rest of the bar see-through. Holds
+    workspaces, music, clock, volume, tray, bell and power.
+  - *islands:* (built 2026-12-03) three rounded pills 8px below the top
+    edge and 10px in from the sides, see-through between them: workspaces
+    and weather; music and clock; tray and system.
+  - *bottom:* (built 2026-12-03) minimal at the bottom edge, its accent
+    line on top.
+  - bottom, notch and islands `@import` minimal's `style.css` and change only the
+    shape, so fonts, "|" lines and workspace colours stay the same on all
+    three. A change to minimal's look changes theirs too.
 - A rofi menu on a keybind (Super+Shift+B) switches the layout and restarts
   Waybar. The `bar-layout` script does the work and remembers the choice in
   `~/.config/waybar/current-layout`; Mango starts Waybar through it at login.
@@ -1194,6 +1204,72 @@ live, and what is left.
   `folder-public`, `folder-open` and `user-home` all resolve to the pink
   files at 96x96. A colour change now takes about 4.7s (the same colour
   still skips it). Not checked by eye: Luciole needs reopening.
+  Verified live by David: not yet.
+
+- **2026-12-03:** Waybar notch and islands layouts (David: "that notch
+  layout i wanted", plus another idea). Two new folders in
+  `home/waybar/.config/waybar/layouts/`; nothing else needed changing:
+  `bar-layout --list` and the Super+Shift+B menu list all three by
+  themselves. Both are 34px tall, see-through, and the exclusive zone is
+  only the bar's height (islands: plus its 8px top margin). Only the
+  pills are drawn (`.modules-center` / all three groups with a background,
+  2px `@primary` border, 16px radius). Windows still start below the
+  bar's full width; Waybar cannot reserve space only under the pill.
+  Checked by Claude: tests (scripts 183, theme 1146, dots 35, install 94);
+  switched live to each layout with `bar-layout` and screenshotted the
+  top of the screen: notch centred with the pill shape, islands three
+  pills with no stray "|" before the tray (fixed after the first
+  screenshot); put back to minimal afterwards (David had not saved a
+  choice, so minimal was his).
+  Verified live by David: not yet.
+
+- **2026-12-03:** Recording dot, updates button, performance profile
+  (David: a recording dot "could be useful"; updates only if light, in the
+  control centre; power profile always at max; no sidebar or auto-hide).
+  Recording: `custom/recording` in `modules.jsonc`, on all three layouts
+  (minimal after the tray, notch after the workspaces, islands at the end
+  of the left pill): a red `@error` dot while `wf-recorder` runs, nothing
+  otherwise; click runs `rofi-record.sh`, which stops a running recording.
+  `rofi-record.sh` sends Waybar signal 10 when it starts and stops, so the
+  dot is immediate; a `pgrep` every 10s catches a recording that ended by
+  itself. Updates: a seventh SwayNC button ran `paru -Syu` in kitty;
+  removed the same evening at David's request. Power: `launch.conf` sets `performance` at login with
+  `busctl` (`powerprofilesctl` fails: it needs python-gobject, not
+  installed); set live too. Also fixed the copied comment above
+  `exec_once=vesktop` in `launch.conf`.
+  Checked by Claude: tests pass (scripts 183, theme 1146, dots 35,
+  install 94); the profile reads `performance` over D-Bus; a test
+  `wf-recorder` plus signal 10 showed the dot on the live bar and it went
+  away after the recorder stopped (screenshots); SwayNC config parses and
+  was reloaded. Not checked: the Updates button pressed, and the dot's
+  click (it runs the same stop path as the Super+P key).
+  Fullscreen recording: two screens are plugged in, but `settings.conf`
+  switches eDP-1 off (`monitor_rule=name:^eDP-1$,disable:1`) and `mmsg
+  get all-monitors` shows it `"active":false`; only HDMI-A-2 is used. A
+  first test `wf-recorder` (default encoder, no `-c`) did not stop on
+  Ctrl+C. With the recorder's own options (`-c libx264 -p preset=ultrafast
+  ...`) it stopped within a second and wrote a playable file, with or
+  without `-o`, so the recorder was not hanging. To be safe, "Capture
+  Fullscreen" now passes `-o <screen>` taken from `mmsg get cursorpos`
+  (the screen the mouse is on); if that fails it records as before.
+  Screenshots are always a dragged area (`slurp`), so no change there.
+  Tests: scripts 184 (fullscreen records `-o HDMI-A-2` from a fake mmsg).
+
+- **2026-12-03:** "bottom" Waybar layout (David: "bottom could work"):
+  `layouts/bottom/`, minimal's config with `"position": "bottom"` and its
+  style with the 2px `@primary` line on top. Switched to live: the pixel
+  rows at the bar's top edge are exactly the theme's primary (#b6d086);
+  then put back to David's chosen layout (notch). Updates button removed
+  from SwayNC (config still parses; reloaded).
+  Verified live by David: not yet.
+
+- **2026-12-03:** The workspace you are on lost its accent and underline
+  when it was empty (David). Mango marks it both `.active` and `.empty`,
+  and the `.empty` rule came later in minimal's `style.css`, so it won.
+  The `.active` rule now comes after `.empty` and also names
+  `button.active.empty`; every layout imports it. Checked live: switched
+  to empty workspace 4 for a moment on the notch layout; 4 showed in the
+  accent with the underline (screenshot), then switched back to 2.
   Verified live by David: not yet.
   Verified live by David: not yet.
 

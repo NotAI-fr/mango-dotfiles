@@ -46,6 +46,7 @@ window#waybar {
 #custom-weather,
 #custom-night-light,
 #custom-caffeine,
+#custom-recording,
 #custom-notification,
 #custom-power,
 #clock,
@@ -97,14 +98,17 @@ window#waybar {
     color: @on_surface;
 }
 
-#workspaces button.active {
-    color: @primary;
-    box-shadow: inset 0 -3px 0 @primary;
-}
-
 #workspaces button.empty {
     color: @outline;
     box-shadow: none;
+}
+
+/* After .empty on purpose: the workspace you are on may be empty too
+ * (both classes), and then it must still look active. */
+#workspaces button.active,
+#workspaces button.active.empty {
+    color: @primary;
+    box-shadow: inset 0 -3px 0 @primary;
 }
 
 #workspaces button.urgent {
@@ -143,6 +147,11 @@ window#waybar {
 #custom-notification.dnd-inhibited-none,
 #custom-notification.dnd-inhibited-notification {
     color: @outline;
+}
+
+/* The recording dot is always red: it only shows while recording. */
+#custom-recording {
+    color: @error;
 }
 
 #network.disconnected,

@@ -1,0 +1,38 @@
+{
+  // The "bottom" layout: the minimal bar, moved to the bottom edge of the
+  // screen, with its line on top instead of underneath. Same modules, same
+  // order (see ../minimal/config.jsonc).
+  // This file says only where the bar is and where each module sits.
+  // What a module shows and what clicking it does lives in ../../modules.jsonc
+  // (shared by every layout); how it looks lives in style.css next to this file.
+  "include": ["~/.config/waybar/modules.jsonc"],
+
+  "name": "bottom",
+  "layer": "top",
+  "position": "bottom",
+  "height": 36,
+  "spacing": 0,
+  "fixed-center": true,
+  "exclusive": true,
+
+  // Same order as the old Polybar "minimal" bar, plus the notification bell
+  // on the right. Night light and caffeine are not on the bar (David,
+  // 2026-12-02): they are in the SwayNC panel and on Super+Shift+N / C.
+  "modules-left": [
+    "mango/workspaces",
+    "custom/weather",
+    "tray",
+    "custom/recording"
+  ],
+  "modules-center": [
+    "custom/music"
+  ],
+  "modules-right": [
+    "bluetooth",
+    "wireplumber",
+    "temperature",
+    "clock",
+    "custom/notification",
+    "custom/power"
+  ]
+}
