@@ -67,6 +67,10 @@
         {
           "label": "󰄀  Screenshot",
           "command": "swaync-client --close-panel >/dev/null; $HOME/.config/mango/cli/screenshot"
+        },
+        {
+          "label": "󰚰  Updates",
+          "command": "swaync-client --close-panel >/dev/null; kitty --title Updates bash -c 'paru -Syu; echo; read -rp \"Done. Press Enter to close. \"'"
         }
       ]
     },

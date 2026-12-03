@@ -19,6 +19,7 @@
   "modules-left": [],
   "modules-center": [
     "mango/workspaces",
+    "custom/recording",
     "custom/music",
     "clock",
     "wireplumber",

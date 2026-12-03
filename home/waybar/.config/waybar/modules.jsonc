@@ -33,6 +33,17 @@
     "signal": 8,
     "on-click": "~/.config/mango/cli/night-light toggle"
   },
+  "custom/recording": {
+    // A red dot while the screen recorder (wf-recorder) runs; nothing
+    // otherwise. rofi-record.sh sends signal 10 when it starts or stops a
+    // recording, so the dot shows at once; the 10s check is only a safety
+    // net for a recording that stopped by itself. Click: stop recording.
+    "exec": "pgrep -x wf-recorder >/dev/null && echo '●' || true",
+    "interval": 10,
+    "signal": 10,
+    "tooltip-format": "Recording: click to stop",
+    "on-click": "~/.config/rofi/rofi-record.sh"
+  },
   "custom/caffeine": {
     "exec": "~/.config/mango/cli/caffeine waybar",
     "return-type": "json",
