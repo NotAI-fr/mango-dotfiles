@@ -5,7 +5,11 @@
 #   ffl reze      an eye with fine strands and a glint (green)
 #   ffl makima    an eye with a ringed iris (gold)
 #   ffl power     an eye with a cross-shaped pupil (red)
+#   ffl vinyl     a record, label in the theme's red
+#   ffl moon      a crescent moon and stars
+#   ffl cassette  a tape, label in the theme's red
 #   ffl arch      the small Arch logo (what plain fastfetch shows now)
+#   ffl NAME      any other NAME.txt in the folder (braille-logo makes them)
 #
 # The drawings are braille characters in ~/.config/fastfetch/logos/. Their
 # colours are the terminal's own (red, green, yellow...), so every theme
@@ -14,16 +18,23 @@
 logos="$HOME/.config/fastfetch/logos"
 show() {   # show FILE COLOUR1 COLOUR2 COLOUR3
     exec fastfetch --logo-type file --logo "$logos/$1" --logo-color-1 "$2" \
-        --logo-color-2 "$3" --logo-color-3 "$4" --logo-padding-top 0 --logo-padding-left 3
+        --logo-color-2 "$3" --logo-color-3 "$4" --logo-padding-top 0 --logo-padding-left 3 "${extra[@]}"
 }
+extra=("${@:2}")   # anything after the name goes to fastfetch
 case ${1:-} in
     flower) show flower.txt red yellow green ;;
     reze) show eye-reze.txt green white white ;;
     makima) show eye-makima.txt yellow yellow white ;;
     power) show eye-power.txt red red white ;;
-    arch) exec fastfetch ;;
+    vinyl) show vinyl.txt white red white ;;
+    moon) show moon.txt yellow white white ;;
+    cassette) show cassette.txt white red white ;;
+    arch) exec fastfetch "${extra[@]}" ;;
     *)
-        echo "usage: ffl flower|reze|makima|power|arch" >&2
+        # Any other logo in the folder, such as one made by braille-logo,
+        # in the theme's red.
+        if [[ -n ${1:-} && -f $logos/$1.txt ]]; then show "$1.txt" red white white; fi
+        echo "usage: ffl flower|reze|makima|power|vinyl|moon|cassette|arch" >&2
         exit 1
         ;;
 esac
