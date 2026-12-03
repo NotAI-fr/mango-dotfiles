@@ -1493,16 +1493,40 @@ live, and what is left.
   - **fastfetch:** small Arch logo (`arch_small`), padding 2/3, user and
     host on one line, no empty line, shorter cpu/disk/memory/network values:
     59 columns by 16 lines (was 109 by 18). Labels keep the theme's
-    blue/magenta/cyan. Three original logos to choose from in
-    `home/fastfetch/.config/fastfetch/logos/` (mango, archtop: an Arch
-    laptop, a MANGO wordmark), coloured with the terminal's yellow and
-    green so themes recolour them. Try one with
-    `fastfetch --logo ~/.config/fastfetch/logos/mango.txt --logo-type file
-    --logo-color-1 yellow --logo-color-2 green`. The small Arch logo stays
-    until David picks.
+    blue/magenta/cyan. David turned down a first set of small
+    logos (mango, laptop, wordmark): small logos sit off-centre beside the
+    tall info block. He likes Reze (Chainsaw Man), but not a whole figure,
+    so three tall original logos, the height of the info block, are in
+    `home/fastfetch/.config/fastfetch/logos/`: a grenade with its pin ring
+    (her choker pin), a firework on a fuse, and REZE in block letters top
+    to bottom. Coloured with the terminal's red and yellow, so themes
+    recolour them. Try one with `fastfetch --logo
+    ~/.config/fastfetch/logos/reze.txt --logo-type file --logo-color-1 red
+    --logo-color-2 yellow --logo-color-3 red --logo-padding-top 0`. The
+    small Arch logo stays until David picks.
   Checked: scripts tests 227 (one sound menu only, no slurp, crf 16, Intel
   tried first and x264 after it fails, no Intel try without the driver),
   dots 35, install 103, theme 1180; fastfetch run on the PC.
+  Verified live by David: not yet.
+- **2026-12-03 (same PR):** Graphics (David: the laptop's Radeon "has
+  always been weird", MangoHud never showed its stats; he wants the newer
+  driver). The laptop is a Lenovo ThinkPad S440 (20AY0050AT): Intel HD
+  4400 drives the screen; the Radeon HD 8670M is a "Hainan" chip with no
+  screen outputs and no video encoder, so it only draws for a program and
+  hands the picture to the Intel chip (PRIME offload). Found: it already
+  runs on **amdgpu**, the newer driver: the kernel log says "SI support
+  provided by amdgpu", so no boot options (`radeon.si_support=0
+  amdgpu.si_support=1`) are needed on kernel 7.3, and none were added.
+  Programs only use it when asked (`DRI_PRIME=1`), and it powers itself
+  off when idle (runtime status "suspended"; reading its load then says
+  "busy"), which is why tools showed nothing. Added: `~/.local/bin/gpu`
+  (runs a program with `DRI_PRIME=1`), and in pacman.txt vulkan-intel,
+  vulkan-radeon, mesa-utils (glxinfo) and mangohud (all missing on the
+  PC). Checked: scripts tests 230 (gpu sets DRI_PRIME=1, needs a
+  program), install 103. Not checked: anything running on the Radeon,
+  Vulkan on it, or MangoHud's numbers for it: the packages aren't
+  installed yet (David runs the pacman line), then `gpu glxinfo -B` should
+  name the AMD chip.
   Verified live by David: not yet.
 
 ## 9. Where things live

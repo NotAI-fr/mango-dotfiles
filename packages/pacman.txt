@@ -23,6 +23,10 @@ xorg-xwayland           # for the odd app that only speaks X11
 qt6-wayland             # Qt apps (Kate) run natively on Wayland
 mesa                    # graphics drivers (Intel and Radeon)
 libva-intel-driver      # lets the Intel chip encode screen recordings (Haswell)
+vulkan-intel            # Vulkan on the Intel chip
+vulkan-radeon           # Vulkan on the Radeon (run with: gpu PROGRAM)
+mesa-utils              # glxinfo, to check which chip a program uses
+mangohud                # the in-game overlay (FPS, GPU and CPU load)
 libnotify               # notify-send, used by the scripts
 xdg-user-dirs           # creates ~/Music, ~/Pictures, ~/Downloads ...
 
