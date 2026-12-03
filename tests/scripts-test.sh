@@ -20,7 +20,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/ffl" "$repo/home/waybar/.config/waybar/music.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/ffl" "$repo/home/bin/.local/bin/braille-logo" "$repo/home/waybar/.config/waybar/music.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)

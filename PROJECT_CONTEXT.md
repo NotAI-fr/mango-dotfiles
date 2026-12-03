@@ -1503,7 +1503,17 @@ live, and what is left.
     (fine strands and a glint), `eye-makima.txt` (ringed iris),
     `eye-power.txt` (cross pupil). Colours are the terminal's own, so
     themes recolour them. `ffl flower|reze|makima|power|arch`
-    (`~/.local/bin/ffl`) shows one without touching the config. A picture
+    (`~/.local/bin/ffl`) shows one without touching the config. David then
+    said the eyes look "done in ms paint" and don't follow the anime's eye
+    shapes. Hand-placed dots can't get there; a real picture can:
+    `braille-logo PICTURE NAME [--invert]` (`~/.local/bin/braille-logo`,
+    Python + ffmpeg, no new package) shrinks a picture to 34x16 cells,
+    dithers it (Floyd-Steinberg, so shading becomes dot density) and writes
+    `logos/NAME.txt`; `ffl NAME` shows any such file. So an anime eye
+    needs a close-up picture from David. Also added, drawn as shaded SVGs
+    and dithered the same way: `vinyl.txt`, `moon.txt` (crescent and
+    stars), `cassette.txt`; an anime-style eye drawn the same way came out
+    noisy and was left out. A picture
     logo (kitty images) was mocked up but not built. The small Arch logo
     stays until David picks.
   Checked: scripts tests 227 (one sound menu only, no slurp, crf 16, Intel
