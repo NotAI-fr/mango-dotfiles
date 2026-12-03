@@ -166,35 +166,38 @@ These are agreed. Don't reopen them without new evidence.
 
 - **Shared pieces:** `modules.jsonc` (what each module does) and `colors.css`
   (written by the theme switcher).
-- **One folder per layout**, in `layouts/<name>/`, each with `config.jsonc`
-  (where modules sit) and `style.css` (shape, font, transparency). Adding a
-  layout means adding a folder (and re-running stow); nothing else changes.
-  - *minimal:* slim, border underneath, slightly transparent. **Modelled on
-    David's old Polybar bar, not on the earlier Waybar attempt** (David,
-    2026-12-02: the old Waybar config was "a failed attempt"). Same module
-    order as Polybar's minimal layout, flat strip, bold FiraMono, plain
-    text with a "|" line between modules, active workspace underlined.
-    Since 2026-12-02 (David): 36px tall, 16px text, 20px tray icons, the
-    "|" lines 2px in the accent (90%) so they show on every theme, a 2px
-    `outline` line underneath, workspaces bright when they have windows,
-    dim when empty, accent and underlined when active, no
-    night-light or caffeine buttons (they live in the SwayNC panel and on
-    Super+Shift+N / Super+Shift+C), and no "|" line around the music in the
-    middle.
-  - *notch:* (built 2026-12-03) one compact pill hanging from the middle
-    of the top edge: flat top, rounded bottom corners, accent line around
-    its sides and bottom, the rest of the bar see-through. Holds
-    workspaces, music, clock, volume, tray, bell and power.
-  - *islands:* (built 2026-12-03) three rounded pills 8px below the top
-    edge and 10px in from the sides, see-through between them: workspaces
-    and weather; music and clock; tray and system.
-  - *bottom:* (built 2026-12-03) minimal at the bottom edge, its accent
-    line on top.
-  - bottom, notch and islands `@import` minimal's `style.css` and change only the
-    shape, so fonts, "|" lines and workspace colours stay the same on all
-    three. A change to minimal's look changes theirs too.
-- A rofi menu on a keybind (Super+Shift+B) switches the layout and restarts
-  Waybar. The `bar-layout` script does the work and remembers the choice in
+- **Four finished bars, no style mixing** (David, 2026-12-03). A style
+  switcher (any look on any shape) was built and tried the same evening:
+  several mixes looked odd (outlined and blocks turned minimal into
+  floating, glass on minimal looked like islands on a background) and he
+  liked only a few pairs. So each bar is a fixed preset; Super+Shift+B
+  lists the bars, nothing else. Do not bring the style menu back without
+  a new request.
+  - Each bar is a folder `layouts/<name>/`: `config.jsonc` (where the bar
+    is, which modules sit where) and `style.css`, which imports
+    `../../colors.css`, one skin `../../skins/<skin>.css` and
+    `../../common.css` in that order, then gives the bar's own shape.
+  - A **skin** names nine colours from the theme's roles (`@bar_bg
+    @bar_line @group_bg @group_line @pill_bg @pill_line @sep_line @fg
+    @fg_dim`); shapes use only those names. Two skins: *default* (the
+    theme's `surface_container` at 60%: tinted and see-through; the old 75%
+    `surface` "often looks like a black bg") and *glass* (`surface` at
+    45-50% with a faint `on_surface` edge instead of the accent line).
+  - `common.css`: what every bar shares (font, room, "|" lines, workspace
+    and state colours, tooltip). The workspaces open every bar and never
+    get a "|" line: named in common.css, and a test checks every layout
+    puts them first (the line came back twice).
+  - Bars: *minimal* + default (slim strip, accent line underneath;
+    modelled on David's old Polybar bar, 36px, 16px bold FiraMono, "|"
+    lines, active workspace accent and underlined; "for sure a must"),
+    *floating* + glass (minimal with an 8px gap, 10px corners), *notch* +
+    glass (one pill hanging from the top middle, 12px bottom corners),
+    *islands* + glass (three pills, 10px corners; on probation: David may
+    drop it, which is deleting `layouts/islands` and restowing).
+  - Removed after trying: the *bottom* bar, and the solid, outlined,
+    blocks and underline looks.
+- **Menu:** Super+Shift+B lists the bars, the current one preselected.
+  `bar-layout` does the work and remembers the choice in
   `~/.config/waybar/current-layout`; Mango starts Waybar through it at login.
 - **Media module:** `custom/music`, run by `waybar/music.sh` (since
   2026-12-02; it was Waybar's built-in MPRIS module, which hides itself when
@@ -1270,6 +1273,59 @@ live, and what is left.
   `button.active.empty`; every layout imports it. Checked live: switched
   to empty workspace 4 for a moment on the notch layout; 4 showed in the
   accent with the underline (screenshot), then switched back to 2.
+
+- **2026-12-03:** Bar style switcher (David: "id like to see or test all of
+  them maybe i could have a seperate styling switcher"). Split each
+  layout's `style.css` into `common.css` (shared), a geometry-only
+  `layouts/<name>/layout.css`, and six `styles/*.css`; new *floating*
+  layout; `bar-layout --style/--styles/--current-style`; two-step menu.
+  See "Layout and style are separate choices" above.
+  Checked by Claude: tests (scripts 298: active.css import order, style
+  switch reloads with USR2 and never restarts, choices kept across layout
+  changes, fallbacks, refusals, every style defines all nine names, layouts
+  name no theme colour, no CSS uses an undefined colour; theme 1146, dots
+  35, install 94). Live: Waybar runs on `active.css`; screenshots of all
+  six styles on minimal and on notch, and default and glass on islands,
+  floating and bottom; the first menu step showed "Layout: notch / Style:
+  default". Fixed after the screenshots: a "|" line before the tray when
+  it opens islands' right pill. Put back to notch / default.
+  Verified live by David: not yet.
+
+- **2026-12-03:** Style switcher replaced by four fixed bars (David tried
+  everything: bottom "can go", minimal is a must but odd with some looks,
+  underline and solid bad, glass good on notch, default "too dark",
+  islands "kinda meh", floating too rounded). See "Four finished bars"
+  above. `bar-layout` and its menu are back to one list; `styles/` became
+  `skins/` with default and glass only; each layout's shape and skin are
+  in its own `style.css` again. The "|" line before the workspaces (and
+  before the music in the middle) came back because those modules are not
+  wrapped the way the generic first-child rule expects; both are now
+  named in `common.css` (notch gives the music its line back). Tests:
+  scripts 222 (every bar imports colours, an existing skin and common in
+  order, picks no theme colour itself, puts the workspaces first, and
+  common.css names the workspaces), theme 1146, dots 35, install 94.
+  Live: screenshots of all four bars, no line before the workspaces or
+  the music; put back to notch. Removed the leftover `styles/` and
+  `layouts/bottom` links from `~/.config/waybar`.
+  Verified live by David: not yet.
+
+- **2026-12-03:** Rofi brought in line with the rest (David: rofi "looks a
+  bit out of place", could not say why). Compared with the bar, SwayNC and
+  the windows: rofi had a grey (`outline`) border where the focused window
+  and the bar use the accent; full-width rows with a hairline under each
+  (nothing else on the desktop has divider lines); a square grey slab for
+  the selected row, where SwayNC rounds its buttons (6px) and the bar
+  marks the active thing in the accent; and the search field flush against
+  the edges. Now (`config.rasi`, `colors.rasi`): 2px accent border, 10px
+  panel radius with 10px inner padding; search field a 6px-round
+  `surface_container_highest` box with an accent search icon; rows 6px
+  round with no dividers; the selected row the accent at 18%
+  (`accent-soft`) with accent text; 28px icons; matches bold and
+  underlined; 98% opaque (88% let the window behind show through too
+  much). The wallpaper picker uses the same field and the same selected
+  tint. Checked live: screenshots of the app launcher and the wallpaper
+  picker; tests unchanged and passing.
+  Verified live by David: not yet.
   Verified live by David: not yet.
   Verified live by David: not yet.
 
@@ -1361,7 +1417,7 @@ How the pieces talk to each other:
   desktop name.
 
 - **Waybar** is started by `~/.local/bin/bar-layout`, which runs
-  `waybar -c ~/.config/waybar/layouts/<name>/config.jsonc -s .../style.css`
+  `waybar -c ~/.config/waybar/layouts/<name>/config.jsonc -s ~/.config/waybar/active.css`
   for the saved layout. Each layout's `config.jsonc` pulls in the shared
   `modules.jsonc` (`"include"`) and its `style.css` pulls in the theme's
   `colors.css` (`@import "../../colors.css"`). Super+Shift+B opens

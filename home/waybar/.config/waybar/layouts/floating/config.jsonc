@@ -1,16 +1,18 @@
 {
-  // The "bottom" layout: the minimal bar, moved to the bottom edge of the
-  // screen, with its line on top instead of underneath. Same modules, same
-  // order (see ../minimal/config.jsonc).
+  // The "floating" layout: the minimal bar with a gap from the screen's edges
+  // and rounded ends. Same modules, same order (see ../minimal/config.jsonc).
   // This file says only where the bar is and where each module sits.
   // What a module shows and what clicking it does lives in ../../modules.jsonc
-  // (shared by every layout); how it looks lives in style.css next to this file.
+  // (shared by every layout); its shape and look are in style.css next to this file.
   "include": ["~/.config/waybar/modules.jsonc"],
 
-  "name": "bottom",
+  "name": "floating",
   "layer": "top",
-  "position": "bottom",
+  "position": "top",
   "height": 36,
+  "margin-top": 8,
+  "margin-left": 10,
+  "margin-right": 10,
   "spacing": 0,
   "fixed-center": true,
   "exclusive": true,

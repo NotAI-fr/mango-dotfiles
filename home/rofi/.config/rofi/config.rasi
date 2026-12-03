@@ -11,6 +11,11 @@ configuration {
 @import "colors.rasi"
 @import "fonts.rasi"
 
+/* The look matches the rest of the desktop: a 10px-round panel with the
+ * accent as its 2px border (like the focused window and the bar's line),
+ * 6px-round rows inside it (like SwayNC's buttons), no lines between rows,
+ * and the selected row tinted with the accent instead of a grey slab. */
+
 window {
     transparency: "real";
     location: center;
@@ -21,7 +26,7 @@ window {
     y-offset: 0px;
 
     margin: 0px;
-    padding: 0px;
+    padding: 10px;
     border: 2px solid;
     border-radius: 10px;
     border-color: var(border-color);
@@ -30,34 +35,50 @@ window {
 }
 
 mainbox {
-    spacing: 0px;
+    spacing: 8px;
     margin: 0px;
     padding: 0px;
     border: 0px solid;
-    border-radius: 0px;
     background-color: transparent;
-    children: [ "inputbar", "listview" ];
+    children: [ "inputbar", "message", "listview" ];
 }
 
 inputbar {
-    spacing: 0px;
+    spacing: 10px;
     margin: 0px;
-    padding: 0px;
-    border: 0px 0px 1px 0px;
-    border-radius: 0px;
-    border-color: var(background-alt);
-    background-color: var(background);
+    padding: 10px 14px;
+    border: 0px solid;
+    border-radius: 6px;
+    background-color: var(background-alt);
     text-color: var(foreground);
-    children: [ "entry" ];
+    children: [ "textbox-search", "entry" ];
+}
+
+textbox-search {
+    expand: false;
+    str: "󰍉";
+    font: "FiraMono Nerd Font 14";
+    background-color: transparent;
+    text-color: var(accent);
 }
 
 entry {
-    padding: 15px;
-    background-color: inherit;
+    padding: 0px;
+    background-color: transparent;
     text-color: inherit;
     cursor: text;
     placeholder: "Search...";
-    placeholder-color: inherit;
+    placeholder-color: var(border-color);
+}
+
+message {
+    background-color: transparent;
+}
+
+textbox {
+    padding: 4px 14px;
+    background-color: transparent;
+    text-color: var(foreground);
 }
 
 listview {
@@ -71,84 +92,70 @@ listview {
     fixed-height: true;
     fixed-columns: true;
 
-    spacing: 0px;
+    spacing: 2px;
     margin: 0px;
     padding: 0px;
     border: 0px solid;
-    border-radius: 0px;
     background-color: transparent;
     text-color: var(foreground);
     cursor: "default";
 }
 
 element {
-    spacing: 10px;
+    spacing: 12px;
     margin: 0px;
-    padding: 8px 15px;
-    border: 0px 0px 1px 0px;
-    border-radius: 0px;
-    border-color: var(background-alt);
+    padding: 8px 12px;
+    border: 0px solid;
+    border-radius: 6px;
     background-color: transparent;
     text-color: var(foreground);
     cursor: pointer;
 }
 
-element normal.normal {
-    background-color: var(background);
+element normal.normal,
+element alternate.normal {
+    background-color: transparent;
     text-color: var(foreground);
 }
 
-element normal.urgent {
-    background-color: var(urgent);
-    text-color: var(background);
+element normal.urgent,
+element alternate.urgent {
+    background-color: transparent;
+    text-color: var(urgent);
 }
 
-element normal.active {
-    background-color: var(active);
-    text-color: var(background);
+element normal.active,
+element alternate.active {
+    background-color: transparent;
+    text-color: var(active);
 }
 
 element selected.normal {
-    background-color: var(background-alt);
+    background-color: var(accent-soft);
     text-color: var(accent);
 }
 
 element selected.urgent {
-    background-color: var(active);
-    text-color: var(background);
+    background-color: var(accent-soft);
+    text-color: var(urgent);
 }
 
 element selected.active {
-    background-color: var(urgent);
-    text-color: var(background);
-}
-
-element alternate.normal {
-    background-color: var(background);
-    text-color: var(foreground);
-}
-
-element alternate.urgent {
-    background-color: var(urgent);
-    text-color: var(background);
-}
-
-element alternate.active {
-    background-color: var(active);
-    text-color: var(background);
+    background-color: var(accent-soft);
+    text-color: var(active);
 }
 
 element-icon {
     background-color: transparent;
     text-color: inherit;
-    size: 32px;
+    size: 28px;
     cursor: inherit;
 }
 
 element-text {
     background-color: transparent;
     text-color: inherit;
-    highlight: inherit;
+    highlight: bold underline;
     cursor: inherit;
     vertical-align: 0.5;
     horizontal-align: 0.0;
