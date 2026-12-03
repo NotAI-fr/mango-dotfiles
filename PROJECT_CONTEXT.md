@@ -1262,6 +1262,14 @@ live, and what is left.
   then put back to David's chosen layout (notch). Updates button removed
   from SwayNC (config still parses; reloaded).
   Verified live by David: not yet.
+
+- **2026-12-03:** The workspace you are on lost its accent and underline
+  when it was empty (David). Mango marks it both `.active` and `.empty`,
+  and the `.empty` rule came later in minimal's `style.css`, so it won.
+  The `.active` rule now comes after `.empty` and also names
+  `button.active.empty`; every layout imports it. Checked live: switched
+  to empty workspace 4 for a moment on the notch layout; 4 showed in the
+  accent with the underline (screenshot), then switched back to 2.
   Verified live by David: not yet.
   Verified live by David: not yet.
 
