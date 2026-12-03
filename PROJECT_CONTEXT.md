@@ -481,10 +481,12 @@ and `theme` are real.
 Nothing below has been run on the real desktop. The automatic test only
 proves each script calls the right programs with the right options.
 
-- Recorder (Super+P since 2026-12-02; was Super+R): does wf-recorder record the region, the full screen and
-  each sound choice? "Mic + PC Audio" builds a temporary PipeWire mix
+- Recorder (Super+P since 2026-12-02; was Super+R): does wf-recorder record the
+  screen under the mouse with each sound choice (region recording was
+  removed 2026-12-03), and with libva-intel-driver installed does it use the
+  Intel chip (h264_vaapi) and play back fine? "Mic + PC Audio" builds a temporary PipeWire mix
   (`module-null-sink` + two `module-loopback`); check both sounds are heard
-  and that pressing Super+R again removes the mix.
+  and that pressing Super+P again removes the mix.
 - Screenshot (Super+S, one key since 2026-12-02): drag an area; it is saved
   to ~/Pictures/Screenshots and copied at the same time. Escape takes nothing.
 - Clipboard (Super+V since 2026-12-02): history fills up as you copy, picking an entry
@@ -1467,6 +1469,81 @@ live, and what is left.
   known until then: that ly comes up on screen at boot, and that the
   Mango session from ly behaves the same (portal, screen sharing).
   Verified live by David: not yet.
+- **2026-12-03:** Recorder and fastfetch (David: recordings are "a bit too
+  low in quality", he will "never use region record", and fastfetch should
+  fit a smaller window, with custom logo ideas).
+  - **Recorder:** the region choice and slurp are gone from
+    `rofi-record.sh`; Super+P asks only for the sound, then records the
+    screen under the mouse. Quality: it now tries the Intel chip first
+    (`h264_vaapi` on the Intel render node, quality 20) when Haswell's video
+    driver `libva-intel-driver` (i965) is installed (added to pacman.txt),
+    and falls back to x264 if the driver is missing or wf-recorder stops in
+    its first second. The Radeon 8670M can't encode (VA-API device creation
+    fails on it, tried with ffmpeg). x264 is now `ultrafast` at crf 16
+    (was 22): same speed setting, so the same CPU, with far more bits.
+    Measured live, 10 s of a fairly still screen: crf 22 took 0.63 of a
+    core and 1.5 MB; crf 16 took 0.82 of a core (more frames that time:
+    217 vs 144, so about the same per frame) and 2.6 MB. Most of that CPU
+    is capturing and converting the picture, not x264, so only the Intel
+    chip really lightens it. Synthetic 1080p30 motion: ultrafast ~0.75
+    core, superfast ~1.4, veryfast ~1.8; superfast and slower are too much
+    for this CPU while recording. Not checked live: the Intel path (the
+    driver isn't installed yet; David installs it), and how the new
+    recordings look to David.
+  - **fastfetch:** small Arch logo (`arch_small`), padding 2/3, user and
+    host on one line, no empty line, shorter cpu/disk/memory/network values:
+    59 columns by 16 lines (was 109 by 18). Labels keep the theme's
+    blue/magenta/cyan. Custom logos were tried
+    and dropped: small ones, tall ones, a Reze flower, eyes, vinyl/moon/
+    cassette in braille dots, and a picture-to-braille converter. None
+    worked for David ("none of these are rly good"), so all of it was
+    removed and fastfetch keeps the small Arch logo.
+  Checked: scripts tests 227 (one sound menu only, no slurp, crf 16, Intel
+  tried first and x264 after it fails, no Intel try without the driver),
+  dots 35, install 103, theme 1180; fastfetch run on the PC.
+  Verified live by David: not yet.
+- **2026-12-03 (same PR):** Graphics (David: the laptop's Radeon "has
+  always been weird", MangoHud never showed its stats; he wants the newer
+  driver). The laptop is a Lenovo ThinkPad S440 (20AY0050AT): Intel HD
+  4400 drives the screen; the Radeon HD 8670M is a "Hainan" chip with no
+  screen outputs and no video encoder, so it only draws for a program and
+  hands the picture to the Intel chip (PRIME offload). Found: it already
+  runs on **amdgpu**, the newer driver: the kernel log says "SI support
+  provided by amdgpu", so no boot options (`radeon.si_support=0
+  amdgpu.si_support=1`) are needed on kernel 7.3, and none were added.
+  Programs only use it when asked (`DRI_PRIME=1`), and it powers itself
+  off when idle (runtime status "suspended"; reading its load then says
+  "busy"), which is why tools showed nothing. Added: `~/.local/bin/gpu`
+  (runs a program with `DRI_PRIME=1`), and in pacman.txt vulkan-intel,
+  vulkan-radeon, mesa-utils (glxinfo) and mangohud (all missing on the
+  PC). Checked: scripts tests 230 (gpu sets DRI_PRIME=1, needs a
+  program), install 103. Not checked: anything running on the Radeon,
+  Vulkan on it, or MangoHud's numbers for it: the packages aren't
+  installed yet (David runs the pacman line), then `gpu glxinfo -B` should
+  name the AMD chip.
+  Verified live by David: not yet.
+- **2026-12-03 (same PR):** `dots save` and deleted files (David: it
+  "makes symlinks for new files but doesnt remove old ones"). Found: his
+  5 deleted wallpapers left links in `~/Pictures/Wallpapers` pointing at
+  nothing, plus 2 older ones (red-abstract, tori-gate-blue-landscape);
+  stow only re-links packages that changed and doesn't always clear such
+  links. Now `dots status` and `dots save` also look for (a) **dead links**:
+  links in the folders the repo looks after (now and at the last save)
+  that point into the repo at a file that is gone; save removes them and
+  lists each; links pointing anywhere else are never touched; and (b)
+  **files deleted in ~**: saved repo files whose link you deleted, only
+  for packages that are linked here; save asks separately (default no)
+  whether to delete them from the repo too, and "no" links them back,
+  because a missing link can also mean the repo was updated and not
+  linked yet. A file just put into the repo (not saved yet) never counts.
+  A save that ends up with nothing to commit now says "Nothing else to
+  save." instead of an error. Checked: dots tests 48 (deleted in ~ goes
+  from the repo and is committed, dead link removed and reported, a link
+  to elsewhere kept, an unlinked package not taken for deletions, "no"
+  links back, no error), `dots status` on the PC lists the 7 dead links.
+  Not run live: `dots save` itself (it would commit David's own changes;
+  he runs it after the merge).
+  Verified live by David: not yet.
 
 ## 9. Where things live
 
@@ -1590,8 +1667,9 @@ How the pieces talk to each other:
 - **Caffeine** works by stopping hypridle (nothing then locks the screen by
   itself) and starting it again when switched off.
 - The **rofi menus** are opened by keys in `keybinds.conf`. The recorder
-  runs **wf-recorder**, screenshots use **grim**, both use **slurp** to drag a
-  region; the clipboard menu reads **cliphist** and copies with **wl-copy**;
+  runs **wf-recorder** on the whole screen under the mouse (encoded by the
+  Intel chip through VA-API when libva-intel-driver is there, else x264);
+  screenshots use **grim** and **slurp** to drag a region; the clipboard menu reads **cliphist** and copies with **wl-copy**;
   the Wi-Fi menu talks to NetworkManager with **nmcli**.
 - **wlogout**'s lock button runs **hyprlock**; **hypridle** also runs it after
   5 minutes (once Mango starts hypridle).

@@ -19,6 +19,11 @@
 # in its place, so you just drop files where they belong and save. It never
 # looks in ~, ~/.config or ~/.local/share themselves, skips the colour files
 # `theme` writes, and skips files apps write for themselves (see `skip`).
+#
+# Deleted files: delete a file in ~ (its link) and `dots save` deletes it from
+# the repo too; delete it in the repo and `dots save` removes its link, which
+# would otherwise be left pointing at nothing. Only links into the repo are
+# ever removed.
 
 set -uo pipefail
 
@@ -81,6 +86,48 @@ new_files() {
     done < <(managed_dirs)
 }
 
+# Folders in ~ that hold, or held at the last save, a link into the repo.
+link_dirs() {
+    { find "$packages" -mindepth 2 -type f -printf '%P\n'
+      git_ ls-tree -r --name-only HEAD -- home 2>/dev/null | sed 's|^home/||'
+    } | sed -E 's|^[^/]*/||; s|/[^/]*$||; t; s|.*|.|' | sort -u
+}
+
+# Links in ~ into the repo whose file is gone: "home/relative/path" per line.
+dead_links() {
+    local dir path real_packages
+    real_packages=$(cd "$packages" && pwd -P)
+    while IFS= read -r dir; do
+        [[ -d $HOME/$dir ]] || continue
+        for path in "$HOME/$dir"/* "$HOME/$dir"/.[!.]*; do
+            [[ -L $path && ! -e $path ]] || continue
+            [[ $(readlink -m "$path") == "$real_packages"/* ]] || continue
+            printf '%s\n' "${path#"$HOME"/}"
+        done
+    done < <(link_dirs)
+}
+
+# Saved repo files whose link in ~ you deleted: "home/package/path" per line.
+# Only files from the last save (a file just put into the repo has no link
+# yet), and only for packages that are set up here (at least one of their
+# files is linked), so a package never linked is not a pile of deletions.
+deleted_here() {
+    local file pkg rel
+    local -A linked=()
+    while IFS= read -r file; do
+        pkg=${file%%/*}
+        [[ -L $HOME/${file#*/} ]] && linked[$pkg]=1
+    done < <(find "$packages" -mindepth 2 -type f -printf '%P\n')
+    git_ ls-files -- home | sed 's|^home/||' | while IFS= read -r file; do
+        [[ -f $packages/$file ]] || continue
+        pkg=${file%%/*}
+        rel=${file#*/}
+        [[ -n ${linked[$pkg]:-} ]] || continue
+        [[ -e $HOME/$rel || -L $HOME/$rel ]] && continue
+        printf 'home/%s\n' "$file"
+    done
+}
+
 # One line of `git status --porcelain` as "what  where".
 describe() {
     local code=${1:0:2} path=${1:3}
@@ -104,8 +151,10 @@ show_changes() {
 }
 
 cmd_status() {
-    local adopt
+    local adopt gone dead
     adopt=$(new_files)
+    gone=$(deleted_here)
+    dead=$(dead_links)
     say "Changed since the last save:"
     show_changes || say "  nothing"
     if [[ -n $adopt ]]; then
@@ -113,12 +162,24 @@ cmd_status() {
         say "New files \`dots save\` will add to the repo:"
         cut -f1 <<<"$adopt" | sed 's/^/  ~\//'
     fi
+    if [[ -n $gone ]]; then
+        say ""
+        say "Deleted in ~ (\`dots save\` asks whether to delete them from the repo too):"
+        sed 's|^home/[^/]*/|  ~/|' <<<"$gone"
+    fi
+    if [[ -n $dead ]]; then
+        say ""
+        say "Links to files that are gone, which \`dots save\` will remove:"
+        sed 's/^/  ~\//' <<<"$dead"
+    fi
 }
 
 cmd_save() {
-    local message=${1:-} adopt rel pkg
+    local message=${1:-} adopt gone dead rel pkg link
     adopt=$(new_files)
-    if [[ -z $adopt && -z $(git_ status --porcelain) ]]; then
+    gone=$(deleted_here)
+    dead=$(dead_links)
+    if [[ -z $adopt && -z $gone && -z $dead && -z $(git_ status --porcelain) ]]; then
         say "Nothing to save."
         return 0
     fi
@@ -133,17 +194,41 @@ cmd_save() {
             mv "$HOME/$rel" "$packages/$pkg/$rel"
         done <<<"$adopt"
     fi
+    # Files you deleted in ~: delete them from the repo too, or link them
+    # back. Asked apart, default no, because a file can also be missing its
+    # link for another reason (the repo was updated and not linked yet).
+    local relink=""
+    if [[ -n $gone ]]; then
+        if ask "Delete the files you deleted in ~ from the repo too? (no links them back)"; then
+            while IFS= read -r rel; do rm -f "$repo/$rel"; done <<<"$gone"
+        else
+            relink=$(sed -n 's|^home/\([^/]*\)/.*|\1|p' <<<"$gone")
+        fi
+    fi
     # Re-link every package with new, moved or deleted files: this links files
     # adopted above and files you put straight into the repo, and drops links
     # to files you deleted there.
     while read -r pkg; do
         stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" ||
             fail "stow could not link $pkg; the files are in $packages/$pkg"
-    done < <({ cut -f2 <<<"$adopt"; git_ status --porcelain --untracked-files=all |
+    done < <({ cut -f2 <<<"$adopt"; printf '%s\n' "$relink"; git_ status --porcelain --untracked-files=all |
         sed -n 's|^...home/\([^/]*\)/.*|\1|p'; } | grep -v '^$' | sort -u)
 
+    # Links left pointing at files that are no longer in the repo (stow
+    # removes some of them itself while re-linking).
+    while IFS= read -r link; do
+        [[ -n $link ]] || continue
+        [[ -L $HOME/$link && ! -e $HOME/$link ]] && rm -f "$HOME/$link"
+        say "  removed the dead link ~/$link"
+    done <<<"$dead"
+
     [[ -n $message ]] || message="Save $(date '+%Y-%m-%d %H:%M')"
-    git_ add -A && git_ commit -q -m "$message" || fail "git could not commit"
+    git_ add -A || fail "git could not add the files"
+    if git_ diff --cached --quiet; then
+        say "Nothing else to save."
+        return 0
+    fi
+    git_ commit -q -m "$message" || fail "git could not commit"
     if git_ push -q 2>/dev/null; then
         say "Saved and uploaded."
     else

@@ -109,6 +109,33 @@ check "undo --all did not bring back a deleted file" test -f "$repo/home/kitty/.
 check "undo --all did not bring back the link" test -L "$home/.config/kitty/keys.conf"
 check "nothing left to undo" eval 'dots undo | grep -q "Nothing to undo"'
 
+# 6b. Deleting: a link deleted in ~ deletes the file from the repo; a file
+#     deleted in the repo loses its link; other links are never touched.
+rm "$home/Pictures/Wallpapers/gruvbox/b.jpg"                     # deleted in ~
+rm "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/c.jpg"      # deleted in the repo
+ln -s "$work/elsewhere.jpg" "$home/Pictures/Wallpapers/gruvbox/mine.jpg"   # not ours
+mkdir -p "$repo/home/extra/.config/extra"; echo x >"$repo/home/extra/.config/extra/e.conf"
+git -C "$repo" add -A && git -C "$repo" commit -q -m "a package never linked here"
+status=$(dots status)
+check "status does not say b.jpg was deleted in ~" grep -qF "~/Pictures/Wallpapers/gruvbox/b.jpg" <<<"$(sed -n '/Deleted in ~/,$p' <<<"$status")"
+check "status does not list the dead link to c.jpg" grep -qF "~/Pictures/Wallpapers/gruvbox/c.jpg" <<<"$(sed -n '/Links to files that are gone/,$p' <<<"$status")"
+check "status takes an unlinked package for deletions" not grep -qF "e.conf" <<<"$status"
+out=$(printf 'y\ny\n' | dots save)
+check "save did not delete b.jpg from the repo" test ! -e "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/b.jpg"
+check "b.jpg's deletion was not committed" not eval "git -C '$repo' ls-files | grep -q gruvbox/b.jpg"
+check "c.jpg's dead link is still there" test ! -L "$home/Pictures/Wallpapers/gruvbox/c.jpg"
+check "save did not say it removed the dead link" grep -qF "removed the dead link ~/Pictures/Wallpapers/gruvbox/c.jpg" <<<"$out"
+check "a link that is not into the repo was removed" test -L "$home/Pictures/Wallpapers/gruvbox/mine.jpg"
+check "the unlinked package lost a file" test -f "$repo/home/extra/.config/extra/e.conf"
+check "a.jpg's link went too" test -L "$home/Pictures/Wallpapers/gruvbox/a.jpg"
+rm "$home/Pictures/Wallpapers/gruvbox/mine.jpg"
+# Answering no to the delete question links the file back instead.
+rm "$home/.config/kitty/theme.conf"
+out=$(printf 'y\nn\n' | dots save 2>&1)
+check "no to deleting ended in an error: $out" not grep -q "dots:" <<<"$out"
+check "no to deleting did not link theme.conf back" test -L "$home/.config/kitty/theme.conf"
+check "no to deleting still deleted theme.conf" test -f "$repo/home/kitty/.config/kitty/theme.conf"
+
 # 7. No network: committed locally, says so.
 git -C "$repo" remote set-url origin "$work/nowhere.git"
 echo "font_size 15" >"$home/.config/kitty/kitty.conf"
