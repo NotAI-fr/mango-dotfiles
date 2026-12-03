@@ -43,7 +43,7 @@ git_() { git -C "$repo" "$@"; }
 skip() {
     case ${1##*/} in
         *.bak | *.bak-* | *~ | *.tmp | *.swp | *.log | *.lock | *.pid | *.state) return 0 ;;
-        fish_variables | bookmarks | current-layout | settings.toml) return 0 ;;
+        fish_variables | bookmarks | current-layout | current-style | active.css | settings.toml) return 0 ;;
         database | state | sticker.sql | log) return 0 ;;   # mpd's own files
         *.pem | *.key | *.env | *secret* | *token* | *password*) return 0 ;;   # secrets stay out of git
     esac

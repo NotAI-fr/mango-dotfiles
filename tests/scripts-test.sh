@@ -291,14 +291,16 @@ check "music-sync: dry run" logged "--dry-run"
 check "music-sync: mirrors with --delete" grep -qE "^rsync -rt --modify-window=1 --delete .*$home/Music/ /run/media/tester/USB/Music/$" "$log"
 MOUNTED=0
 
-# 10. Bar layout switcher. A home with the real minimal layout plus a made-up
-# "notch" folder, linked the way stow would.
+# 10. Bar layout and style switcher. A home with the real minimal layout
+# and styles plus a made-up "notch" folder, linked the way stow would.
 bl="$repo/home/bin/.local/bin/bar-layout"
 blhome="$work/barhome"
-mkdir -p "$blhome/.config/waybar/layouts/notch" "$blhome/.config/waybar/layouts/broken" "$blhome/.local/bin"
-ln -s "$repo/home/waybar/.config/waybar/layouts/minimal" "$blhome/.config/waybar/layouts/minimal"
-touch "$blhome/.config/waybar/layouts/notch/config.jsonc" "$blhome/.config/waybar/layouts/notch/style.css"
-touch "$blhome/.config/waybar/layouts/broken/config.jsonc" # no style.css: not a layout
+wb="$blhome/.config/waybar"
+mkdir -p "$wb/layouts/notch" "$wb/layouts/broken" "$blhome/.local/bin"
+ln -s "$repo/home/waybar/.config/waybar/layouts/minimal" "$wb/layouts/minimal"
+ln -s "$repo/home/waybar/.config/waybar/styles" "$wb/styles"
+touch "$wb/layouts/notch/config.jsonc" "$wb/layouts/notch/layout.css"
+touch "$wb/layouts/broken/config.jsonc" # no layout.css: not a layout
 ln -s "$bl" "$blhome/.local/bin/bar-layout"
 log="$blhome/calls.log"
 bl_run() {
@@ -307,14 +309,18 @@ bl_run() {
     HOME="$blhome" PATH="$work/fakebin:$PATH" FAKE_LOG="$log" FAKE_ANSWERS="$blhome/answers" \
         FAKE_RUNNING="${RUNNING:-}" "$@" >"$blhome/out" 2>&1 </dev/null
 }
-lay="$blhome/.config/waybar/layouts"
+lay="$wb/layouts"
+active="$wb/active.css"
 check "bar-layout: lists layout folders" eval "bl_run '$bl' --list && [[ \$(cat '$blhome/out') == \$'minimal\\nnotch' ]]"
+check "bar-layout: lists the styles" eval "bl_run '$bl' --styles && grep -qx glass '$blhome/out' && grep -qx default '$blhome/out'"
 bl_run "$bl"
-check "bar-layout: starts minimal when nothing is saved" logged "setsid -f waybar -c $lay/minimal/config.jsonc -s $lay/minimal/style.css"
+check "bar-layout: starts minimal when nothing is saved" logged "setsid -f waybar -c $lay/minimal/config.jsonc -s $active"
 check "bar-layout: stops the old bar first" logged "pkill -x waybar"
+check "bar-layout: CSS not in order colours, style, common, layout" eval "[[ \$(grep '^@import' '$active') == \$'@import \"colors.css\";\\n@import \"styles/default.css\";\\n@import \"common.css\";\\n@import \"layouts/minimal/layout.css\";' ]]"
 bl_run "$bl" notch
-check "bar-layout: switches to notch" logged "setsid -f waybar -c $lay/notch/config.jsonc -s $lay/notch/style.css"
-check "bar-layout: remembers notch" grep -qx notch "$blhome/.config/waybar/current-layout"
+check "bar-layout: switches to notch" logged "setsid -f waybar -c $lay/notch/config.jsonc -s $active"
+check "bar-layout: remembers notch" grep -qx notch "$wb/current-layout"
+check "bar-layout: notch's shape not loaded" grep -qx '@import "layouts/notch/layout.css";' "$active"
 bl_run "$bl"
 check "bar-layout: login uses the saved layout" logged "waybar -c $lay/notch/config.jsonc"
 check "bar-layout: --current" eval "bl_run '$bl' --current && grep -qx notch '$blhome/out'"
@@ -322,19 +328,44 @@ check "bar-layout: unknown name refused" not bl_run "$bl" nope
 check "bar-layout: unknown name starts nothing" not logged "setsid"
 check "bar-layout: half-made folder refused" not bl_run "$bl" broken
 check "bar-layout: path refused" not bl_run "$bl" ../layouts/notch
-check "bar-layout: refusals keep the saved choice" grep -qx notch "$blhome/.config/waybar/current-layout"
-echo gone >"$blhome/.config/waybar/current-layout"
+check "bar-layout: refusals keep the saved choice" grep -qx notch "$wb/current-layout"
+RUNNING="waybar" bl_run "$bl" --style glass
+check "bar-layout: a style change restarts Waybar" not logged "setsid"
+check "bar-layout: a style change does not reload the CSS" logged "pkill -USR2 -x waybar"
+check "bar-layout: style not saved" grep -qx glass "$wb/current-style"
+check "bar-layout: style not in the CSS (or the layout lost)" eval "grep -qx '@import \"styles/glass.css\";' '$active' && grep -qx '@import \"layouts/notch/layout.css\";' '$active'"
+check "bar-layout: --current-style" eval "bl_run '$bl' --current-style && grep -qx glass '$blhome/out'"
+bl_run "$bl" --style glass
+check "bar-layout: a style change with no bar running does not start it" logged "setsid -f waybar"
+check "bar-layout: unknown style refused" not bl_run "$bl" --style nope
+check "bar-layout: style path refused" not bl_run "$bl" --style ../styles/glass
+check "bar-layout: refused style kept the saved one" grep -qx glass "$wb/current-style"
+bl_run "$bl" minimal
+check "bar-layout: a layout change keeps the style" grep -qx '@import "styles/glass.css";' "$active"
+echo gone >"$wb/current-layout"
+echo gone >"$wb/current-style"
 bl_run "$bl"
 check "bar-layout: missing saved layout falls back to minimal" logged "waybar -c $lay/minimal/config.jsonc"
-echo notch >"$blhome/.config/waybar/current-layout"
-ANSWERS=("minimal")
+check "bar-layout: missing saved style falls back to default" grep -qx '@import "styles/default.css";' "$active"
+echo notch >"$wb/current-layout"
+echo default >"$wb/current-style"
+# The menu: rofi answers with the row number for "Layout or Style", then
+# the name.
+ANSWERS=("0" "minimal")
 bl_run "$rofi_dir/rofi-bar-layout.sh"
+check "bar menu: does not ask Layout or Style first" logged "rofi -dmenu -i -p Bar -format i"
 check "bar menu: preselects the active layout" logged "rofi -dmenu -i -p Bar layout -selected-row 1"
 check "bar menu: switches to the pick" logged "waybar -c $lay/minimal/config.jsonc"
-check "bar menu: pick is saved" grep -qx minimal "$blhome/.config/waybar/current-layout"
+check "bar menu: pick is saved" grep -qx minimal "$wb/current-layout"
+ANSWERS=("1" "glass")
+RUNNING="waybar" bl_run "$rofi_dir/rofi-bar-layout.sh"
+check "bar menu: style list not preselecting the active style" eval "grep -q 'rofi -dmenu -i -p Bar style -selected-row' '$log'"
+check "bar menu: style pick not applied" grep -qx glass "$wb/current-style"
+check "bar menu: style pick restarted the bar" not logged "setsid"
 ANSWERS=("")
 bl_run "$rofi_dir/rofi-bar-layout.sh"
 check "bar menu: Escape changes nothing" not logged "setsid"
+check "bar menu: Escape changed the style" grep -qx glass "$wb/current-style"
 
 # 10b. Wallpaper setter, wallpaper picker and theme menu.
 #      wp_run <home> <script> [args...] runs a script in a prepared home.
@@ -503,12 +534,29 @@ while read -r path; do
     check "SwayNC points at a missing file: $path" test -n "$pkg"
 done < <(grep -oE "[$]HOME/[^ \"]+" "$swaync_config" | sort -u)
 check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/home/swaync/.config/swaync/style.css"
-for css in "$repo"/home/waybar/.config/waybar/layouts/*/style.css; do
-    for n in $(grep -o '@[a-z_]*' "$css" | sort -u | grep -vx '@import'); do
-        check "$css uses $n, which colors.css does not define" grep -q "^@define-color ${n#@} " "$repo/themes/templates/.config/waybar/colors.css"
+# Bar CSS: only theme roles (colors.css) and the names every style defines.
+wbdir="$repo/home/waybar/.config/waybar"
+style_names="bar_bg bar_line group_bg group_line pill_bg pill_line sep_line fg fg_dim"
+for st in "$wbdir"/styles/*.css; do
+    for n in $style_names; do
+        check "style ${st##*/} does not define @$n" grep -q "^@define-color $n " "$st"
+    done
+done
+for css in "$wbdir"/common.css "$wbdir"/styles/*.css "$wbdir"/layouts/*/layout.css; do
+    for n in $(grep -o '@[a-z_]*' "$css" | sort -u | grep -vx '@import\|@define'); do
+        n=${n#@}
+        [[ " $style_names " == *" $n "* ]] && continue
+        check "$css uses @$n, which colors.css does not define" grep -q "^@define-color $n " "$repo/themes/templates/.config/waybar/colors.css"
     done
     check "$css has hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$css"
-    check "$css does not import the theme colours" grep -qx '@import "../../colors.css";' "$css"
+done
+# Layouts give shape only: no colour roles of the theme, only the style's names.
+for css in "$wbdir"/layouts/*/layout.css; do
+    check "$css picks a theme colour itself (a style's job)" not grep -qE '@(surface|on_surface|primary|secondary|outline|error)[a-z_]*\b' "$css"
+done
+for d in "$wbdir"/layouts/*/; do
+    check "layout ${d%/} has no layout.css" test -f "$d/layout.css"
+    check "layout ${d%/} still has an old style.css" not test -e "$d/style.css"
 done
 check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$rofi_dir/rofi-wifi.sh"
 
