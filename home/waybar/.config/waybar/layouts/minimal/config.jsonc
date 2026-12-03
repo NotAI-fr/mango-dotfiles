@@ -3,8 +3,7 @@
   // modelled on the old Polybar bar: plain text, "|" lines between modules.
   // This file says only where the bar is and where each module sits.
   // What a module shows and what clicking it does lives in ../../modules.jsonc
-  // (shared by every layout); its shape is in layout.css next to this file, and
-  // its colours come from the style picked with Super+Shift+B (../../styles/).
+  // (shared by every layout); its shape and look are in style.css next to this file.
   "include": ["~/.config/waybar/modules.jsonc"],
 
   "name": "minimal",

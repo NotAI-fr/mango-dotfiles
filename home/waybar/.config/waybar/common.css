@@ -1,16 +1,15 @@
-/* What every bar has, whatever its layout and style: the font, the room
- * around each module, the "|" line between modules, and what colour a
- * workspace or a module is in each state.
+/* What every bar has, whatever its layout: the font, the room around each
+ * module, the "|" line between modules, and what colour a workspace or a
+ * module is in each state.
  *
- * How the bar's CSS is put together: `bar-layout` writes
- * ~/.config/waybar/active.css, which Waybar loads. It imports, in order:
- *   colors.css                  the theme's colours (written by `theme`)
- *   styles/<style>.css          the look: names the colours below use
- *                               (@bar_bg, @fg, ...) and may add touches
- *   common.css                  this file
- *   layouts/<layout>/layout.css the shape: where the bar and its pills are
- * A style never changes the shape and a layout never picks a colour, so
- * every style works on every layout. */
+ * Each bar is one folder in layouts/, and its style.css imports, in order:
+ *   ../../colors.css        the theme's colours (written by `theme`)
+ *   ../../skins/<skin>.css  the bar's colours (@bar_bg, @fg, ...), named
+ *                           from the theme's roles
+ *   ../../common.css        this file
+ * and then gives the bar's own shape (strip or pills). You pick a bar with
+ * Super+Shift+B; the skins are not picked on their own (David, 2026-12-03:
+ * mixing every look with every shape gave odd results). */
 
 * {
     border: none;
@@ -61,8 +60,26 @@ window#waybar {
     padding-left: 0;
 }
 
-/* The tray is not wrapped like the other modules, so it needs its own
- * rule for when it opens a group (islands' right pill). */
+/* Some modules (the workspaces, the tray) are not wrapped like the others,
+ * so the rule above misses them when they open a group. The workspaces
+ * open every bar's left side, so they never get a line, whatever the
+ * layout (David saw it come back twice). */
+#workspaces,
+.modules-left > :first-child,
+.modules-center > :first-child,
+.modules-right > :first-child {
+    border-left: none;
+    padding-left: 0;
+}
+
+/* The music opens the middle on every bar but notch (which gives it its
+ * line back in its own style.css). The generic rule above does not reach
+ * it, so it is named too. */
+#custom-music {
+    border-left: none;
+}
+
+/* The tray when it opens a group (islands' right pill). */
 .modules-left > #tray:first-child,
 .modules-center > #tray:first-child,
 .modules-right > #tray:first-child,

@@ -1,0 +1,24 @@
+/* Shape and look of the "notch" bar: one pill hanging from the middle of the top edge
+ * (flat top, rounded bottom corners); the rest is see-through. Look: glass.
+ * Imported in this order: the theme's colours, the skin (which names the
+ * colours below use), what every bar shares, then this bar's shape. */
+@import "../../colors.css";
+@import "../../skins/glass.css";
+@import "../../common.css";
+
+window#waybar {
+    background-color: transparent;
+}
+
+.modules-center {
+    background-color: @pill_bg;
+    border: 2px solid @pill_line;
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    padding: 0 18px;
+}
+
+/* Here the music sits between other modules, so it gets its "|" line. */
+#custom-music {
+    border-left: 2px solid @sep_line;
+}

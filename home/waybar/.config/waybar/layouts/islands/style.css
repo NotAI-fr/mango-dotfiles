@@ -1,0 +1,22 @@
+/* Shape and look of the "islands" bar: three pills below the top edge, see-through
+ * between them, all the same height and roundness. Look: glass. To drop
+ * this bar, delete its folder (layouts/islands) and restow; nothing else
+ * refers to it.
+ * Imported in this order: the theme's colours, the skin (which names the
+ * colours below use), what every bar shares, then this bar's shape. */
+@import "../../colors.css";
+@import "../../skins/glass.css";
+@import "../../common.css";
+
+window#waybar {
+    background-color: transparent;
+}
+
+.modules-left,
+.modules-center,
+.modules-right {
+    background-color: @pill_bg;
+    border: 2px solid @pill_line;
+    border-radius: 10px;
+    padding: 0 14px;
+}

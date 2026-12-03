@@ -1,39 +1,23 @@
 #!/usr/bin/env bash
-# bar-layout: choose Waybar's layout (its shape) and style (its look), and
-# (re)start it.
+# bar-layout: choose how Waybar looks, and (re)start it.
 #
-#   bar-layout                 start Waybar with the saved layout and style
-#                              (Mango runs this at login; also restarts
-#                              Waybar if it is running)
-#   bar-layout NAME            switch to layout NAME, save it, restart Waybar
-#   bar-layout --list          print the layout names, one per line
-#   bar-layout --current       print the saved layout's name
-#   bar-layout --style NAME    switch to style NAME, save it, reload the look
-#                              (no restart: Waybar re-reads its CSS)
-#   bar-layout --styles        print the style names, one per line
-#   bar-layout --current-style print the saved style's name
+#   bar-layout             start Waybar with the saved layout (Mango runs this
+#                          at login; also restarts Waybar if it is running)
+#   bar-layout NAME        switch to layout NAME, save the choice, restart Waybar
+#   bar-layout --list      print the layout names, one per line
+#   bar-layout --current   print the saved layout's name
 #
 # A layout is a folder in ~/.config/waybar/layouts/ holding config.jsonc
-# (where the modules sit) and layout.css (the shape: strip or pills). A
-# style is a file in ~/.config/waybar/styles/ (the colours of the bar,
-# groups, pills and lines). Any style works with any layout. Add a folder
-# or a file and it shows up in the lists; nothing else needs changing.
-#
-# Waybar loads ~/.config/waybar/active.css, which this script writes: it
-# imports colors.css, the style, common.css and the layout's layout.css.
-# The choices are saved in ~/.config/waybar/current-layout and
-# current-style.
+# (where the modules sit) and style.css (the look). Add a folder there and it
+# shows up in the list; nothing else needs changing. The choice is saved in
+# ~/.config/waybar/current-layout.
 
 set -euo pipefail
 
 waybar_dir="$HOME/.config/waybar"
 layouts="$waybar_dir/layouts"
-styles="$waybar_dir/styles"
 saved="$waybar_dir/current-layout"
-saved_style="$waybar_dir/current-style"
-active="$waybar_dir/active.css"
 default=minimal
-default_style=default
 
 fail() {
     echo "bar-layout: $*" >&2
@@ -42,11 +26,7 @@ fail() {
 
 # A real layout: a plain name whose folder has both files.
 is_layout() {
-    [[ -n $1 && $1 != */* && -f $layouts/$1/config.jsonc && -f $layouts/$1/layout.css ]]
-}
-
-is_style() {
-    [[ -n $1 && $1 != */* && -f $styles/$1.css ]]
+    [[ -n $1 && $1 != */* && -f $layouts/$1/config.jsonc && -f $layouts/$1/style.css ]]
 }
 
 list_layouts() {
@@ -59,16 +39,6 @@ list_layouts() {
     return 0
 }
 
-list_styles() {
-    local file
-    for file in "$styles"/*.css; do
-        [[ -f $file ]] || continue
-        file=${file##*/}
-        echo "${file%.css}"
-    done
-    return 0
-}
-
 # The saved layout, or minimal if nothing (or something gone) was saved.
 current() {
     local name=""
@@ -76,29 +46,8 @@ current() {
     if is_layout "$name"; then echo "$name"; else echo "$default"; fi
 }
 
-current_style() {
-    local name=""
-    [[ -f $saved_style ]] && name=$(<"$saved_style")
-    if is_style "$name"; then echo "$name"; else echo "$default_style"; fi
-}
-
-# The one CSS file Waybar loads. The order matters: the style names the
-# colours common.css and the layout use, and the layout comes last.
-write_css() {
-    local layout=$1 style=$2
-    cat >"$active" <<EOF
-/* Written by bar-layout: layout "$layout", style "$style". Do not edit;
- * pick another with Super+Shift+B. */
-@import "colors.css";
-@import "styles/$style.css";
-@import "common.css";
-@import "layouts/$layout/layout.css";
-EOF
-}
-
 restart_waybar() {
     local name=$1
-    write_css "$name" "$(current_style)"
     # Stop the running bar and give it up to two seconds to go away, so the
     # old and new bars never both reserve space at the top of the screen.
     if pkill -x waybar 2>/dev/null; then
@@ -107,7 +56,7 @@ restart_waybar() {
             sleep 0.1
         done
     fi
-    setsid -f waybar -c "$layouts/$name/config.jsonc" -s "$active" >/dev/null 2>&1
+    setsid -f waybar -c "$layouts/$name/config.jsonc" -s "$layouts/$name/style.css" >/dev/null 2>&1
 }
 
 case ${1:-} in
@@ -117,30 +66,13 @@ case ${1:-} in
     --current)
         current
         ;;
-    --styles)
-        list_styles
-        ;;
-    --current-style)
-        current_style
-        ;;
-    --style)
-        is_style "${2:-}" || fail "no style called '${2:-}' (have: $(list_styles | tr '\n' ' '))"
-        echo "$2" >"$saved_style"
-        write_css "$(current)" "$2"
-        # A running bar re-reads its CSS on signal USR2; otherwise start it.
-        if pgrep -x waybar >/dev/null 2>&1; then
-            pkill -USR2 -x waybar || true
-        else
-            restart_waybar "$(current)"
-        fi
-        ;;
     "")
         name=$(current)
         is_layout "$name" || fail "no layout found in $layouts"
         restart_waybar "$name"
         ;;
     -*)
-        fail "usage: bar-layout [NAME | --list | --current | --style NAME | --styles | --current-style]"
+        fail "usage: bar-layout [NAME | --list | --current]"
         ;;
     *)
         is_layout "$1" || fail "no layout called '$1' (have: $(list_layouts | tr '\n' ' '))"

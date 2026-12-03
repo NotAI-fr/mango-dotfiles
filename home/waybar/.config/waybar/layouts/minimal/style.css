@@ -1,7 +1,10 @@
-/* The "minimal" layout's shape: a flat strip across the top, the style's
- * line (@bar_line) underneath. The three groups (left, middle, right) are
- * drawn only by styles that give them a colour (@group_bg, @group_line);
- * in the default style they are invisible. No colours are picked here. */
+/* Shape and look of the "minimal" bar: a flat strip across the top, the line underneath.
+ * Look: the default skin.
+ * Imported in this order: the theme's colours, the skin (which names the
+ * colours below use), what every bar shares, then this bar's shape. */
+@import "../../colors.css";
+@import "../../skins/default.css";
+@import "../../common.css";
 
 window#waybar {
     background-color: @bar_bg;
