@@ -188,7 +188,9 @@ These are agreed. Don't reopen them without new evidence.
   - *islands:* (built 2026-12-03) three rounded pills 8px below the top
     edge and 10px in from the sides, see-through between them: workspaces
     and weather; music and clock; tray and system.
-  - notch and islands `@import` minimal's `style.css` and change only the
+  - *bottom:* (built 2026-12-03) minimal at the bottom edge, its accent
+    line on top.
+  - bottom, notch and islands `@import` minimal's `style.css` and change only the
     shape, so fonts, "|" lines and workspace colours stay the same on all
     three. A change to minimal's look changes theirs too.
 - A rofi menu on a keybind (Super+Shift+B) switches the layout and restarts
@@ -1230,10 +1232,8 @@ live, and what is left.
   otherwise; click runs `rofi-record.sh`, which stops a running recording.
   `rofi-record.sh` sends Waybar signal 10 when it starts and stops, so the
   dot is immediate; a `pgrep` every 10s catches a recording that ended by
-  itself. Updates: a seventh SwayNC button, "Updates", opens kitty running
-  `paru -Syu` and waits for Enter. No count: SwayNC button labels are
-  fixed text, so a count would need a bar module or a timer, which David
-  did not want. Power: `launch.conf` sets `performance` at login with
+  itself. Updates: a seventh SwayNC button ran `paru -Syu` in kitty;
+  removed the same evening at David's request. Power: `launch.conf` sets `performance` at login with
   `busctl` (`powerprofilesctl` fails: it needs python-gobject, not
   installed); set live too. Also fixed the copied comment above
   `exec_once=vesktop` in `launch.conf`.
@@ -1254,6 +1254,14 @@ live, and what is left.
   (the screen the mouse is on); if that fails it records as before.
   Screenshots are always a dragged area (`slurp`), so no change there.
   Tests: scripts 184 (fullscreen records `-o HDMI-A-2` from a fake mmsg).
+
+- **2026-12-03:** "bottom" Waybar layout (David: "bottom could work"):
+  `layouts/bottom/`, minimal's config with `"position": "bottom"` and its
+  style with the 2px `@primary` line on top. Switched to live: the pixel
+  rows at the bar's top edge are exactly the theme's primary (#b6d086);
+  then put back to David's chosen layout (notch). Updates button removed
+  from SwayNC (config still parses; reloaded).
+  Verified live by David: not yet.
   Verified live by David: not yet.
   Verified live by David: not yet.
 
