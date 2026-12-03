@@ -292,6 +292,10 @@ fi
 if running btop; then
     pkill -USR2 -x btop || true
 fi
+# cava re-reads its colours (themes/mango) on signal USR2.
+if running cava; then
+    pkill -USR2 -x cava || true
+fi
 # Folder icons last: the bar and borders above change first, the icons a
 # moment later (only GTK/Qt apps opened from now on show them anyway).
 primary=$(sed -n 's/^@define-color primary #\([0-9A-Fa-f]\{6\}\);$/\1/p' \
