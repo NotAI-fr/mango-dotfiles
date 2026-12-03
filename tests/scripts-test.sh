@@ -221,6 +221,26 @@ check "music: stopping it stops its playerctl" not pkill -0 -f "follow-$work"
 check "gpu: sets DRI_PRIME=1" test "$("$repo/home/bin/.local/bin/gpu" sh -c 'echo $DRI_PRIME')" = 1
 check "gpu: no program is an error" not "$repo/home/bin/.local/bin/gpu"
 
+# fish's r: paru -Rns, then the names leave the package lists (exact names
+# only); a failed removal leaves the lists alone.
+if command -v fish >/dev/null; then
+    rhome="$work/r-home"; mkdir -p "$rhome/mango-dotfiles/packages" "$work/rbin"
+    printf '# c\nfoo\nfoobar   # keep\n' >"$rhome/mango-dotfiles/packages/pacman.txt"
+    printf 'baz\n' >"$rhome/mango-dotfiles/packages/aur.txt"
+    printf '#!/bin/sh\necho "paru $*" >>"%s"\n[ "${RFAIL:-}" = 1 ] && exit 1\nexit 0\n' "$work/r.log" >"$work/rbin/paru"
+    chmod +x "$work/rbin/paru"
+    rfish() { HOME="$rhome" PATH="$work/rbin:$PATH" fish --no-config -c "source '$repo/home/fish/.config/fish/conf.d/mango-shortcuts.fish'; $1" >/dev/null 2>&1; }
+    rfish "r foo baz"
+    check "r: removes with paru -Rns" grep -qx "paru -Rns foo baz" "$work/r.log"
+    check "r: foo still in pacman.txt" not grep -qx "foo" "$rhome/mango-dotfiles/packages/pacman.txt"
+    check "r: baz still in aur.txt" not grep -qx "baz" "$rhome/mango-dotfiles/packages/aur.txt"
+    check "r: took out foobar too (not an exact name)" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
+    RFAIL=1 rfish "r foobar"
+    check "r: a failed removal changed the list" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
+else
+    echo "skip: fish not installed"
+fi
+
 # Scratchpad: one key hides the focused window, or brings a hidden one back.
 run "$cli_dir/scratchpad"
 check "scratchpad: hides the focused window" logged "mmsg dispatch minimized"
