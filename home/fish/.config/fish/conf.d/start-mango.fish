@@ -1,7 +1,8 @@
 # Start Mango when you log in on the first text screen (tty1).
-# There is no login manager: you type your name and password on tty1 and this
-# file starts the desktop. The other text screens (Ctrl+Alt+F2 and so on) stay
-# plain logins, handy if Mango ever won't start.
+# The normal way in is the ly login screen (on tty2, picks the "Mango"
+# session). This file is the spare: if ly ever breaks, Ctrl+Alt+F1, type your
+# name and password, and this starts the desktop. The other text screens
+# (Ctrl+Alt+F3 and so on) stay plain logins, handy if Mango won't start.
 #
 # Mango's messages go to ~/.cache/mango.log. Quitting Mango logs you out.
 

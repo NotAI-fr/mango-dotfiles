@@ -57,11 +57,14 @@ These are agreed. Don't reopen them without new evidence.
   shows each AUR package's build file before building, and it is the most
   common helper. The `-bin` version avoids a long Rust compile on the
   ThinkPad.
-- **No login manager.** You log in on the first text screen (tty1) and
-  `home/fish/.config/fish/conf.d/start-mango.fish` starts Mango. Nothing extra to
-  install or keep running, and the other text screens (Ctrl+Alt+F2...) stay
-  plain logins for repairs. Quitting Mango logs you out; Mango's messages go
-  to `~/.cache/mango.log`.
+- **Login screen: ly** (David's choice, 2026-12-03; until then there was
+  none). ly runs on the second text screen (`ly@tty2.service`, with
+  `getty@tty2` switched off as ly's own instructions say) and starts the
+  "Mango" session from `/usr/share/wayland-sessions/mango.desktop`, which
+  sets `XDG_CURRENT_DESKTOP` to `mango:wlroots` itself. The old way stays as
+  the spare: Ctrl+Alt+F1, log in, and
+  `home/fish/.config/fish/conf.d/start-mango.fish` starts Mango (its messages
+  then go to `~/.cache/mango.log`). Quitting Mango logs you out.
 - **No i3 coexistence.** After the reinstall the system is Mango only. Until
   then, the current i3 setup stays untouched.
 
@@ -399,7 +402,7 @@ Do these on the current PC, in order, before wiping anything.
     (administrator). Then: `git clone https://github.com/NotAI-fr/mango-dotfiles
     ~/mango-dotfiles`, `cd ~/mango-dotfiles`, then
     `./install.sh --secrets /path/on/usb/secrets.tar.gz` (copy the file off
-    the stick first, or point at the mounted stick), reboot, log in on tty1. Keep the repo in that folder: your configs link into it.
+    the stick first, or point at the mounted stick), reboot, log in at the ly screen. Keep the repo in that folder: your configs link into it.
 
 ### Packages the install script needs
 
@@ -457,8 +460,10 @@ and `theme` are real.
 
 - A real install from a fresh archinstall: do all packages install, which
   names come up "not found", does paru-bin build?
-- After reboot: logging in on tty1 starts Mango (fish's `status is-login`
-  and `$XDG_VTNR` = 1). If not, log in on tty2 and read `~/.cache/mango.log`.
+- After reboot: the ly login screen comes up and its "Mango" session
+  starts Mango. If not, Ctrl+Alt+F1 and log in there (start-mango.fish
+  starts Mango; its messages go to `~/.cache/mango.log`), or Ctrl+Alt+F3
+  for a plain login.
 - `gsettings` works from the tty before Mango is running (it needs the
   session bus; if it fails the script says so, and running the script again
   from inside Mango fixes it).
@@ -1392,7 +1397,75 @@ live, and what is left.
   not installed on this PC yet: the next `install.sh` (or `paru -S
   budslink-git`) installs it.
   Verified live by David: not yet.
+- **2026-12-03:** Lighter on a small CPU (David: RAM use is "a good amount",
+  and on his dual-core anything that polls "just kills it"; the i5-4200U
+  is 2 cores, 4 threads). Measured first, on the running PC:
+  - **CPU over 60 s, per background program** (music playing on
+    Bluetooth earbuds): WirePlumber 7% of one core (its audio thread; it
+    encodes the sound for the earbuds, so this is the price of Bluetooth
+    audio while music plays, not a fault), mpd 1.9% (decoding the music),
+    everything else 0.1% or less: Syncthing, cloudflared, SwayNC,
+    mpd-mpris, Waybar, the Discord RPC, Mango itself. Nothing in the
+    desktop is busy while idle; the browser and Claude's own app are what
+    use the CPU.
+  - **Polls**: the only things that wake up on a timer are in Waybar.
+    Placed in the bars: recording dot (started a shell and pgrep every
+    10 s), temperature (every 10 s, but Waybar reads one file itself,
+    no new process), clock (60 s, in Waybar), weather (curl every 15 min,
+    kept as David wants it). cpu, memory and battery are defined in
+    `modules.jsonc` but in no bar, so they cost nothing. No user timers,
+    no sleep loops (caffeine, wallpaper, bar-layout only sleep briefly
+    when used). Running services are all ones David uses.
+  - **Memory (PSS, the real share)**: Claude desktop about 1 GB and
+    Vesktop about 640 MB (apps David chose, left alone), SwayNC 131 MB,
+    kitty 86, Syncthing 75, mpd 50, cloudflared 42, Mango 34, Waybar 26.
+  Found and fixed:
+  - **music.sh left a playerctl behind every time Waybar restarted**
+    (78 of them after a day). playerctl only notices its reader is gone
+    at the next song change, so a script stopped by Waybar left it
+    running. music.sh now keeps playerctl's process id and stops it on
+    exit. Honest size: `ps` showed about 640 MB for the 78, but that
+    counts shared libraries again for each; the real total was small
+    (`free` moved by a few MB when they were killed). Still a leak that
+    grows with every restart and layout switch.
+  - **Recording dot checks once a minute instead of every 10 s.** The
+    signal from rofi-record.sh already shows and hides it at once; the
+    timer only catches a recording that stopped by itself.
+  - **SwayNC starts with `GSK_RENDERER=cairo`** (launch.conf), so GTK4
+    draws the panel with the CPU instead of loading the graphics driver
+    into it. Measured with a throwaway SwayNC on its own D-Bus, panel
+    opened once: 82 MB with the driver, 50 MB with cairo. The live one is
+    131 MB after a day (the rest is notifications and album art it holds).
+  Left alone (David's features, or too small to matter): temperature at
+  10 s, clock, weather, Syncthing, the Discord art tunnel, mpd-mpris.
+  Checked: tests (scripts 224, new: stopping music.sh stops its
+  playerctl, and the old music.sh fails that check; theme 1180, install
+  100, dots 35); live, 3 Waybar restarts leave exactly 1 playerctl. Not
+  checked live: SwayNC with cairo (takes effect at the next log-in; the
+  running SwayNC was not restarted because it held a notification), so
+  how the panel looks and opens with it is for David to see.
   Verified live by David: not yet.
+- **2026-12-03 (same PR):** SwayNC panel lined up with the windows (David:
+  it "shows up too low"; his screenshot had windows starting at y≈47 and
+  the panel at y≈78). SwayNC is placed below the bar already (the bar
+  reserves its space), so its margin was counted twice: 44 below a 34 px
+  bar. Margins are now Mango's outer gap, 12 top and 12 right
+  (`gap_outer_*` in settings.conf), so the panel's corner sits where a
+  tiled window's corner does, on every bar layout without per-layout
+  numbers. Checked live: reloaded with `swaync-client -R`, panel opened,
+  screenshot shows its top at y≈46 and right edge at x≈1908, the same as
+  the window edges. If the gaps in settings.conf change, change these two.
+- **2026-12-03 (same PR):** ly as the login screen (David: "do i have a
+  login manager? if not i normally just use ly"). There was none (a
+  settled choice from before the reinstall, changed now by David).
+  Added: `ly` in pacman.txt; install.sh switches off getty on tty2 and
+  enables `ly@tty2.service` (not started mid-install); the tty1 auto-start
+  stays as the spare. Checked: install tests 103 (ly enabled, getty@tty2
+  off, ly not started with --now), the dry run on the PC lists both
+  commands. Not checked live: ly is not installed on the PC yet (no
+  passwordless sudo); David runs the three commands, then reboots. Not
+  known until then: that ly comes up on screen at boot, and that the
+  Mango session from ly behaves the same (portal, screen sharing).
   Verified live by David: not yet.
 
 ## 9. Where things live
@@ -1438,7 +1511,7 @@ stay out of the repo.
 | `home/luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
 | `home/portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
-| `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
+| `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
 | `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (save, undo, status for this repo), the theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
@@ -1475,8 +1548,9 @@ Not stowed:
 
 How the pieces talk to each other:
 
-- **Logging in:** on tty1, fish reads `conf.d/start-mango.fish`, which sets
-  `XDG_CURRENT_DESKTOP=mango` and replaces the shell with Mango. Mango's first
+- **Logging in:** ly (tty2) starts the Mango session from its `.desktop`
+  file. The spare way: on tty1, fish reads `conf.d/start-mango.fish`, which
+  sets `XDG_CURRENT_DESKTOP=mango` and replaces the shell with Mango. Mango's first
   `launch.conf` line passes its screen name (`WAYLAND_DISPLAY`) to the
   background services, so the desktop portal (screen sharing, file dialogs)
   can find it; the portal then reads `mango-portals.conf` because of that
