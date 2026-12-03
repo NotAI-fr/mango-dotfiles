@@ -21,8 +21,10 @@
 #   3. AUR packages from packages/aur.txt, with paru, after showing the list.
 #   4. Link every config into your home folder with GNU Stow.
 #   5. Colours (`theme`), and the GTK theme, icons, cursor and font.
-#   6. Your saved private files (only with --secrets), then the background
-#      services: network, Bluetooth, sound, mpd, Syncthing, mpdscribble.
+#   6. Your saved private files (only with --secrets), the background
+#      services (network, Bluetooth, power profiles, sound, mpd, Syncthing,
+#      mpdscribble), and your own tools: juice-lyrics and the Discord music
+#      status with album art.
 #   7. fish as your shell. Logging in on tty1 then starts Mango.
 
 set -euo pipefail
@@ -252,8 +254,19 @@ gset monospace-font-name 'FiraMono Nerd Font 10'
 # Folder icon colours need nothing here: the theme script above sets them
 # (in ~/.local/share/icons, so no password is needed).
 
+# Kate picks its own colours (Breeze) unless told to use the Mango ones the
+# theme script writes. katerc is Kate's own file (it keeps sessions and
+# window sizes there), so only these three settings are set, not the file.
+if command -v kwriteconfig6 >/dev/null; then
+    run kwriteconfig6 --file katerc --group "KTextEditor Renderer" --key "Auto Color Theme Selection" false
+    run kwriteconfig6 --file katerc --group "KTextEditor Renderer" --key "Color Theme" Mango
+    run kwriteconfig6 --file katerc --group UiSettings --key ColorScheme Mango
+else
+    warn "kwriteconfig6 is missing, so Kate keeps its own colours (Settings > Color Scheme: Mango)."
+fi
+
 # ---------------------------------------------------------------------------
-step "6/7 Private files and background services"
+step "6/7 Private files, background services and your own tools"
 
 # Syncthing's identity and the mpdscribble login are secrets, so they are not
 # in the repo. `secrets-backup` packed them on the old computer; put them back
@@ -286,6 +299,10 @@ fi
 run sudo systemctl enable --now bluetooth.service ||
     warn "Could not turn on Bluetooth."
 
+# Power profiles: Mango asks for "performance" at login (launch.conf).
+run sudo systemctl enable --now power-profiles-daemon.service ||
+    warn "Could not turn on power profiles."
+
 # NetworkManager runs Wi-Fi (the Super+W menu talks to it). If the network
 # was set up another way during the Arch install, turning NetworkManager on
 # now could cut the connection mid-install, so it only starts after a reboot.
@@ -302,6 +319,45 @@ run systemctl --user enable pipewire.socket pipewire-pulse.socket wireplumber.se
     warn "Could not turn on the sound services."
 run systemctl --user enable --now mpd.service syncthing.service ||
     warn "Could not turn on mpd and Syncthing."
+
+# Your own tools, which no package provides:
+#   - juice-lyrics (and its `999` command), from your GitHub, with pipx.
+#   - mpd-discord-rpc with album art: the AUR package gives the service; the
+#     program itself is built from the same upstream release with the art
+#     patch (home/discord-rpc/.local/libexec/mpd-discord-rpc-embedded-art),
+#     into ~/.local/bin. The service runs it through supervisor.py there,
+#     which also starts the art server and a cloudflared tunnel.
+if command -v pipx >/dev/null || $dry_run; then
+    if [[ -e $HOME/.local/share/pipx/venvs/juice-wrld-lyrics ]]; then
+        info "juice-lyrics is already installed."
+    else
+        run pipx install "git+https://github.com/NotAI-fr/juice-lyrics.git@v2.0.0b3" ||
+            warn "Could not install juice-lyrics (pipx install git+https://github.com/NotAI-fr/juice-lyrics.git)."
+    fi
+fi
+rpc_src="$HOME/.local/share/src/mpd-discord-rpc-embedded-art"
+rpc_patch="$repo/home/discord-rpc/.local/libexec/mpd-discord-rpc-embedded-art/patch_source.py"
+if [[ -x $HOME/.local/bin/mpd-discord-rpc ]]; then
+    info "The patched mpd-discord-rpc is already built."
+else
+    [[ -d $rpc_src ]] ||
+        run git clone --depth 1 --branch v1.11.0 https://github.com/JakeStanger/mpd-discord-rpc.git "$rpc_src"
+    if $dry_run; then
+        run python3 "$rpc_patch" "$rpc_src/src/main.rs"
+        run cargo build --release --manifest-path "$rpc_src/Cargo.toml"
+        run install -Dm755 "$rpc_src/target/release/mpd-discord-rpc" "$HOME/.local/bin/mpd-discord-rpc"
+    elif [[ -f $rpc_src/src/main.rs ]] && python3 "$rpc_patch" "$rpc_src/src/main.rs" &&
+        run cargo build --release --manifest-path "$rpc_src/Cargo.toml" &&
+        run install -Dm755 "$rpc_src/target/release/mpd-discord-rpc" "$HOME/.local/bin/mpd-discord-rpc"; then
+        info "Built the patched mpd-discord-rpc."
+    else
+        warn "Could not build the patched mpd-discord-rpc (see $rpc_src); Discord shows no album art until it is built."
+    fi
+fi
+if [[ -x $HOME/.local/bin/mpd-discord-rpc ]] || $dry_run; then
+    run systemctl --user enable --now mpd-discord-rpc.service ||
+        warn "Could not turn on mpd-discord-rpc."
+fi
 
 # mpdscribble sends what you play to Last.fm. It needs the login from the
 # secrets file; without it it would only fail at every login.

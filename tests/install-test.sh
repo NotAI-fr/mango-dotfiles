@@ -71,6 +71,10 @@ EOF
 chmod +x "$stash/paru"
 fake git "$log_line"'; mkdir -p "${@: -1}"'
 fake makepkg "$log_line"'; cp "'"$stash"'/paru" "'"$fakes"'/paru"'
+# Your own tools: pipx and cargo would download; kwriteconfig6 is logged.
+fake pipx "$log_line"
+fake cargo "$log_line"
+fake kwriteconfig6 "$log_line"
 for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep swaybg; do
     fake "$name" "[[ \$1 == is-enabled ]] && exit 1; $log_line; [[ \$(basename \$0) == pgrep ]] && exit 1; exit 0"
 done
@@ -166,6 +170,12 @@ check "NetworkManager not enabled" logged "sudo systemctl enable NetworkManager.
 check "NetworkManager started mid-install" not logged "enable --now NetworkManager"
 check "mpd/Syncthing not enabled" logged "systemctl --user enable --now mpd.service syncthing.service"
 check "mpdscribble turned on without its login" not logged "mpdscribble.service"
+check "power profiles not turned on" logged "sudo systemctl enable --now power-profiles-daemon.service"
+check "Kate not told to use the Mango colours" logged "kwriteconfig6 --file katerc --group UiSettings --key ColorScheme Mango"
+check "juice-lyrics not installed with pipx" logged "pipx install git+https://github.com/NotAI-fr/juice-lyrics.git@v2.0.0b3"
+check "mpd-discord-rpc source not fetched at the release" logged "git clone --depth 1 --branch v1.11.0 https://github.com/JakeStanger/mpd-discord-rpc.git"
+check "a failed RPC build was not reported" said "Could not build the patched mpd-discord-rpc"
+check "mpd-discord-rpc turned on without its program" not logged "mpd-discord-rpc.service"
 check "no-secrets run didn't explain the skip" said "No --secrets file given"
 check "shell not changed to /usr/bin/fish" logged "chsh -s /usr/bin/fish"
 check "the install changed files in the repo" test "$(git -C "$repo" status --porcelain --ignored)" = "$repo_before"
