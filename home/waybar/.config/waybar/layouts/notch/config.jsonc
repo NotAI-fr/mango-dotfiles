@@ -3,7 +3,7 @@
   // edge (flat top, rounded bottom corners), like a phone's notch. The bar
   // itself is see-through and only as tall as the pill, so the rest of the
   // top of the screen shows the wallpaper.
-  // Modules are defined in ../../modules.jsonc; the look is in style.css.
+  // Modules are defined in ../../modules.jsonc; shape and look in style.css.
   "include": ["~/.config/waybar/modules.jsonc"],
 
   "name": "notch",
@@ -15,7 +15,7 @@
 
   // Everything sits in the middle group, which style.css draws as the pill:
   // the essentials only. Weather, bluetooth and temperature are left out
-  // to keep it small (they are on the minimal and islands layouts).
+  // to keep it small (they are on the minimal, floating and islands bars).
   "modules-left": [],
   "modules-center": [
     "mango/workspaces",

@@ -2,7 +2,7 @@
   // Every Waybar module the layouts can use: what it shows and what a click
   // does. Shared by all layouts. Where a module sits on the bar is decided by
   // each layout's own config.jsonc (layouts/<name>/config.jsonc), and its look
-  // by that layout's style.css. A module defined here but not placed in a
+  // by common.css and the chosen style. A module defined here but not placed in a
   // layout simply isn't shown.
 
   "mango/workspaces": {

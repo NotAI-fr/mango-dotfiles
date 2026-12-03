@@ -1,0 +1,31 @@
+/* Shape and look of the "floating" bar: the minimal strip with a gap from the screen
+ * edges (set in config.jsonc) and slightly rounded ends. Look: glass.
+ * Imported in this order: the theme's colours, the skin (which names the
+ * colours below use), what every bar shares, then this bar's shape. */
+@import "../../colors.css";
+@import "../../skins/glass.css";
+@import "../../common.css";
+
+window#waybar {
+    background-color: @bar_bg;
+    border: 2px solid @bar_line;
+    border-radius: 10px;
+}
+
+.modules-left,
+.modules-center,
+.modules-right {
+    background-color: @group_bg;
+    border: 2px solid @group_line;
+    border-radius: 10px;
+    margin: 3px 0;
+    padding: 0 12px;
+}
+
+.modules-left {
+    margin-left: 4px;
+}
+
+.modules-right {
+    margin-right: 4px;
+}

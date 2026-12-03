@@ -503,13 +503,46 @@ while read -r path; do
     check "SwayNC points at a missing file: $path" test -n "$pkg"
 done < <(grep -oE "[$]HOME/[^ \"]+" "$swaync_config" | sort -u)
 check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/home/swaync/.config/swaync/style.css"
-for css in "$repo"/home/waybar/.config/waybar/layouts/*/style.css; do
-    for n in $(grep -o '@[a-z_]*' "$css" | sort -u | grep -vx '@import'); do
-        check "$css uses $n, which colors.css does not define" grep -q "^@define-color ${n#@} " "$repo/themes/templates/.config/waybar/colors.css"
+# Bar CSS: only theme roles (colors.css) and the names every skin defines.
+wbdir="$repo/home/waybar/.config/waybar"
+skin_names="bar_bg bar_line group_bg group_line pill_bg pill_line sep_line fg fg_dim"
+for sk in "$wbdir"/skins/*.css; do
+    for n in $skin_names; do
+        check "skin ${sk##*/} does not define @$n" grep -q "^@define-color $n " "$sk"
+    done
+done
+for css in "$wbdir"/common.css "$wbdir"/skins/*.css "$wbdir"/layouts/*/style.css; do
+    for n in $(grep -o '@[a-z_]*' "$css" | sort -u | grep -vx '@import\|@define'); do
+        n=${n#@}
+        [[ " $skin_names " == *" $n "* ]] && continue
+        check "$css uses @$n, which colors.css does not define" grep -q "^@define-color $n " "$repo/themes/templates/.config/waybar/colors.css"
     done
     check "$css has hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$css"
-    check "$css does not import the theme colours" grep -qx '@import "../../colors.css";' "$css"
 done
+# Each bar: colours, a skin that exists, the shared rules, in that order;
+# its own rules give shape only (colours by the skin's names).
+for css in "$wbdir"/layouts/*/style.css; do
+    imports=$(grep '^@import' "$css")
+    skin=$(sed -n 's|^@import "../../skins/\(.*\)\.css";$|\1|p' "$css")
+    check "$css imports not colours, skin, common in that order" \
+        test "$imports" = $'@import "../../colors.css";\n@import "../../skins/'"$skin"$'.css";\n@import "../../common.css";'
+    check "$css imports a skin that does not exist" test -f "$wbdir/skins/$skin.css"
+    check "$css picks a theme colour itself (the skin's job)" not grep -qE '@(surface|on_surface|primary|secondary|outline|error)[a-z_]*\b' "$css"
+done
+# The workspaces open every bar's left side and must never get a "|" line
+# (it came back twice): every layout puts them first, and common.css says
+# so for them by name.
+first_module() {   # the first module of the bar: left side, or the middle if left is empty
+    local m
+    m=$(sed -n '/"modules-left": \[$/{n;p;q}' "$1")
+    [[ -n $m ]] || m=$(sed -n '/"modules-center": \[$/{n;p;q}' "$1")
+    tr -d ' ,' <<<"$m"
+}
+for cfg in "$wbdir"/layouts/*/config.jsonc; do
+    check "${cfg%/*}: workspaces are not the first module of the bar" test "$(first_module "$cfg")" = '"mango/workspaces"'
+done
+check "common.css does not take the line off the workspaces by name" \
+    eval "awk '/^#workspaces,\$/,/}/' '$wbdir/common.css' | grep -q 'border-left: none'"
 check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$rofi_dir/rofi-wifi.sh"
 
 echo "$passes passed, $failures failed"
