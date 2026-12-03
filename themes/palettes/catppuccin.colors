@@ -1,9 +1,11 @@
-# Catppuccin Mocha with Lavender as the accent. Not wired up or checked live yet.
-# Same names as monochrome.colors.
+# Catppuccin Mocha with Lavender as the accent. Same names as monochrome.colors.
+# Containers are tinted with the accent, the way Material You makes them
+# (primary_container: a quarter Lavender over Base), so selections in Kate,
+# btop and rmpc read as the accent and not as grey.
 
 primary = #B4BEFE
 on_primary = #1E1E2E
-primary_container = #313244
+primary_container = #444662
 on_primary_container = #D8DEFF
 secondary = #89B4FA
 on_secondary = #1E1E2E
