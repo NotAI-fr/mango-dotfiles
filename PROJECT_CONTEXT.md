@@ -182,7 +182,13 @@ These are agreed. Don't reopen them without new evidence.
     @fg_dim`); shapes use only those names. Two skins: *default* (the
     theme's `surface_container` at 60%: tinted and see-through; the old 75%
     `surface` "often looks like a black bg") and *glass* (`surface` at
-    45-50% with a faint `on_surface` edge instead of the accent line).
+    45-50% with the accent at about half strength for its edge and "|"
+    lines; until 2026-12-03 the edge was a faint `on_surface`, which
+    looked grey on every wallpaper). Both skins also name `@fg_soft`
+    (paused music, muted volume: the accent mixed 45% into the text
+    colour) and `@fg_dim` (empty workspaces, stopped music: 60% of the
+    accent mixed 40% into the text colour); before, these were `outline`
+    and `on_surface_variant`, plain greys.
   - `common.css`: what every bar shares (font, room, "|" lines, workspace
     and state colours, tooltip). The workspaces open every bar and never
     get a "|" line: named in common.css, and a test checks every layout
@@ -1325,6 +1331,22 @@ live, and what is left.
   much). The wallpaper picker uses the same field and the same selected
   tint. Checked live: screenshots of the app launcher and the wallpaper
   picker; tests unchanged and passing.
+  Verified live by David: not yet.
+
+- **2026-12-03:** Bar colours from the palette instead of grey (David:
+  the glass bars' border and "|" lines were grey "no matter the
+  wallpaper", paused music and muted volume turned grey, empty workspaces
+  a little too dark). Glass: edge and pill lines `alpha(@primary, 0.55)`,
+  "|" lines `alpha(@primary, 0.5)`. Both skins: new `@fg_soft` =
+  `mix(@primary, @on_surface, 0.55)` for paused and muted; `@fg_dim` =
+  `alpha(mix(@primary, @on_surface, 0.4), 0.6)` for empty workspaces,
+  stopped music, Bluetooth off, do-not-disturb (was `@outline`). Minimal
+  changes only in those two text colours.
+  Checked: tests (scripts 222: every skin defines all ten names); live
+  screenshots of all four bars on David's Material You wallpaper and on
+  Gruvbox, with his music paused and volume muted at the time, both shown
+  in the tinted colour; then put back to Material You on his wallpaper
+  and his minimal bar.
   Verified live by David: not yet.
   Verified live by David: not yet.
   Verified live by David: not yet.

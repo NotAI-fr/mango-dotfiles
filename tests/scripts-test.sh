@@ -505,7 +505,7 @@ done < <(grep -oE "[$]HOME/[^ \"]+" "$swaync_config" | sort -u)
 check "SwayNC style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/home/swaync/.config/swaync/style.css"
 # Bar CSS: only theme roles (colors.css) and the names every skin defines.
 wbdir="$repo/home/waybar/.config/waybar"
-skin_names="bar_bg bar_line group_bg group_line pill_bg pill_line sep_line fg fg_dim"
+skin_names="bar_bg bar_line group_bg group_line pill_bg pill_line sep_line fg fg_soft fg_dim"
 for sk in "$wbdir"/skins/*.css; do
     for n in $skin_names; do
         check "skin ${sk##*/} does not define @$n" grep -q "^@define-color $n " "$sk"
