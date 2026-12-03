@@ -36,10 +36,11 @@
   "custom/recording": {
     // A red dot while the screen recorder (wf-recorder) runs; nothing
     // otherwise. rofi-record.sh sends signal 10 when it starts or stops a
-    // recording, so the dot shows at once; the 10s check is only a safety
-    // net for a recording that stopped by itself. Click: stop recording.
+    // recording, so the dot shows at once. The check once a minute is only a
+    // safety net for a recording that stopped by itself (every 10s was 8,640
+    // shells a day for nothing). Click: stop recording.
     "exec": "pgrep -x wf-recorder >/dev/null && echo '●' || true",
-    "interval": 10,
+    "interval": 60,
     "signal": 10,
     "tooltip-format": "Recording: click to stop",
     "on-click": "~/.config/rofi/rofi-record.sh"

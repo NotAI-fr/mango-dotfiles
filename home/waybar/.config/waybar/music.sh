@@ -15,9 +15,18 @@ json() {   # json TEXT CLASS: Waybar escapes the text itself ("escape": true)
 }
 
 json "󰓛" stopped
-playerctl -p playerctld --follow metadata \
-    --format '{{status}}'$'\t''{{artist}}'$'\t''{{title}}' 2>/dev/null |
-while IFS=$'\t' read -r status artist title; do
+
+# playerctl runs beside this script and keeps running until its output
+# closes, which only happens at the next song change. So when Waybar stops
+# this script (every restart and layout switch), stop playerctl too, or one
+# is left behind each time (David's PC had 78 of them after a day).
+exec {from_player}< <(playerctl -p playerctld --follow metadata \
+    --format '{{status}}'$'\t''{{artist}}'$'\t''{{title}}' 2>/dev/null)
+follower=$!
+trap 'kill "$follower" 2>/dev/null' EXIT
+trap 'exit 0' TERM INT HUP
+
+while IFS=$'\t' read -r -u "$from_player" status artist title; do
     song="$artist - $title"
     [[ -z $artist ]] && song=$title
     case $status in
