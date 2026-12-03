@@ -1243,10 +1243,17 @@ live, and what is left.
   away after the recorder stopped (screenshots); SwayNC config parses and
   was reloaded. Not checked: the Updates button pressed, and the dot's
   click (it runs the same stop path as the Super+P key).
-  Noticed: two screens are connected (eDP-1 and HDMI-A-2); a test
-  `wf-recorder` with no `-o` or `-g` did not stop on Ctrl+C and had to be
-  killed, so "Capture Fullscreen" in the recorder may hang with two
-  screens. Not changed; needs a live check.
+  Fullscreen recording: two screens are plugged in, but `settings.conf`
+  switches eDP-1 off (`monitor_rule=name:^eDP-1$,disable:1`) and `mmsg
+  get all-monitors` shows it `"active":false`; only HDMI-A-2 is used. A
+  first test `wf-recorder` (default encoder, no `-c`) did not stop on
+  Ctrl+C. With the recorder's own options (`-c libx264 -p preset=ultrafast
+  ...`) it stopped within a second and wrote a playable file, with or
+  without `-o`, so the recorder was not hanging. To be safe, "Capture
+  Fullscreen" now passes `-o <screen>` taken from `mmsg get cursorpos`
+  (the screen the mouse is on); if that fails it records as before.
+  Screenshots are always a dragged area (`slurp`), so no change there.
+  Tests: scripts 184 (fullscreen records `-o HDMI-A-2` from a fake mmsg).
   Verified live by David: not yet.
   Verified live by David: not yet.
 

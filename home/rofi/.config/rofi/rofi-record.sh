@@ -58,6 +58,11 @@ if [[ "$VIDEO_CHOICE" == *"Region"* ]]; then
     GEOM=$(slurp)
     if [[ -z "$GEOM" ]]; then exit 0; fi
     AREA=(-g "$GEOM")
+else
+    # Fullscreen: name the screen the mouse is on, as Mango reports it, so
+    # wf-recorder never has to guess (the laptop panel is switched off).
+    OUTPUT=$(mmsg get cursorpos 2>/dev/null | sed -n 's/.*"monitor":"\([^"]*\)".*/\1/p')
+    if [[ -n "$OUTPUT" ]]; then AREA=(-o "$OUTPUT"); fi
 fi
 
 # ==========================================
