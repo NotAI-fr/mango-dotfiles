@@ -1176,6 +1176,25 @@ live, and what is left.
   0.12s after the second. Tests: scripts 175 (preview made, shown, made
   again for a newer picture, kept otherwise). Not seen by eye after this
   change: the second screenshot caught David's browser, not the picker.
+
+- **2026-12-03:** Plain folders stayed blue (David's Luciole screenshot:
+  Desktop, Documents, Music and the other special folders were pink on
+  Material You; mango-dotfiles, Projects, .config and Public were blue).
+  File managers ask for `inode-directory` for a plain folder, and Papirus
+  has that only as a link, `inode-directory.svg -> folder.svg ->
+  folder-blue.svg`, inside its own folder; we never made those other names,
+  so the lookup fell through to Papirus's blue ones. Same for
+  `folder-public`/`folder-publicshare -> folder-image-people`,
+  `gtk-directory`, `folder_open` and about 200 more per size.
+  `color_folders` now copies every such link (relative target, one `find`
+  per size) whose target we have made, a few rounds for links to links.
+  Checked by Claude: theme tests 1146 (new check: `inode-directory` ends
+  at the chosen colour through two links); live, `theme material-you`
+  rebuilt 1401 links and `inode-directory`, `gtk-directory`,
+  `folder-public`, `folder-open` and `user-home` all resolve to the pink
+  files at 96x96. A colour change now takes about 4.7s (the same colour
+  still skips it). Not checked by eye: Luciole needs reopening.
+  Verified live by David: not yet.
   Verified live by David: not yet.
 
 ## 9. Where things live
