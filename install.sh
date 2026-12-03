@@ -25,7 +25,7 @@
 #      services (network, Bluetooth, power profiles, sound, mpd, Syncthing,
 #      mpdscribble), and your own tools: juice-lyrics and the Discord music
 #      status with album art.
-#   7. fish as your shell. Logging in on tty1 then starts Mango.
+#   7. fish as your shell, and ly as the login screen (tty1 still works too).
 
 set -euo pipefail
 
@@ -381,8 +381,20 @@ if [[ $(getent passwd "$(id -un)" | cut -d: -f7) == "$fish_path" ]]; then
 else
     run chsh -s "$fish_path"
 fi
-info "No login manager: log in on the first text screen (tty1) and Mango starts"
-info "by itself (home/fish/.config/fish/conf.d/start-mango.fish)."
+# The login screen: ly, on the second text screen (tty2). ly takes that
+# screen over, so its plain text login (getty) is switched off there, as ly's
+# own instructions say; otherwise both fight over it. Not started now (that
+# would jump to the login screen mid-install): it comes up at the next boot.
+# Pick "Mango" in ly. If ly ever breaks, Ctrl+Alt+F1 still gives the plain
+# login, and logging in there starts Mango too (start-mango.fish).
+if systemctl is-enabled --quiet ly@tty2.service 2>/dev/null; then
+    info "ly (the login screen) is already on."
+else
+    run sudo systemctl disable getty@tty2.service ||
+        warn "Could not switch off the text login on tty2."
+    run sudo systemctl enable ly@tty2.service ||
+        warn "Could not turn on ly. Log in on tty1 instead and Mango starts."
+fi
 
 # ---------------------------------------------------------------------------
 step "Summary"
@@ -398,5 +410,5 @@ done
 if $dry_run; then
     echo "    Dry run finished. Nothing was changed."
 else
-    echo "    Done. Reboot, log in on tty1, and Mango starts."
+    echo "    Done. Reboot, log in at the ly screen (session: Mango), and Mango starts."
 fi

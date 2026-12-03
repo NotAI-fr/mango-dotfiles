@@ -9,6 +9,7 @@ git
 stow
 
 # Desktop pieces
+ly                      # the login screen (a text one, on tty2)
 waybar
 swaync
 rofi                    # rofi 2.0 or newer runs on Wayland

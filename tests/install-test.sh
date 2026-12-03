@@ -127,7 +127,7 @@ installer --dry-run
 check "dry run failed" test $? -eq 0
 check "dry run left files in the home folder" test -z "$(find "$home" -mindepth 1 -print -quit)"
 check "dry run ran a changing command: $(cat "$FAKE_LOG")" test ! -s "$FAKE_LOG"
-check "dry run doesn't show the pacman install" said "would run: sudo pacman -S --needed base-devel git stow waybar"
+check "dry run doesn't show the pacman install" said "would run: sudo pacman -S --needed base-devel git stow ly waybar"
 check "dry run doesn't show paru being installed" said "would run: git clone https://aur.archlinux.org/paru-bin.git"
 check "dry run doesn't show stow" said "would run: stow --no-folding --restow"
 check "dry run doesn't show the theme" said "/bin/.local/bin/theme monochrome"
@@ -140,7 +140,7 @@ installer
 check "fresh run failed: $(tail -5 "$out")" test $? -eq 0
 check "system update missing" logged "sudo pacman -Syu"
 check "lone pacman -Sy (partial-upgrade risk)" not grep -qx "sudo pacman -Sy" "$FAKE_LOG"
-check "official packages not installed" logged "pacman -S --needed base-devel git stow waybar"
+check "official packages not installed" logged "pacman -S --needed base-devel git stow ly waybar"
 check "rmpc (not official here) went to pacman" not grep -q "pacman -S .* rmpc" "$FAKE_LOG"
 check "paru-bin was not built" logged "makepkg -si --noconfirm"
 check "AUR packages not built" logged "paru -S --needed mangowm wlogout"
@@ -171,6 +171,9 @@ check "NetworkManager started mid-install" not logged "enable --now NetworkManag
 check "mpd/Syncthing not enabled" logged "systemctl --user enable --now mpd.service syncthing.service"
 check "mpdscribble turned on without its login" not logged "mpdscribble.service"
 check "power profiles not turned on" logged "sudo systemctl enable --now power-profiles-daemon.service"
+check "ly login screen not turned on" logged "sudo systemctl enable ly@tty2.service"
+check "tty2 text login not switched off for ly" logged "sudo systemctl disable getty@tty2.service"
+check "ly started mid-install" not logged "enable --now ly"
 check "Kate not told to use the Mango colours" logged "kwriteconfig6 --file katerc --group UiSettings --key ColorScheme Mango"
 check "juice-lyrics not installed with pipx" logged "pipx install git+https://github.com/NotAI-fr/juice-lyrics.git@v2.0.0b3"
 check "mpd-discord-rpc source not fetched at the release" logged "git clone --depth 1 --branch v1.11.0 https://github.com/JakeStanger/mpd-discord-rpc.git"
