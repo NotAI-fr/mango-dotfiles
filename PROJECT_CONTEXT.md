@@ -1544,6 +1544,19 @@ live, and what is left.
   Not run live: `dots save` itself (it would commit David's own changes;
   he runs it after the merge).
   Verified live by David: not yet.
+- **2026-12-03:** `r` removes leftovers (David: is `r` "the smart version
+  that removes leftovers"?). It was `paru -Rs` (the package and the
+  dependencies nothing else needs). Now `paru -Rns`: also deletes the
+  package's saved system settings (pacman keeps `.pacsave` copies of
+  changed files in /etc otherwise). After a successful removal the names
+  also leave `packages/pacman.txt` / `aur.txt` (exact names only), so a
+  reinstall doesn't bring them back; `dots save` uploads that. Not
+  removed, by any package manager: your own settings in `~/.config/APP`
+  and caches in `~/.cache`; those stay until deleted by hand. Checked:
+  scripts tests (fake paru: -Rns, exact names removed from both lists,
+  foobar kept when removing foo, a failed removal edits nothing), and the
+  same by hand with fish. Not run live with real paru.
+  Verified live by David: not yet.
 
 ## 9. Where things live
 
