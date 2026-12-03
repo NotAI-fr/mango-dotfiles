@@ -205,7 +205,7 @@ folder_color() {
 
 color_folders() {
     local color=$1 system=${PAPIRUS_DIR:-/usr/share/icons/Papirus-Dark}
-    local mine="$HOME/.local/share/icons/Papirus-Dark" size file base real
+    local mine="$HOME/.local/share/icons/Papirus-Dark" size file base real name target names targets i made
     [[ -f $system/index.theme ]] || return 0          # Papirus not installed
     # Only ever replace a folder this script made (it holds .made-by-theme).
     if [[ -e $mine && ! -e $mine/.made-by-theme ]]; then
@@ -233,6 +233,27 @@ color_folders() {
             [[ -e $file ]] || continue
             base=${file##*/}
             ln -sf "$file" "$mine/$size/places/${base/-$color/}"
+        done
+        # Papirus also has other names for the same folders, as links:
+        # inode-directory.svg -> folder.svg is the one file managers ask for
+        # a plain folder, folder-public.svg -> folder-publicshare.svg ->
+        # folder-image-people.svg, and so on. Those links live in Papirus's
+        # own folder and point at its default (blue) icons, so copy each
+        # one here whose target we have, a few rounds for links to links.
+        names=() targets=()
+        while IFS=$'\t' read -r name target; do
+            [[ $target == */* ]] && continue
+            names+=("$name") targets+=("$target")
+        done < <(find "$real" -maxdepth 1 -type l -printf '%f\t%l\n')
+        for _ in 1 2 3; do
+            made=0
+            for i in "${!names[@]}"; do
+                [[ -e $mine/$size/places/${names[i]} || -L $mine/$size/places/${names[i]} ]] && continue
+                [[ -e $mine/$size/places/${targets[i]} ]] || continue
+                ln -s "${targets[i]}" "$mine/$size/places/${names[i]}"
+                made=1
+            done
+            ((made)) || break
         done
     done
     echo "$color" >"$mine/.made-by-theme"

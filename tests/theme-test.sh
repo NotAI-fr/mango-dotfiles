@@ -293,6 +293,9 @@ for c in grey yellow indigo blue bluegrey; do
         touch "$d/folder-$c.svg" "$d/folder-$c-music.svg" "$d/user-$c-home.svg"
     done
 done
+# Papirus's other names: links to links, ending at its default colour.
+ln -s folder-blue.svg "$papirus/22x22/places/folder.svg"
+ln -s folder.svg "$papirus/22x22/places/inode-directory.svg"
 export PAPIRUS_DIR="$papirus"
 home="$work/home-folders"
 mkdir -p "$home/.cache"
@@ -305,6 +308,8 @@ check "monochrome folders are not grey" folder_is 22x22 "" "$papirus/22x22/place
 check "monochrome music folder is not grey" folder_is 48x48 -music "$work/papirus/Papirus/48x48/places/folder-grey-music.svg"
 check "96x96 folders (Luciole's grid) are not grey" folder_is 96x96 "" "$work/papirus/Papirus/48x48/places/folder-grey.svg"
 check "home folder icon not linked" test -L "$mine/22x22/places/user-home.svg"
+check "plain folders (inode-directory, what file managers ask for) stay blue" \
+    test "$(readlink -f "$mine/22x22/places/inode-directory.svg")" = "$papirus/22x22/places/folder-grey.svg"
 check "index.theme not linked" test -L "$mine/index.theme"
 check "KDE icon cache not dropped" not test -e "$home/.cache/icon-cache.kcache"
 run_theme "$theme" "$home" "" gruvbox >/dev/null
