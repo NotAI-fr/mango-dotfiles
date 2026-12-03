@@ -1522,6 +1522,28 @@ live, and what is left.
   installed yet (David runs the pacman line), then `gpu glxinfo -B` should
   name the AMD chip.
   Verified live by David: not yet.
+- **2026-12-03 (same PR):** `dots save` and deleted files (David: it
+  "makes symlinks for new files but doesnt remove old ones"). Found: his
+  5 deleted wallpapers left links in `~/Pictures/Wallpapers` pointing at
+  nothing, plus 2 older ones (red-abstract, tori-gate-blue-landscape);
+  stow only re-links packages that changed and doesn't always clear such
+  links. Now `dots status` and `dots save` also look for (a) **dead links**:
+  links in the folders the repo looks after (now and at the last save)
+  that point into the repo at a file that is gone; save removes them and
+  lists each; links pointing anywhere else are never touched; and (b)
+  **files deleted in ~**: saved repo files whose link you deleted, only
+  for packages that are linked here; save asks separately (default no)
+  whether to delete them from the repo too, and "no" links them back,
+  because a missing link can also mean the repo was updated and not
+  linked yet. A file just put into the repo (not saved yet) never counts.
+  A save that ends up with nothing to commit now says "Nothing else to
+  save." instead of an error. Checked: dots tests 48 (deleted in ~ goes
+  from the repo and is committed, dead link removed and reported, a link
+  to elsewhere kept, an unlinked package not taken for deletions, "no"
+  links back, no error), `dots status` on the PC lists the 7 dead links.
+  Not run live: `dots save` itself (it would commit David's own changes;
+  he runs it after the merge).
+  Verified live by David: not yet.
 
 ## 9. Where things live
 
