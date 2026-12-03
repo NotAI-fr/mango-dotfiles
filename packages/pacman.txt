@@ -30,6 +30,7 @@ swaybg                  # draws the wallpaper
 adw-gtk-theme
 qt6ct
 otf-firamono-nerd
+ttf-jetbrains-mono-nerd # second coding font (installed on this PC)
 noto-fonts              # normal fonts for web pages
 noto-fonts-emoji
 papirus-icon-theme
@@ -54,6 +55,10 @@ curl
 pipewire
 pipewire-pulse
 wireplumber
+pipewire-alsa           # older (ALSA) programs play through PipeWire
+pipewire-jack           # JACK programs play through PipeWire
+gst-plugin-pipewire     # GStreamer apps (screen sharing, players) use PipeWire
+libpulse                # PulseAudio's library, which pactl and many apps use
 pavucontrol
 
 # GitHub login for git push and pull requests (gh)
@@ -87,3 +92,11 @@ kate
 syncthing
 gthumb
 fragments
+
+# System
+power-profiles-daemon   # power profiles; Mango sets "performance" at login
+
+# For your own tools (install.sh sets them up)
+python-pipx             # installs juice-lyrics (and its `999` command)
+rust                    # builds the patched mpd-discord-rpc (album art)
+cloudflared             # the art tunnel mpd-discord-rpc's supervisor starts
