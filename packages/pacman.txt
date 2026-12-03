@@ -62,6 +62,9 @@ github-cli
 # Calculator in rofi (Super+X)
 rofi-calc
 
+# Picker for `dots undo` (choose files with Tab, see what changed)
+fzf
+
 # Package cache cleanup (paccache, used by the `p` command in fish)
 pacman-contrib
 

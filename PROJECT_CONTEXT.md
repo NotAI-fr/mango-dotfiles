@@ -37,6 +37,17 @@ These are agreed. Don't reopen them without new evidence.
 - **GNU Stow puts configs in place.** The repo holds one folder per app,
   shaped like your home folder. Stow creates links from `~/.config/...` back
   into the repo, so editing a file in the repo edits the live config.
+- **`dots` looks after the repo (2026-12-02).** Because every config is a
+  link, an edit goes straight into the repo; git keeps every saved version,
+  and `dots` (`home/bin`) hides the git commands: `dots status`, `dots save`
+  (adopts new files, commits, pushes) and `dots undo` (pick files to put back
+  as at the last save; fzf when installed, else numbers; `--all` asks first).
+  New files are adopted only from folders that already hold a repo file,
+  never from `~`, `~/.config`, `~/.local/share` themselves, and never colour
+  files `theme` writes, app state (`*.state`, `fish_variables`, mpd's files,
+  Luciole's `settings.toml`, GTK `bookmarks`, Waybar's `current-layout`),
+  backups, secret-looking names or compiled programs. No background service:
+  it only acts when run. The fish `backup` function now just runs `dots save`.
 - **One plain bash install script**, `install.sh` at the top of the repo. It
   installs the package lists (`packages/pacman.txt`, `packages/aur.txt`), runs
   stow, and does the few one-off setup steps listed in section 6 item 3
@@ -163,8 +174,10 @@ These are agreed. Don't reopen them without new evidence.
     2026-12-02: the old Waybar config was "a failed attempt"). Same module
     order as Polybar's minimal layout, flat strip, bold FiraMono, plain
     text with a "|" line between modules, active workspace underlined.
-    Since 2026-12-02 (David): 40px tall, 16px text, 20px tray icons, the
-    "|" lines 2px in the accent (60%) so they show on every theme, no
+    Since 2026-12-02 (David): 36px tall, 16px text, 20px tray icons, the
+    "|" lines 2px in the accent (90%) so they show on every theme, a 2px
+    `outline` line underneath, workspaces bright when they have windows,
+    dim when empty, accent and underlined when active, no
     night-light or caffeine buttons (they live in the SwayNC panel and on
     Super+Shift+N / Super+Shift+C), and no "|" line around the music in the
     middle.
@@ -1052,6 +1065,138 @@ live, and what is left.
   fastfetch, ox, starship and fish by eye.
   Verified live by David: not yet.
 
+- **2026-12-02:** Third round of live feedback (Claude, on the PC).
+  Vesktop: the old i3 setup copied a per-theme `colors.css` into
+  `~/.config/vesktop/themes/`; it was never brought into this repo, so the
+  reinstall lost it. Now a template, `themes/templates/.config/vesktop/themes/mango.theme.css`
+  (the old Monochrome file, every colour a palette role), so it follows
+  every theme. Vesktop watches that folder; it has to be switched on once in
+  Vesktop's Settings > Themes ("Mango").
+  btop: it used its TTY theme, whose graphs are the terminal's fixed red,
+  yellow and green. `theme` now writes `~/.config/btop/themes/mango.theme`
+  (graphs secondary -> primary -> tertiary; temperature ends in error) and
+  sends btop USR2 to reload. New stow package `home/btop/` holds David's
+  `btop.conf` with `color_theme = "mango"` (btop writes its settings back
+  into that file, i.e. into the repo, like the other linked configs).
+  Kate: the editing area uses KTextEditor's own colour theme, which Kate
+  picked automatically (Breeze Dark). `theme` now writes a "Mango"
+  syntax-highlighting theme to
+  `~/.local/share/org.kde.syntax-highlighting/themes/mango.theme`, and
+  `~/.config/katerc` was set to `Auto Color Theme Selection=false`,
+  `Color Theme=Mango`. The window scheme is one step lighter.
+  Waybar: its `colors.css` never defined `@outline`, which `style.css`
+  uses, so GTK dropped those rules (empty workspaces not dimmed, the new
+  bottom line missing). Defined now; `tests/scripts-test.sh` fails if a
+  layout uses a colour `colors.css` lacks (checked: it failed without the
+  fix). See section 2 for the new bar look.
+  Checked by Claude: scripts 168, theme 749 (real Matugen), install 94
+  passed. Live: Waybar screenshots (workspaces 1,2,5 with windows bright,
+  3,4 empty dim, 5 active accent and underlined; no "|" before the
+  workspaces); `ksyntaxhighlighter6 --list-themes` lists Mango and renders a
+  script with the palette's colours; the Vesktop and btop files are
+  written with no placeholder left.
+  Not checked: Vesktop, btop and Kate opened by eye.
+  Verified live by David: not yet.
+
+- **2026-12-02:** `dots` (David asked for save and selective undo without
+  learning git, and for new files to be added without a command each).
+  `home/bin/.local/bin/dots`, about 190 lines; `fzf` added to the
+  packages for the undo picker; `backup.fish` now calls `dots save`; README
+  has a 4-line "how to use".
+  Checked by Claude: `bash tests/dots-test.sh` (34 checks, real git and
+  stow, a throwaway home, repo and bare "GitHub"): adopts a new config,
+  script and wallpaper as links; skips theme colour files, backups,
+  secret-looking names, compiled programs, unmanaged folders and
+  `~/.config` itself; "n" changes nothing; saves with a message and pushes;
+  undo by number restores only the picked file; `undo --all` asks, restores
+  changed and deleted files and their links; offline save commits and says
+  the upload failed. On the PC, `dots status` listed only real changes and
+  wanted to adopt only `~/.local/bin/mpd-discord-art` (David's new script;
+  the compiled `mpd-discord-rpc`, `night-light.state` and mpd's log were
+  skipped). `dots save` was not run on the PC.
+  Verified live by David: not yet.
+
+- **2026-12-02:** Rofi's background was `surface`, which is near-black in
+  every palette; it is now `surface_container` (95% opaque), with
+  `surface_container_highest` for the input bar and selected row and an
+  `outline` border, so each theme's tint shows. Not applied live yet:
+  `theme material-you` refused to run because `~/.config/current-wallpaper`
+  still names `wall2.png`, which David removed with the other old Material
+  You wallpapers. His four new ones were linked into
+  `~/Pictures/Wallpapers/material-you/` (restow); picking one with Super+W
+  re-themes everything. `dots save` now also re-links files put straight
+  into the repo (that is how the new wallpapers were added), and uses fzf
+  only at a terminal. Tests: dots 35, scripts 168, theme 785, install 94.
+  rmpc: the cursor row was `surface_container_highest` (a grey) with accent
+  text; it is now `primary_container` with `on_primary_container` text, the
+  accent's tinted container (Monochrome's stays grey and white, Gruvbox
+  dark with yellow text, Catppuccin blue-grey). Applied live with Material
+  You on `pink-whale.jpg` (rmpc reloads its theme by itself).
+
+- **2026-12-02:** Faster Material You, accent bar line, calmer wallpaper
+  picker (David: the picker felt "too tight" and he could not tell which
+  way it scrolled; the bar's bottom line was near-grey; the bar was slow to
+  change colour after a wallpaper change).
+  Speed: traced `theme material-you` with timestamps. About 6.5s in all,
+  and 5s of it was `color_folders` starting about 3,000 small programs
+  (one `mkdir`, `readlink -f` and `ln` per Papirus folder icon). Waybar
+  itself already reloads in place (USR2), and Matugen takes 0.6-0.9s on
+  a 3070x2328 picture. Now `color_folders` skips everything when the
+  folder colour is the same as last time (it writes the colour into
+  `.made-by-theme`), otherwise makes each size's folder once and looks up
+  the real places folder once per size; it also runs after the reloads,
+  so the bar changes first. `wallpaper` stops the old swaybg in the
+  background instead of waiting 0.5s. Measured live: a whole wallpaper
+  change (`wallpaper pink-whale.jpg`) 4.4s -> 1.4s; `theme material-you`
+  with the same folder colour 1.7s, of which Matugen is about 0.9s.
+  Rejected: running Matugen on a shrunk copy (ffmpeg, 0.4s instead of
+  0.9s) gave a different accent on 2 of the 11 Material You wallpapers
+  (flower-girl teal instead of green-cyan, pink-and-orange-clouds purple
+  instead of pink), so the colours would no longer match the picture.
+  Bar: `window#waybar` bottom line is now `@primary` (was `@outline`).
+  Picker (`rofi-wallpaper.sh`): 1240px wide with 20px padding; a title
+  "Wallpapers · <theme>" and "n / total" above the filter (config.rasi's
+  input bar had no prompt, so `-p` never showed); 4 columns filled left
+  to right, 2 rows visible, scrolling one row at a time
+  (`-scroll-method 1`) with a scrollbar in the accent on the right;
+  14px between pictures; the picture you are on gets an accent frame and
+  tinted background; names shown without dashes or extension; rofi now
+  answers with the list position (`-format i`), so names can be pretty.
+  Checked by Claude: all tests pass (dots 35, install 94, scripts 170,
+  theme 1037); a screenshot of the picker open on the PC showed the grid,
+  title, count, scrollbar and the current wallpaper framed; the bar line
+  showed pink on Material You.
+  Picker previews: rofi loaded every full-size picture, so it took a few
+  seconds to open. Now each picture gets a 520px-wide JPEG preview in
+  `~/.cache/wallpaper-thumbs` (ffmpeg, already installed as a dependency of
+  mpd and mpv; all missing ones made at the same time), made again only
+  when the picture is newer than its preview; without ffmpeg, or for a
+  picture it cannot read, the picture itself is shown. Measured live: rofi
+  started 3.4s after the first open (making 14 previews, 524K in all),
+  0.12s after the second. Tests: scripts 175 (preview made, shown, made
+  again for a newer picture, kept otherwise). Not seen by eye after this
+  change: the second screenshot caught David's browser, not the picker.
+
+- **2026-12-03:** Plain folders stayed blue (David's Luciole screenshot:
+  Desktop, Documents, Music and the other special folders were pink on
+  Material You; mango-dotfiles, Projects, .config and Public were blue).
+  File managers ask for `inode-directory` for a plain folder, and Papirus
+  has that only as a link, `inode-directory.svg -> folder.svg ->
+  folder-blue.svg`, inside its own folder; we never made those other names,
+  so the lookup fell through to Papirus's blue ones. Same for
+  `folder-public`/`folder-publicshare -> folder-image-people`,
+  `gtk-directory`, `folder_open` and about 200 more per size.
+  `color_folders` now copies every such link (relative target, one `find`
+  per size) whose target we have made, a few rounds for links to links.
+  Checked by Claude: theme tests 1146 (new check: `inode-directory` ends
+  at the chosen colour through two links); live, `theme material-you`
+  rebuilt 1401 links and `inode-directory`, `gtk-directory`,
+  `folder-public`, `folder-open` and `user-home` all resolve to the pink
+  files at 96x96. A colour change now takes about 4.7s (the same colour
+  still skips it). Not checked by eye: Luciole needs reopening.
+  Verified live by David: not yet.
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1096,8 +1241,9 @@ stay out of the repo.
 | `home/portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
+| `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | The theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (save, undo, status for this repo), the theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
 
 Not stowed:

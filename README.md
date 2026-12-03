@@ -23,7 +23,7 @@ mango-dotfiles/
     ├── gtk/  qt6ct/  portal/   app look and file dialogs
     ├── rmpc/  mpd/  mpv/   music and video
     ├── ox/  luciole/   editor, file manager
-    ├── bin/         your commands: theme, wallpaper, bar-layout, music-sync
+    ├── bin/         your commands: dots, theme, wallpaper, bar-layout, music-sync
     └── wallpapers/  wallpapers, one folder per theme
 ```
 
@@ -34,6 +34,13 @@ a link back into this repo, so editing either edits both.
 Where scripts live: commands you type are in `home/bin/`, rofi menus in
 `home/rofi/`, and helpers for one app stay with that app (Mango's in
 `home/mango/.config/mango/cli/`).
+
+## Saving and undoing: `dots`
+
+- `dots status` shows what changed since the last save, and new files it will add.
+- `dots save` adds new files you dropped into a managed folder (a script in `~/.local/bin`, a wallpaper, a config), then saves everything and uploads it.
+- `dots undo` lets you pick changed files and puts them back as they were at the last save; `dots undo --all` puts back everything.
+- Every save is kept by git, so nothing you change through the links is lost for good.
 
 ## Install
 

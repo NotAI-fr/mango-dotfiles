@@ -15,7 +15,7 @@
     preview_label_style: (fg: "{{colors.on_surface_variant.default.hex}}"),
     preview_metadata_group_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
     highlighted_item_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
-    current_item_style: (fg: "{{colors.primary.default.hex}}", bg: "{{colors.surface_container_highest.default.hex}}", modifiers: "Bold"),
+    current_item_style: (fg: "{{colors.on_primary_container.default.hex}}", bg: "{{colors.primary_container.default.hex}}", modifiers: "Bold"),
     borders_style: (fg: "{{colors.outline.default.hex}}"),
     highlight_border_style: (fg: "{{colors.primary.default.hex}}"),
     symbols: (

@@ -205,37 +205,61 @@ folder_color() {
 
 color_folders() {
     local color=$1 system=${PAPIRUS_DIR:-/usr/share/icons/Papirus-Dark}
-    local mine="$HOME/.local/share/icons/Papirus-Dark" size file base
+    local mine="$HOME/.local/share/icons/Papirus-Dark" size file base real name target names targets i made
     [[ -f $system/index.theme ]] || return 0          # Papirus not installed
     # Only ever replace a folder this script made (it holds .made-by-theme).
     if [[ -e $mine && ! -e $mine/.made-by-theme ]]; then
         echo "theme: $mine was not made by theme; folder colours left alone." >&2
         return 0
     fi
+    # Same colour as last time: the links are already right, nothing to do.
+    [[ $(cat "$mine/.made-by-theme" 2>/dev/null) == "$color" && -e $mine/index.theme ]] && return 0
     rm -rf "$mine"
     mkdir -p "$mine"
-    touch "$mine/.made-by-theme"
+    touch "$mine/.made-by-theme"     # holds the colour once every link is made
     ln -s "$system/index.theme" "$mine/index.theme"
     # Every size Papirus has folder icons in (16x16 up to 128x128, and the @2x
     # ones): apps pick the size nearest what they draw, so a missing size
     # (Luciole's 80px grid uses 96x96) would show the default colour.
+    # This runs on every wallpaper change under Material You, so it starts as
+    # few programs as it can: one mkdir per size, and the real folder behind
+    # each size's places (some are links) is looked up once, not per icon.
     for size in "$system"/*/places/; do
         size=${size%/places/}
         size=${size##*/}
-        for file in "$system/$size/places/"{folder,user}-"$color"{-*,}.svg; do
+        real=$(cd "$system/$size/places" && pwd -P)
+        mkdir -p "$mine/$size/places"
+        for file in "$real/"{folder,user}-"$color"{-*,}.svg; do
             [[ -e $file ]] || continue
             base=${file##*/}
-            mkdir -p "$mine/$size/places"
-            ln -sf "$(readlink -f "$file")" "$mine/$size/places/${base/-$color/}"
+            ln -sf "$file" "$mine/$size/places/${base/-$color/}"
+        done
+        # Papirus also has other names for the same folders, as links:
+        # inode-directory.svg -> folder.svg is the one file managers ask for
+        # a plain folder, folder-public.svg -> folder-publicshare.svg ->
+        # folder-image-people.svg, and so on. Those links live in Papirus's
+        # own folder and point at its default (blue) icons, so copy each
+        # one here whose target we have, a few rounds for links to links.
+        names=() targets=()
+        while IFS=$'\t' read -r name target; do
+            [[ $target == */* ]] && continue
+            names+=("$name") targets+=("$target")
+        done < <(find "$real" -maxdepth 1 -type l -printf '%f\t%l\n')
+        for _ in 1 2 3; do
+            made=0
+            for i in "${!names[@]}"; do
+                [[ -e $mine/$size/places/${names[i]} || -L $mine/$size/places/${names[i]} ]] && continue
+                [[ -e $mine/$size/places/${targets[i]} ]] || continue
+                ln -s "${targets[i]}" "$mine/$size/places/${names[i]}"
+                made=1
+            done
+            ((made)) || break
         done
     done
+    echo "$color" >"$mine/.made-by-theme"
     # Kate and other KDE apps keep their own icon cache; drop it so they look again.
     rm -f "$HOME/.cache/icon-cache.kcache"
 }
-
-primary=$(sed -n 's/^@define-color primary #\([0-9A-Fa-f]\{6\}\);$/\1/p' \
-    "$HOME/.config/waybar/colors.css")
-color_folders "$(folder_color "${primary:-808080}")"
 
 # Step 4: remember the theme and wallpaper, show the wallpaper, reload what is running.
 echo "$name" >"$current_file"
@@ -264,9 +288,21 @@ fi
 if running kitty; then
     pkill -USR1 -x kitty || true
 fi
+# btop re-reads its config, and with it the theme file, on signal USR2.
+if running btop; then
+    pkill -USR2 -x btop || true
+fi
+# Folder icons last: the bar and borders above change first, the icons a
+# moment later (only GTK/Qt apps opened from now on show them anyway).
+primary=$(sed -n 's/^@define-color primary #\([0-9A-Fa-f]\{6\}\);$/\1/p' \
+    "$HOME/.config/waybar/colors.css")
+color_folders "$(folder_color "${primary:-808080}")"
+
 # Not reloaded on purpose:
 #   rmpc watches its own files (enable_config_hot_reload: true in its config).
 #   Luciole is expected to watch its colors.toml (to confirm live).
+#   Vesktop watches its themes folder (mango.theme.css, turned on once in
+#   Vesktop's Settings > Themes).
 #   Rofi, wlogout and hyprlock read their colours each time they open.
 #   GTK and Qt apps (and Kate) pick up the colours, and the new folder icons,
 #   when you restart them.
