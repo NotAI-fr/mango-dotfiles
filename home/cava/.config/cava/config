@@ -1,0 +1,8 @@
+# cava settings. Everything not set here uses cava's own default.
+# Colours come from themes/mango, which the `theme` script writes from
+# themes/templates/.config/cava/themes/mango in the repo, so cava
+# follows the current theme. `theme` sends signal USR2 to a running cava,
+# which makes it re-read its colours.
+
+[color]
+theme = 'mango'
