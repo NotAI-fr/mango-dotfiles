@@ -1778,3 +1778,28 @@ live yet**; it is what the script does and what each app is expected to do.
   deep blue to lilac, Catppuccin dim lavender to pink, Gruvbox brown to
   yellow, Monochrome grey to white. Theme and wallpaper restored after.
   Verified live by David: not yet.
+- **2026-12-04:** Static themes closer to Material You (David asked for an
+  audit, then picked changes 2, 3 and 4: "yes go ahead with 2 3 and 4";
+  1, an accent picked from the wallpaper, was not taken). Material You's own
+  scheme for each accent (`matugen color hex`) was the reference.
+  - **Catppuccin:** primary_container #444662 to a deep lavender #394379
+    (Material You's tone), on_primary_container #DEE0FF. Blue and Pink stay
+    as second and third colours: Material You's scheme for Lavender puts a
+    muted lavender and a pink there too.
+  - **Gruvbox:** one colour family instead of three loud ones: secondary
+    orange #FE8019 to deeper gold #D79921, tertiary acid green #B8BB26 to
+    soft aqua #8EC07C (Material You's tertiary for this yellow is a soft
+    green). primary_container to a deep yellow-brown #5D4200.
+  - **Monochrome:** primary_container #3A3A3A to #4A4A4A; terminal red,
+    green and yellow muted but readable (#C97B7B, #9CB98F, #CDBB8A; they were
+    near grey, so errors and OK looked the same).
+  - **Vesktop:** Discord's "white" is now the text colour (was the accent);
+    accent buttons darken a little on hover (were grey). Links stay the text
+    colour: making them the accent turned the whole sidebar yellow (DMs and
+    Friends are links), seen in the live screenshots and reverted.
+  Contrast checked: every new text-on-colour pair is 4.5:1 or more.
+  Checked live: Vesktop and rmpc in all three themes before and after, and
+  btop in Gruvbox before and after (screenshots sent to David); Material
+  You and his wallpaper put back after. Not checked by eye: Kate, rofi,
+  SwayNC, wlogout and the lock screen with the new colours.
+  Verified live by David: not yet.
