@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2088  # folder-sync tests pass a literal ~, as typed
 # Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
-# night light, caffeine, music sync, bar layout, wallpaper, theme menu) and
+# night light, caffeine, folder sync, bar layout, wallpaper, theme menu) and
 # the files that call them.
 # Run from anywhere:  bash tests/scripts-test.sh
 #
@@ -18,7 +19,7 @@ cli_dir="$repo/home/mango/.config/mango/cli"
 scripts=(
     "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$cli_dir/reload" "$cli_dir/scratchpad"
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
-    "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/music-sync"
+    "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
     "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/waybar/.config/waybar/music.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
@@ -91,6 +92,8 @@ done
 run() {
     home="$work/home$((++runs))"
     mkdir -p "$home/Music"
+    touch "$home/Music/song.mp3"
+    [[ -n ${PRESETS:-} ]] && install -D -m644 "$PRESETS" "$home/.config/folder-sync/presets"
     log="$home/calls.log"
     : >"$log"
     printf '%s\n' "${ANSWERS[@]}" >"$home/answers"
@@ -339,17 +342,63 @@ run "$cf" toggle maybe
 check "caffeine: bad word refused" grep -q "usage: caffeine toggle" "$home/out"
 check "caffeine: bad word changes nothing" not logged "hypridle"
 
-# 9. Music sync.
-ms="$repo/home/bin/.local/bin/music-sync"
+# 9. Folder sync, with the presets file from the repo (music -> USB stick).
+fs="$repo/home/bin/.local/bin/folder-sync"
+PRESETS="$repo/home/folder-sync/.config/folder-sync/presets"
 MOUNTED=0
-run "$ms"
-check "music-sync: refuses without a stick" not logged "rsync"
-check "music-sync: says why" grep -q "no USB stick mounted at /run/media/tester/USB" "$home/out"
+run "$fs" music
+check "folder-sync: refuses without the stick" not logged "rsync"
+check "folder-sync: says where it looked" grep -q "nothing is mounted at /run/media/tester/FFFF-F0F9" "$home/out"
 MOUNTED=1
-run "$ms" --dry-run
-check "music-sync: dry run" logged "--dry-run"
-check "music-sync: mirrors with --delete" grep -qE "^rsync -rt --modify-window=1 --delete .*$home/Music/ /run/media/tester/USB/Music/$" "$log"
+run "$fs" -n music
+check "folder-sync: dry run" logged "--dry-run"
+check "folder-sync: only a dry run" test "$(grep -c '^rsync' "$log")" -eq 1
+check "folder-sync: mirrors ~/Music to the stick with --delete" \
+    grep -qE "^rsync -rt --modify-window=1 --delete .*-- $home/Music/ /run/media/tester/FFFF-F0F9/Music/$" "$log"
+run "$fs" music
+check "folder-sync: real run copies" grep -qE "^rsync -rt --modify-window=1 --delete --info=progress2 -- $home/Music/ /run/media/tester/FFFF-F0F9/Music/$" "$log"
+run "$fs" nosuch
+check "folder-sync: unknown preset refused" grep -q "no preset called nosuch" "$home/out"
+check "folder-sync: unknown preset lists the real ones" grep -q "music .*~/Music" "$home/out"
+run "$fs" list
+check "folder-sync: list shows the music preset" grep -q "music .*/run/media/\$USER/FFFF-F0F9/Music" "$home/out"
 MOUNTED=0
+PRESETS=""
+run "$fs" add docs "~/Music" "~/Backup"
+check "folder-sync: add saves with ~" grep -qx "docs | ~/Music | ~/Backup" "$home/.config/folder-sync/presets"
+run "$fs" add "two words" "~/Music" "~/Backup"
+check "folder-sync: preset names are one word" grep -q "one word" "$home/out"
+run "$fs" add list "~/Music" "~/Backup"
+check "folder-sync: command names can't be presets" grep -q "is a folder-sync command" "$home/out"
+mkdir -p "$work/emptysrc"
+run "$fs" "$work/emptysrc" "$work/emptydst"
+check "folder-sync: empty source refused" grep -q "is empty" "$home/out"
+check "folder-sync: empty source runs nothing" not logged "rsync"
+run "$fs" "~/Music" "~/Music/inside"
+check "folder-sync: folder inside the other refused" grep -q "inside the other" "$home/out"
+
+# Real rsync, real files: choosing folders by hand, saving a preset, and the
+# question before deleting. Only the stick is left out (a folder in ~).
+if command -v rsync >/dev/null; then
+    rh="$work/realsync"
+    mkdir -p "$rh/Music/album" "$rh/Stick/Music"
+    echo a >"$rh/Music/album/one.mp3"
+    echo old >"$rh/Stick/Music/gone.mp3"
+    rs() { HOME="$rh" XDG_CONFIG_HOME="$rh/.config" USER=tester "$fs" "$@" >"$rh/out" 2>&1; }
+    printf '~/Music\n~/Stick/Music\nmusic\nn\n' | rs
+    check "folder-sync (real): choosing folders offers a preset" grep -qx "music | ~/Music | ~/Stick/Music" "$rh/.config/folder-sync/presets"
+    check "folder-sync (real): asks before deleting" grep -q "gone.mp3" "$rh/out"
+    check "folder-sync (real): no means nothing changes" test -f "$rh/Stick/Music/gone.mp3" -a ! -e "$rh/Stick/Music/album"
+    printf 'y\n' | rs music
+    check "folder-sync (real): yes copies" test -f "$rh/Stick/Music/album/one.mp3"
+    check "folder-sync (real): yes deletes" test ! -e "$rh/Stick/Music/gone.mp3"
+    printf '1\n' | rs
+    check "folder-sync (real): menu runs the preset" grep -q "Syncing music" "$rh/out"
+    rs remove music
+    check "folder-sync (real): remove" not grep -q "^music" "$rh/.config/folder-sync/presets"
+else
+    echo "skip: rsync not installed (real folder-sync checks)"
+fi
 
 # 10. Bar layout switcher. A home with the real minimal layout plus a made-up
 # "notch" folder, linked the way stow would.

@@ -1,0 +1,273 @@
+#!/usr/bin/env bash
+# folder-sync: make one folder an exact copy of another. Pick the two
+# folders each time, or save them once as a preset (for example "music":
+# ~/Music to the USB stick) and run that by name.
+#
+#   folder-sync                       menu: your presets, or choose two folders
+#   folder-sync music                 run the preset called "music"
+#   folder-sync FROM TO               copy FROM to TO (offers to save a preset)
+#   folder-sync -n music              dry run: only show what would change
+#   folder-sync list                  show your presets
+#   folder-sync add NAME FROM TO      save a new preset
+#   folder-sync remove NAME           forget a preset
+#
+# Presets live in ~/.config/folder-sync/presets, one per line:
+#   name | copy from | copy to
+# Files gone from "copy from" are deleted from "copy to"; folder-sync lists
+# them and asks before deleting (add -y to skip that question).
+
+set -euo pipefail
+
+USER=${USER:-$(id -un)}
+
+presets="${XDG_CONFIG_HOME:-$HOME/.config}/folder-sync/presets"
+me=folder-sync
+
+die() { echo "$me: $*" >&2; exit 1; }
+
+usage() {
+    sed -n '6,13s/^# \{0,1\}//p' "$0"
+    exit "${1:-0}"
+}
+
+# Read the presets file: prints "name<TAB>from<TAB>to" for each preset,
+# with spaces around the | trimmed. Notes and blank lines are skipped.
+read_presets() {
+    [[ -f $presets ]] || return 0
+    local name from to
+    while IFS='|' read -r name from to || [[ -n $name ]]; do
+        name=$(trim "$name")
+        [[ -z $name || $name == \#* ]] && continue
+        printf '%s\t%s\t%s\n' "$name" "$(trim "$from")" "$(trim "$to")"
+    done <"$presets"
+}
+
+trim() {
+    local s=$1
+    s=${s#"${s%%[![:space:]]*}"}
+    printf '%s' "${s%"${s##*[![:space:]]}"}"
+}
+
+# ~ and $USER in a preset become your real home folder and user name.
+# Nothing else is expanded, so a preset can never run a command.
+expand() {
+    local p=$1
+    # shellcheck disable=SC2088  # the ~ here is the text in the presets file
+    [[ $p == "~" || $p == "~/"* ]] && p=$HOME${p:1}
+    printf '%s' "${p//\$USER/$USER}"
+}
+
+# The reverse, for saving: /home/you/Music is written as ~/Music.
+shorten() {
+    local p=$1
+    [[ $p == "$HOME" || $p == "$HOME/"* ]] && p="~${p#"$HOME"}"
+    printf '%s' "$p"
+}
+
+find_preset() {   # find_preset NAME -> "from<TAB>to", or fails
+    read_presets | awk -F'\t' -v n="$1" '$1 == n { print $2 "\t" $3; found = 1; exit } END { exit !found }'
+}
+
+list() {
+    local lines
+    lines=$(read_presets)
+    [[ -n $lines ]] || { echo "No presets yet. Save one with: $me add NAME FROM TO"; return; }
+    awk -F'\t' '{ printf "  %-12s %s  ->  %s\n", $1, $2, $3 }' <<<"$lines"
+}
+
+add() {
+    (($# == 3)) || die "usage: $me add NAME FROM TO   (put quotes around paths with spaces)"
+    local name=$1 from to
+    [[ $name =~ ^[A-Za-z0-9_.-]+$ ]] || die "a preset name is one word: letters, numbers, - _ ."
+    case $name in list | add | remove | help) die "\"$name\" is a $me command; pick another name" ;; esac
+    [[ "$2$3" != *"|"* ]] || die "paths can't contain |"
+    find_preset "$name" >/dev/null && die "there is already a preset called $name (remove it first)"
+    from=$(realpath -m -- "$(expand "$2")")
+    to=$(realpath -m -- "$(expand "$3")")
+    [[ -d $from ]] || die "$from is not a folder"
+    save_preset "$name" "$from" "$to"
+}
+
+save_preset() {   # save_preset NAME FROM TO (already checked)
+    mkdir -p "$(dirname "$presets")"
+    # Start on a new line even if the file's last line has no line break.
+    [[ -s $presets && $(tail -c1 "$presets") != "" ]] && echo >>"$presets"
+    printf '%s | %s | %s\n' "$1" "$(shorten "$2")" "$(shorten "$3")" >>"$presets"
+    echo "Saved. Next time run: $me $1"
+}
+
+# After choosing folders by hand: offer to keep them as a preset.
+offer_save() {
+    local from=$1 to=$2 name
+    while true; do
+        read -rp "Save these two folders as a preset? Type a name, or press Enter to skip: " name || return 0
+        [[ -z $name ]] && return 0
+        if [[ ! $name =~ ^[A-Za-z0-9_.-]+$ ]]; then
+            echo "A preset name is one word: letters, numbers, - _ ."
+        elif [[ $name == @(list|add|remove|help) ]] || find_preset "$name" >/dev/null; then
+            echo "\"$name\" is already taken; try another name."
+        else
+            save_preset "$name" "$from" "$to"
+            return 0
+        fi
+    done
+}
+
+# Disks plugged in right now (USB sticks, SD cards), one folder per line.
+disks() {
+    local d
+    for d in /run/media/"$USER"/* /media/"$USER"/*; do
+        [[ -d $d ]] && mountpoint -q -- "$d" && printf '%s\n' "$d"
+    done
+    return 0
+}
+
+# Ask for the two folders (sets $from and $to). Tab completes folder names.
+choose_folders() {
+    local found
+    read -erp "Copy from (Tab completes, e.g. ~/Music): " from || exit 1
+    [[ -n $from ]] || die "no folder given"
+    mapfile -t found < <(disks)
+    if ((${#found[@]})); then
+        echo "Plugged-in disks:"
+        printf '  %s\n' "${found[@]}"
+    else
+        echo "No USB stick found under /run/media/$USER. Open it once in the file manager to mount it."
+    fi
+    read -erp "Copy to: " -i "${found[0]:+${found[0]}/}" to || exit 1
+    [[ -n $to ]] || die "no folder given"
+}
+
+remove() {
+    (($# == 1)) || die "usage: $me remove NAME"
+    find_preset "$1" >/dev/null || die "no preset called $1"
+    local name kept="" line
+    # Write the file back without that one line, keeping notes as they are.
+    while IFS= read -r line || [[ -n $line ]]; do
+        name=$(trim "${line%%|*}")
+        [[ $line == *"|"* && $name == "$1" ]] && continue
+        kept+=$line$'\n'
+    done <"$presets"
+    # printf into the file (not mv) so a linked presets file stays linked.
+    printf '%s' "$kept" >"$presets"
+    echo "Removed $1."
+}
+
+pick() {   # numbered menu; prints a preset's name, or nothing for "choose"
+    local names choose="Choose two folders"
+    mapfile -t names < <(read_presets | cut -f1)
+    ((${#names[@]})) || return 0
+    local PS3="Which one? (number) " name
+    select name in "${names[@]}" "$choose"; do
+        [[ $name == "$choose" ]] && return 0
+        [[ -n $name ]] && { printf '%s' "$name"; return; }
+    done
+    exit 1   # Ctrl+D or end of input
+}
+
+# The folder a removable disk is mounted on, if "to" is on one:
+# /run/media/you/STICK/Music -> /run/media/you/STICK. Empty otherwise.
+mount_of() {
+    local p=$1
+    if [[ $p =~ ^(/run/media/[^/]+/[^/]+) || $p =~ ^(/media/[^/]+/[^/]+) || $p =~ ^(/mnt/[^/]+) ]]; then
+        printf '%s' "${BASH_REMATCH[1]}"
+    fi
+}
+
+run_preset() {   # run_preset NAME
+    local line
+    line=$(find_preset "$1") || die "no preset called $1. Your presets:$(printf '\n'; list)"
+    sync_folders "${line%%$'\t'*}" "${line#*$'\t'}" "$1"
+}
+
+# sync_folders FROM TO [PRESET]: without a preset name, offers to save one.
+sync_folders() {
+    local from to name=${3:-} disk deletions count
+    from=$(realpath -m -- "$(expand "$1")")
+    to=$(realpath -m -- "$(expand "$2")")
+
+    # Safety checks. Each one stops a mistake that --delete would make costly.
+    [[ -d $from ]] || die "$from (copy from) is not a folder"
+    # An empty "copy from" (an unplugged disk, a typo) would empty "copy to".
+    [[ -n $(ls -A -- "$from") ]] || die "$from is empty, so everything in $to would be deleted. Stopped."
+    [[ $to != "$from" && $to != "$from"/* && $from != "$to"/* ]] ||
+        die "one folder is inside the other ($from, $to); that can't be mirrored"
+    disk=$(mount_of "$to")
+    # Without this, a plain folder that happens to have the stick's name
+    # would be filled instead (or emptied).
+    if [[ -n $disk ]] && ! mountpoint -q -- "$disk"; then
+        echo "$me: nothing is mounted at $disk." >&2
+        echo "Plug the disk in and open it once in the file manager." >&2
+        local plugged d
+        plugged=$(disks)
+        [[ -n $plugged ]] && { echo "Plugged in right now:" >&2; while read -r d; do echo "  $d"; done <<<"$plugged" >&2; }
+        [[ -n $name ]] && echo "To fix the preset: $me remove $name, then run $me and save it again." >&2
+        exit 1
+    fi
+
+    [[ -n $name ]] || offer_save "$from" "$to"
+    local label=${name:-$from}
+
+    # -r folders, -t keep dates (so unchanged files are skipped next time),
+    # --modify-window=1 because FAT/exFAT sticks store times to 2 seconds.
+    # No -a: USB sticks can't hold Linux owners and permissions.
+    local opts=(-rt --modify-window=1 --delete)
+
+    if ((dry)); then
+        echo "Dry run: nothing is changed."
+        rsync "${opts[@]}" --dry-run --itemize-changes -- "$from/" "$to/"
+        return
+    fi
+
+    # Ask before deleting: a quick dry run lists what --delete would remove.
+    if ((!yes)) && [[ -d $to ]]; then
+        deletions=$(rsync "${opts[@]}" --dry-run --itemize-changes -- "$from/" "$to/" | sed -n 's/^\*deleting  *//p')
+        if [[ -n $deletions ]]; then
+            count=$(wc -l <<<"$deletions")
+            echo "These $count are not in $from and will be deleted from $to:"
+            head -n 15 <<<"$deletions" | sed 's/^/  /'
+            ((count > 15)) && echo "  ... and $((count - 15)) more (see them all with a dry run, -n)"
+            local answer=""
+            read -rp "Delete them and sync? [y/N] " answer || true
+            [[ $answer == [yY]* ]] || { echo "Stopped. Nothing was changed."; exit 1; }
+        fi
+    fi
+
+    mkdir -p -- "$to"
+    echo "Syncing $label: $from -> $to"
+    rsync "${opts[@]}" --info=progress2 -- "$from/" "$to/"
+    echo "$me: done"
+}
+
+dry=0 yes=0 args=() from="" to=""
+for a in "$@"; do
+    case $a in
+        -n | --dry-run) dry=1 ;;
+        -y | --yes) yes=1 ;;
+        -h | --help | help) usage ;;
+        -*) echo "$me: unknown option $a" >&2; usage 1 ;;
+        *) args+=("$a") ;;
+    esac
+done
+
+case ${args[0]:-} in
+    list) list ;;
+    add) add "${args[@]:1}" ;;
+    remove) remove "${args[@]:1}" ;;
+    "")
+        name=$(pick) || exit 1
+        if [[ -n $name ]]; then
+            run_preset "$name"
+        else
+            choose_folders
+            sync_folders "$from" "$to"
+        fi
+        ;;
+    *)
+        case ${#args[@]} in
+            1) run_preset "${args[0]}" ;;
+            2) sync_folders "${args[0]}" "${args[1]}" ;;
+            *) usage 1 ;;
+        esac
+        ;;
+esac

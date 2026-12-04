@@ -23,7 +23,7 @@ for entry in $PATH
 end
 set -gx PATH $deduped_path
 
-# ~/.local/bin (theme, bar-layout, music-sync) is added by conf.d/local-bin.fish.
+# ~/.local/bin (theme, bar-layout, folder-sync) is added by conf.d/local-bin.fish.
 # Mango's own scripts (night-light, caffeine) also work as plain commands:
 if test -d $HOME/.config/mango/cli
     fish_add_path --path --prepend --move $HOME/.config/mango/cli
