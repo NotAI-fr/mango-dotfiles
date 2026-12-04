@@ -1912,3 +1912,19 @@ live yet**; it is what the script does and what each app is expected to do.
   the PC, Tab completion and the pre-filled path (need a real terminal),
   the real stick.
   Verified live by David: not yet.
+- **2026-12-04:** `dots pull` no longer leaves new files unlinked. Seen on
+  David's PC right after PR 27: `~/.local/bin/mpd-discord-art` (and the
+  discord-rpc helper scripts) had become real files instead of links, so
+  stow refused to re-link the whole `bin` package during the pull and the
+  new `folder-sync` never got its link ("Unknown command"). The next `dots
+  save` then listed `folder-sync` as "deleted in ~" and offered to delete it
+  from the repo. Fix in `home/bin/.local/bin/dots`: `dots pull` now treats
+  anything `dots status` shows (git changes, real files where links belong,
+  missing links) as unsaved work and refuses until `dots save` has run, so
+  stow can always link what comes in. The status heading is now "Missing in
+  ~: deleted by you, or not linked yet", telling him to answer no unless he
+  deleted them, and a failed link during pull says to ask before saving.
+  Tests: dots 77 (was 71); the new case (a real file over a link, then a
+  new file from GitHub in the same folder) fails 3 checks on the old `dots`.
+  Not run on the PC.
+  Verified live by David: not yet.

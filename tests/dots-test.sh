@@ -117,7 +117,7 @@ ln -s "$work/elsewhere.jpg" "$home/Pictures/Wallpapers/gruvbox/mine.jpg"   # not
 mkdir -p "$repo/home/extra/.config/extra"; echo x >"$repo/home/extra/.config/extra/e.conf"
 git -C "$repo" add -A && git -C "$repo" commit -q -m "a package never linked here"
 status=$(dots status)
-check "status does not say b.jpg was deleted in ~" grep -qF "~/Pictures/Wallpapers/gruvbox/b.jpg" <<<"$(sed -n '/Deleted in ~/,$p' <<<"$status")"
+check "status does not say b.jpg was deleted in ~" grep -qF "~/Pictures/Wallpapers/gruvbox/b.jpg" <<<"$(sed -n '/Missing in ~/,$p' <<<"$status")"
 check "status does not list the dead link to c.jpg" grep -qF "~/Pictures/Wallpapers/gruvbox/c.jpg" <<<"$(sed -n '/Links to files that are gone/,$p' <<<"$status")"
 check "status takes an unlinked package for deletions" not grep -qF "e.conf" <<<"$status"
 out=$(printf 'y\ny\n' | dots save)
@@ -200,6 +200,28 @@ check "a clash moved the repo" test "$(git -C "$repo" rev-parse HEAD)" = "$head_
 check "a clash left the repo half-joined" test -z "$(git -C "$repo" status --porcelain)"
 check "a clash lost the edit here" grep -qx "font_size 41" "$home/.config/kitty/kitty.conf"
 # Leave GitHub matching this PC for the offline test below.
+git -C "$repo" push -q -f origin main
+
+# An app wrote a real file over one of its links (seen 2026-12-04 with
+# ~/.local/bin/mpd-discord-art), and GitHub then added a file to the same
+# folder. Pull must not leave the new file unlinked, or the next save lists
+# it as deleted in ~.
+git -C "$other" fetch -q && git -C "$other" reset -q --hard origin/main
+echo "real copy" >"$home/.config/kitty/theme.conf.tmp"
+mv -f "$home/.config/kitty/theme.conf.tmp" "$home/.config/kitty/theme.conf"   # link -> real file
+echo "new from GitHub" >"$other/home/kitty/.config/kitty/extra.conf"
+edit_elsewhere "New kitty file on GitHub"
+head_before=$(git -C "$repo" rev-parse HEAD)
+out=$(dots pull)
+check "pull over a real file where a link was did not refuse: $out" grep -q "not saved yet" <<<"$out"
+check "pull did not name the real file: $out" grep -qF "~/.config/kitty/theme.conf" <<<"$out"
+check "the refused pull moved the repo" test "$(git -C "$repo" rev-parse HEAD)" = "$head_before"
+echo y | dots save "Adopt theme.conf" >/dev/null
+out=$(dots pull)
+check "pull after the save did not link the new file: $out" test -L "$home/.config/kitty/extra.conf"
+check "the adopted file is a link again" test -L "$home/.config/kitty/theme.conf"
+out=$(dots status)
+check "a file from GitHub shows as missing in ~: $out" not grep -q "Missing in ~" <<<"$out"
 git -C "$repo" push -q -f origin main
 
 # 7. No network: committed locally, says so.
