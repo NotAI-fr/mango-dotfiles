@@ -1,8 +1,11 @@
 # cava colours. Written by the `theme` script from
 # themes/templates/.config/cava/themes/mango in the repo; edit that.
-# Bars fade from tertiary at the bottom, through the accent, to secondary
-# at the top. The background stays the terminal's own.
+# cava only reads keys under [color]. Bars rise from the dark accent tint
+# (primary_container) to the accent, with tertiary at the very top, so the
+# accent shows even when the theme's colours are pale. The background stays
+# the terminal's own.
+[color]
 gradient = 1
-gradient_color_1 = '{{colors.tertiary.default.hex}}'
+gradient_color_1 = '{{colors.primary_container.default.hex}}'
 gradient_color_2 = '{{colors.primary.default.hex}}'
-gradient_color_3 = '{{colors.secondary.default.hex}}'
+gradient_color_3 = '{{colors.tertiary.default.hex}}'
