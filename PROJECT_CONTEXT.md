@@ -244,7 +244,7 @@ These are agreed. Don't reopen them without new evidence.
 | Idle | hypridle, plus a caffeine toggle to stop the screen locking |
 | Power menu | wlogout |
 | Launcher, Bluetooth, Wi-Fi | rofi (launcher, Bluetooth script, new Wi-Fi menu) |
-| Music to USB | a tiny rsync script mirroring `~/Music` to the USB drive, deleting removed files (replaces FolderSync) |
+| Folder sync (music to USB and others) | `folder-sync`: an rsync script that makes one folder an exact copy of another, deleting removed files after asking. Pick the two folders each time (Tab completes, plugged-in sticks are listed) and save them as a named preset; presets are plain lines in `~/.config/folder-sync/presets`. Replaces FolderSync and the earlier `music-sync` |
 
 ### Reused configs
 
@@ -506,9 +506,10 @@ proves each script calls the right programs with the right options.
   play/pause, right = next.
 - wlogout "Logout" runs `mmsg dispatch quit`.
 - Mango keybinds: `$HOME` in `spawn` commands is taken from Mango's own docs, not seen working here.
-- music-sync: set `usb_mount` at the top of `~/.local/bin/music-sync` to
-  where the stick really mounts (`/run/media/<you>/<stick name>` when the
-  file manager mounts it), then try `music-sync --dry-run` first.
+- folder-sync: with the stick plugged in and opened once in the file
+  manager, run `folder-sync -n music` (dry run) and then `folder-sync music`.
+  Also try plain `folder-sync`, "Choose two folders", Tab completion, and
+  saving a preset.
 
 ### SwayNC panel: still to check live
 
@@ -1642,7 +1643,8 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
+| `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
 
 Not stowed:
@@ -1871,4 +1873,42 @@ live yet**; it is what the script does and what each app is expected to do.
   SC2088/SC2001 off: "~/" in messages is display text). Not tested: the
   theme re-apply and desktop reload steps (the test home has neither),
   and nothing run on the PC.
+  Verified live by David: not yet.
+- **2026-12-04:** Folder sync with presets (David: "remember folder sync
+  yea i dont have it. also can we add a preset feature where u can set a
+  source and copy location that u can then use with one option every time
+  the script is ran?", then "it doesnt find my usb stick can u make it so
+  u can pick the destination and source but allow me to make a preset").
+  `music-sync` was on his PC but under a name he didn't recognise, and its
+  fixed stick path (`/run/media/$USER/USB`) was wrong: his stick mounts at
+  `/run/media/nobloat/FFFF-F0F9` (FAT sticks are named by their volume id;
+  it holds `Android/` and `Music/`). Renamed to `folder-sync` (the name he
+  uses) in `home/bin/.local/bin/`, with presets in a new stow package
+  `home/folder-sync/` (`~/.config/folder-sync/presets`), a plain text file:
+  `name | copy from | copy to`, `~` and `$USER` allowed, nothing else
+  expanded (a preset can't run a command). Shipped preset: `music | ~/Music
+  | /run/media/$USER/FFFF-F0F9/Music`. Usage: `folder-sync` shows a
+  numbered menu of presets plus "Choose two folders" (asks for the two
+  folders with Tab completion, lists plugged-in disks under /run/media and
+  pre-fills the first, then offers to save them as a preset by name before
+  syncing); `folder-sync NAME`; `folder-sync FROM TO`; `-n` dry run; `list`,
+  `add`, `remove`. Plain bash, no background process, no new package
+  (bash's own `select` and `read -e`, not fzf or rofi). Safety kept and
+  widened: a "copy to" on a removable disk (/run/media, /media, /mnt) must
+  be mounted; an empty "copy from" is refused (with --delete it would empty
+  the copy); one folder inside the other is refused; a real run first does
+  a quick dry run and, if anything would be deleted, lists up to 15 and
+  asks y/N (`-y` skips the question). Same rsync options as before (-rt
+  --modify-window=1 --delete, no -a: sticks can't hold Linux permissions,
+  so a copy to a Linux disk loses permission bits too).
+  Tests: scripts 298 (was 281): section 9 rewritten with the fakes (no
+  stick refused, dry run only, mirror command, unknown preset, list, add
+  with ~, bad names, empty source, folder inside folder) plus real-rsync
+  checks on real files (choose folders and save a preset, the deletion
+  question with no and yes, menu by number, remove). shellcheck clean on
+  `folder-sync`. On this machine the scripts suite's shellcheck check and
+  46 install checks fail the same way on main before this change (older
+  shellcheck notes, no pacman); not caused by it. Not tested: anything on
+  the PC, Tab completion and the pre-filled path (need a real terminal),
+  the real stick.
   Verified live by David: not yet.

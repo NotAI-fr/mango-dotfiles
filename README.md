@@ -23,7 +23,8 @@ mango-dotfiles/
     ├── gtk/  qt6ct/  portal/   app look and file dialogs
     ├── rmpc/  mpd/  mpv/   music and video
     ├── ox/  luciole/   editor, file manager
-    ├── bin/         your commands: dots, theme, wallpaper, bar-layout, music-sync
+    ├── bin/         your commands: dots, theme, wallpaper, bar-layout, folder-sync
+    ├── folder-sync/ your saved folder-sync presets
     └── wallpapers/  wallpapers, one folder per theme
 ```
 
