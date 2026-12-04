@@ -42,6 +42,8 @@ These are agreed. Don't reopen them without new evidence.
   and `dots` (`home/bin`) hides the git commands: `dots status`, `dots save`
   (adopts new files, commits, pushes) and `dots undo` (pick files to put back
   as at the last save; fzf when installed, else numbers; `--all` asks first).
+  `dots pull` (alias `sync`, 2026-12-04) brings GitHub's changes down; it
+  refuses while there are unsaved changes, so it never overwrites work.
   New files are adopted only from folders that already hold a repo file,
   never from `~`, `~/.config`, `~/.local/share` themselves, and never colour
   files `theme` writes, app state (`*.state`, `fish_variables`, mpd's files,
@@ -1640,7 +1642,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (save, undo, status for this repo), the theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/music-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the copy-music-to-USB script (edit `usb_mount` at its top), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
 
 Not stowed:
@@ -1837,4 +1839,36 @@ live yet**; it is what the script does and what each app is expected to do.
   active rows, so no change there). David's theme and wallpaper put back.
   The demo restored Material You first by mistake: he had switched to
   Monochrome with black-hole-mono.jpg, which was put back a minute later.
+  Verified live by David: not yet.
+- **2026-12-04:** `dots pull` (David: "a dots pull or dots sync command so
+  if i make changes somewhere else like github i can pull or sync them to
+  my laptop"). Lives in `home/bin/.local/bin/dots` (`cmd_pull`); `dots
+  sync` is the same command. Steps: (1) any unsaved change (anything `git
+  status` shows) and it stops, lists them, says "save or undo first", and
+  changes nothing; no stash, because a stash is one more hidden place for
+  work to sit. (2) Fetches from GitHub; nothing new says so (and uploads
+  any earlier saves that never went up). (3) Lists the incoming saves by
+  their messages, then joins them: a plain fast-forward when this PC has
+  nothing GitHub lacks, otherwise a merge; if the same lines were changed
+  in both places the merge is abandoned and the repo put back exactly as
+  it was, with a plain message. (4) Lists the files as new / changed /
+  deleted under their `~` paths. (5) Re-links (stow `--restow`) every
+  package that gained or changed files, including a brand-new package,
+  and removes links in ~ left pointing at files deleted on GitHub. (6)
+  Uploads this PC's own saves if there were any. (7) Cheap follow-ups:
+  `themes/` changed re-runs `theme <current>`; `home/mango`, `waybar` or
+  `swaync` changed runs `~/.config/mango/cli/reload` (the Super+Shift+R
+  script; only inside the desktop); new names in `packages/*.txt` print a
+  `paru -S --needed ...` line to run (it never installs by itself, since
+  that needs sudo). `dots save` now also says when its upload failed
+  because GitHub is ahead, and points to `dots pull`.
+  Tests: dots 71 (was 48): nothing new; unsaved edit refused with HEAD and
+  the edit untouched; a GitHub edit, a new file, a deleted wallpaper, a
+  new package and a package-list line all come down, link, unlink and
+  print the install line, links stay links; a save behind GitHub points to
+  pull, and pull joins both and uploads; a same-line clash leaves HEAD,
+  the files and the working tree untouched. shellcheck clean (file-wide
+  SC2088/SC2001 off: "~/" in messages is display text). Not tested: the
+  theme re-apply and desktop reload steps (the test home has neither),
+  and nothing run on the PC.
   Verified live by David: not yet.
