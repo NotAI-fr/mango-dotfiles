@@ -40,6 +40,7 @@ Where scripts live: commands you type are in `home/bin/`, rofi menus in
 - `dots status` shows what changed since the last save, and new files it will add.
 - `dots save` adds new files you dropped into a managed folder (a script in `~/.local/bin`, a wallpaper, a config), then saves everything and uploads it. It also handles deletions: a file you delete in ~ can be deleted from the repo too (it asks), and links left pointing at deleted files are removed.
 - `dots undo` lets you pick changed files and puts them back as they were at the last save; `dots undo --all` puts back everything.
+- `dots pull` (or `dots sync`) brings in changes made somewhere else, such as a file edited on GitHub's website. It refuses while you have unsaved changes (save or undo them first), then links new files into ~, removes links to deleted ones, re-applies the theme if colours changed, reloads the desktop if Mango, Waybar or SwayNC settings changed, and tells you the install command for any new apps in the package lists.
 - Every save is kept by git, so nothing you change through the links is lost for good.
 
 What `dots save` does not cover, so a new PC is complete:
