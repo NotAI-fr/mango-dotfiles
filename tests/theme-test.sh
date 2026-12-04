@@ -177,6 +177,12 @@ cat >"$work/fakematugen/matugen" <<'FAKE'
 #!/usr/bin/env bash
 echo "matugen $*" >>"$FAKE_LOG"
 [[ -n ${FAKE_MATUGEN_FAIL:-} ]] && exit 1
+# --dry-run -j hex (the Gruvbox accent pick): print the main colour as JSON,
+# laid out over lines like the real one.
+if [[ " $* " == *" --dry-run "* ]]; then
+    printf '{\n  "colors": {\n    "primary": {\n      "dark": {\n        "color": "#%s"\n      }\n    }\n  }\n}\n' "${FAKE_MAIN:-fabd2f}"
+    exit 0
+fi
 while [[ $# -gt 0 ]]; do [[ $1 == --config ]] && config=$2; shift; done
 cp "$config" "$FAKE_LOG.toml"
 rules=()
@@ -230,6 +236,36 @@ while IFS= read -r rel; do
 done < <(templates_list)
 check "material-you colours did not land" grep -qx '@define-color primary #fabd2f;' "$home/.config/waybar/colors.css"
 check "material-you did not reload waybar" grep -qxF "pkill -USR2 -x waybar" "$home/calls.log"
+
+# 13b. Gruvbox takes its accent family from the wallpaper's main colour
+#      (themes/palettes/gruvbox.accents); other fixed themes don't ask.
+home="$work/home-accent"
+make_walls "$home"
+FAKE_MAIN=82d3e0 run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "gruvbox: a teal wallpaper did not give the blue family" \
+    grep -qx '@define-color primary #83A598;' "$home/.config/waybar/colors.css"
+check "gruvbox: the blue family's second colour missing" \
+    grep -qx '@define-color secondary #8EC07C;' "$home/.config/waybar/colors.css"
+check "gruvbox: matugen not asked for the wallpaper's main colour" \
+    grep -qF "matugen image $home/Pictures/Wallpapers/gruvbox/a.jpg --dry-run" "$home/calls.log"
+FAKE_MAIN=ff5544 run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "gruvbox: a red wallpaper did not give orange (red is the error colour)" \
+    grep -qx '@define-color primary #FE8019;' "$home/.config/waybar/colors.css"
+FAKE_MAIN=808080 run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "gruvbox: a grey main colour did not keep the palette's yellow" \
+    grep -qx '@define-color primary #FABD2F;' "$home/.config/waybar/colors.css"
+TEST_PATH=$no_matugen_path run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "gruvbox without matugen did not keep the palette's yellow" \
+    grep -qx '@define-color primary #FABD2F;' "$home/.config/waybar/colors.css"
+: >"$home/calls.log"
+run_theme "$theme" "$home" "" catppuccin >/dev/null
+check "catppuccin (no accents file) asked matugen" not grep -q '^matugen' "$home/calls.log"
+while read -r accent primary secondary tertiary container on_container _; do
+    [[ $accent =~ ^[a-z]+$ ]] || continue
+    for c in "$primary" "$secondary" "$tertiary" "$container" "$on_container"; do
+        check "gruvbox.accents: $accent has a bad colour '$c'" grep -qE '^#[0-9A-F]{6}$' <<<"$c"
+    done
+done <"$repo/themes/palettes/gruvbox.accents"
 
 # 14. Every placeholder the templates use is a name Matugen makes: one of its
 #     standard colour names, or a custom colour from themes/matugen/config.toml.

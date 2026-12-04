@@ -1,13 +1,17 @@
 # Catppuccin Mocha with Lavender as the accent. Same names as monochrome.colors.
-# Containers are tinted with the accent, the way Material You makes them
-# (primary_container: a quarter Lavender over Base), so selections in Kate,
-# btop and rmpc read as the accent and not as grey.
+# Laid out the way Material You lays out its roles: Mauve and Pink are the
+# second and third colours, neighbours of Lavender on the purple side, so
+# btop's graphs, rofi's active rows, Kate's types and kitty's links get some
+# Catppuccin colour without turning into a rainbow (the bar only uses the
+# accent). Material You's own scheme for Lavender also puts a pink third.
+# primary_container is a deep Lavender (Material You's tone for it), so
+# selections in Kate, btop and rmpc read as a rich accent, not as grey.
 
 primary = #B4BEFE
 on_primary = #1E1E2E
-primary_container = #444662
-on_primary_container = #D8DEFF
-secondary = #89B4FA
+primary_container = #394379
+on_primary_container = #DEE0FF
+secondary = #CBA6F7
 on_secondary = #1E1E2E
 tertiary = #F5C2E7
 on_tertiary = #1E1E2E

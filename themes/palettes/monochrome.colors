@@ -6,7 +6,7 @@
 # Accent (selected things, focused window, active buttons)
 primary = #FFFFFF
 on_primary = #121212
-primary_container = #3A3A3A
+primary_container = #4A4A4A
 on_primary_container = #FFFFFF
 secondary = #A0A0A0
 on_secondary = #121212
@@ -33,10 +33,11 @@ outline = #6E6E6E
 outline_variant = #404040
 shadow = #000000
 
-# Terminal colours
-red = #B98286
-green = #D8DDD5
-yellow = #C4C4C4
+# Terminal colours. Red, green and yellow are muted but still read as red,
+# green and yellow, so errors, OK and warnings stay apart (they were near grey).
+red = #C97B7B
+green = #9CB98F
+yellow = #CDBB8A
 blue = #888888
 magenta = #9E9E9E
 cyan = #B2B2B2
