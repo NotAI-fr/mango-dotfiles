@@ -1803,3 +1803,38 @@ live yet**; it is what the script does and what each app is expected to do.
   You and his wallpaper put back after. Not checked by eye: Kate, rofi,
   SwayNC, wlogout and the lock screen with the new colours.
   Verified live by David: not yet.
+- **2026-12-04:** Gruvbox accent follows the wallpaper; a little more
+  Catppuccin colour (David: "yes i want both but ... i dont want my
+  catppuccin to go full rainbow vomit ... i jsut dont wanna see the whole
+  rainbow in my bar also show me how the gruvbox thing works").
+  - **How the Gruvbox pick works:** `themes/palettes/gruvbox.accents` lists
+    accent families (yellow, orange, green, aqua, blue, purple; primary,
+    secondary, tertiary, primary_container, on_primary_container), all
+    Gruvbox colours plus Material You's deep and light shades for
+    selections. When `theme gruvbox` runs, `pick_accent` in
+    `home/bin/.local/bin/theme` asks Matugen (dry run, nothing written) for
+    the wallpaper's main colour, takes its hue, and picks the family whose
+    primary is nearest; those five colours replace gruvbox.colors' accent.
+    Red pictures get orange (red is the error colour; `hue=4` line). A grey
+    main colour, no wallpaper or no Matugen keeps gruvbox.colors' yellow.
+    `wallpaper FILE` re-runs `theme` for any theme with a `.accents` file,
+    so it happens on theme or wallpaper change only. Any other fixed theme
+    could get one by adding `<name>.accents`. Matugen is used for the
+    main colour (the coordinator suggested without): it is already a
+    dependency and picks the colour people notice; a plain average gave the
+    dark background grey for most of these pictures. Takes about 0.3 s.
+  - `hue_of` (hue from hex) was taken out of `folder_color` so both share it.
+  - **Catppuccin:** secondary Blue to Mauve (#CBA6F7), next to Lavender on the
+    purple side, with Pink still third. Seen in btop, rofi's active rows,
+    Kate's types, kitty's links, Mango's scratchpad border. The bar only
+    uses the accent, so it stays Lavender.
+  Tests: scripts 236 (a wallpaper change re-colours Gruvbox), theme 1150
+  (teal picture gives blue, red gives orange, grey or no Matugen keeps
+  yellow, Catppuccin never asks Matugen, every .accents colour valid).
+  Checked live: Gruvbox on five wallpapers (kita green, Ferrari aqua,
+  firework blue, nvision orange, mountain yellow) and Catppuccin btop and
+  rofi before and after (Mauve visible in btop; the rofi list had no
+  active rows, so no change there). David's theme and wallpaper put back.
+  The demo restored Material You first by mistake: he had switched to
+  Monochrome with black-hole-mono.jpg, which was put back a minute later.
+  Verified live by David: not yet.
