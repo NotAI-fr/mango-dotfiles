@@ -1,0 +1,21 @@
+# Gruvbox accent families. When the theme is Gruvbox, `theme` picks the line
+# whose first colour is nearest in hue to the wallpaper's main colour, and
+# those five colours replace the accent in gruvbox.colors (whose own accent,
+# yellow, is the first line here and is used when no wallpaper is set).
+#
+# Columns: name, primary, secondary, tertiary, primary_container,
+# on_primary_container. The first three are Gruvbox's own bright colours,
+# with neighbours from the same warm or cool side as the second and third.
+# The last two are a deep and a light shade of the accent, the shades Material
+# You picks for that colour (matugen color hex ...), for selections.
+#
+# Gruvbox red is the error colour, so a red picture gets orange instead: the
+# last line is orange again, picked by red hues (hue=4).
+
+yellow  #FABD2F  #D79921  #8EC07C  #5D4200  #FFDEA3
+orange  #FE8019  #FABD2F  #8EC07C  #6F3810  #FFDBC8
+green   #B8BB26  #8EC07C  #FABD2F  #484A00  #E6E790
+aqua    #8EC07C  #83A598  #B8BB26  #2A4F1F  #C1EFAE
+blue    #83A598  #8EC07C  #D3869B  #005140  #A3F2D7
+purple  #D3869B  #83A598  #8EC07C  #703346  #FFD9E1
+orange  #FE8019  #FABD2F  #8EC07C  #6F3810  #FFDBC8  hue=4
