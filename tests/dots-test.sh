@@ -41,7 +41,7 @@ git -C "$repo" push -q -u origin main
 git -C "$repo" config user.name t
 git -C "$repo" config user.email t@t
 for pkg in bin kitty wallpapers; do stow --no-folding -d "$repo/home" -t "$home" "$pkg"; done
-dots() { HOME="$home" "$home/.local/bin/dots" "$@"; }
+dots() { HOME="$home" WAYLAND_DISPLAY="" "$home/.local/bin/dots" "$@"; }
 
 # 1. Nothing changed.
 check "fresh repo: status not empty-handed" eval 'dots status | grep -q "nothing"'
@@ -135,6 +135,72 @@ out=$(printf 'y\nn\n' | dots save 2>&1)
 check "no to deleting ended in an error: $out" not grep -q "dots:" <<<"$out"
 check "no to deleting did not link theme.conf back" test -L "$home/.config/kitty/theme.conf"
 check "no to deleting still deleted theme.conf" test -f "$repo/home/kitty/.config/kitty/theme.conf"
+
+# 6c. Pull: changes made elsewhere (a second copy stands in for GitHub's
+#     web editor or another PC) come down, get linked, and never overwrite
+#     unsaved work.
+other="$work/other"
+git clone -q -b main "$work/github.git" "$other"
+git -C "$other" config user.name o
+git -C "$other" config user.email o@o
+edit_elsewhere() {   # edit_elsewhere MESSAGE: commit and push what is in $other
+    git -C "$other" add -A && git -C "$other" commit -q -m "$1" && git -C "$other" push -q
+}
+check "a clean repo did not start the pull tests" test -z "$(git -C "$repo" status --porcelain)"
+out=$(dots pull)
+check "pull with nothing new did not say so: $out" grep -q "Already up to date" <<<"$out"
+
+echo "font_size 20" >"$other/home/kitty/.config/kitty/kitty.conf"
+echo "map ctrl+w close_tab" >"$other/home/kitty/.config/kitty/tabs.conf"
+git -C "$other" rm -q home/wallpapers/Pictures/Wallpapers/gruvbox/a.jpg
+mkdir -p "$other/home/newapp/.config/newapp" "$other/packages"
+echo "x = 1" >"$other/home/newapp/.config/newapp/newapp.conf"
+printf 'kitty\nnewapp  # the new app\n' >"$other/packages/pacman.txt"
+edit_elsewhere "Edited on GitHub"
+git -C "$other" pull -q   # nothing; keeps $other in step for later edits
+echo "font_size 30" >"$home/.config/kitty/kitty.conf"   # unsaved here
+head_before=$(git -C "$repo" rev-parse HEAD)
+out=$(dots pull)
+check "pull over unsaved work did not refuse: $out" grep -q "not saved yet" <<<"$out"
+check "pull over unsaved work moved the repo" test "$(git -C "$repo" rev-parse HEAD)" = "$head_before"
+check "pull over unsaved work lost the edit" grep -qx "font_size 30" "$home/.config/kitty/kitty.conf"
+dots undo --all <<<y >/dev/null
+out=$(dots pull)
+check "pull did not list the commit: $out" grep -q "Edited on GitHub" <<<"$out"
+check "pull did not report kitty.conf changed" grep -qE "changed +~/.config/kitty/kitty.conf" <<<"$out"
+check "pull did not report a.jpg deleted" grep -qE "deleted +~/Pictures/Wallpapers/gruvbox/a.jpg" <<<"$out"
+check "pull did not bring the edit" grep -qx "font_size 20" "$home/.config/kitty/kitty.conf"
+check "a new file from GitHub is not linked into ~" test -L "$home/.config/kitty/tabs.conf"
+check "a new package from GitHub is not linked into ~" test -L "$home/.config/newapp/newapp.conf"
+check "a file deleted on GitHub left a dead link" not test -L "$home/Pictures/Wallpapers/gruvbox/a.jpg"
+check "pull did not say how to install the new app: $out" grep -qF "paru -S --needed kitty newapp" <<<"$out"
+check "pull left the repo with changes" test -z "$(git -C "$repo" status --porcelain)"
+check "kitty.conf stopped being a link" test -L "$home/.config/kitty/kitty.conf"
+
+# A save here while GitHub moved on: save explains, pull joins and uploads.
+echo "edited on GitHub" >"$other/home/kitty/.config/kitty/theme.conf"
+edit_elsewhere "Theme edit on GitHub"
+echo "font_size 21" >"$home/.config/kitty/kitty.conf"
+out=$(echo y | dots save "Font here")
+check "save behind GitHub did not point to pull: $out" grep -q "dots pull" <<<"$out"
+out=$(dots pull)
+check "pull did not join both saves: $out" eval "grep -qx 'font_size 21' '$home/.config/kitty/kitty.conf' && grep -qx 'edited on GitHub' '$home/.config/kitty/theme.conf'"
+check "pull did not upload the save made here" test "$(git -C "$work/github.git" rev-parse main)" = "$(git -C "$repo" rev-parse HEAD)"
+
+# The same line changed in both places: nothing changes, it says so.
+git -C "$other" pull -q
+echo "font_size 40" >"$other/home/kitty/.config/kitty/kitty.conf"
+edit_elsewhere "Clash on GitHub"
+echo "font_size 41" >"$home/.config/kitty/kitty.conf"
+echo y | dots save "Clash here" >/dev/null
+head_before=$(git -C "$repo" rev-parse HEAD)
+out=$(dots pull)
+check "a clash did not explain itself: $out" grep -q "same place" <<<"$out"
+check "a clash moved the repo" test "$(git -C "$repo" rev-parse HEAD)" = "$head_before"
+check "a clash left the repo half-joined" test -z "$(git -C "$repo" status --porcelain)"
+check "a clash lost the edit here" grep -qx "font_size 41" "$home/.config/kitty/kitty.conf"
+# Leave GitHub matching this PC for the offline test below.
+git -C "$repo" push -q -f origin main
 
 # 7. No network: committed locally, says so.
 git -C "$repo" remote set-url origin "$work/nowhere.git"

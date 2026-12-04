@@ -6,6 +6,8 @@
 #   dots undo           pick changed files and put them back as they were at
 #                       the last save (the others stay as they are)
 #   dots undo --all     put every changed file back (asks first)
+#   dots pull           bring in changes made elsewhere (on GitHub, another PC)
+#                       and link any new files; `dots sync` does the same
 #
 # Why it is needed: your configs are links into ~/mango-dotfiles, so editing
 # ~/.config/kitty/kitty.conf edits the repo straight away. Git remembers every
@@ -24,7 +26,16 @@
 # the repo too; delete it in the repo and `dots save` removes its link, which
 # would otherwise be left pointing at nothing. Only links into the repo are
 # ever removed.
+#
+# Pulling: the repo on GitHub and the one on this PC are two copies. `dots
+# save` sends this PC's changes up; `dots pull` brings GitHub's changes down.
+# It refuses while you have unsaved changes (save or undo them first), so it
+# never overwrites your own work. Then it links new files into ~, removes
+# links to files deleted on GitHub, re-applies the theme if colours changed,
+# reloads the desktop if its configs changed, and lists what came in.
 
+# "~/" in messages is text to read, not a path to expand.
+# shellcheck disable=SC2088,SC2001
 set -uo pipefail
 
 here=$(dirname "$(readlink -f "$0")")
@@ -231,8 +242,121 @@ cmd_save() {
     git_ commit -q -m "$message" || fail "git could not commit"
     if git_ push -q 2>/dev/null; then
         say "Saved and uploaded."
+    elif git_ fetch -q origin 2>/dev/null && [[ $(git_ rev-list --count 'HEAD..@{u}' 2>/dev/null) != 0 ]]; then
+        say "Saved here, but GitHub has changes this PC doesn't have yet."
+        say "Run \`dots pull\`: it brings them in and uploads your save."
     else
         say "Saved here, but uploading failed (no network?). Run \`dots save\` again later."
+    fi
+}
+
+cmd_pull() {
+    local before incoming outgoing changed line code path pkg rel relink=() added_pkgs
+    git_ symbolic-ref -q HEAD >/dev/null || fail "the repo is not on a branch, so there is nothing to pull into. Ask for help."
+    git_ rev-parse -q --verify '@{u}' >/dev/null || fail "the repo has no GitHub copy set up to pull from."
+
+    # Unsaved work first: pulling over it could lose it or mix it up.
+    if [[ -n $(git_ status --porcelain) ]]; then
+        say "You have changes that are not saved yet:"
+        show_changes
+        say ""
+        say "Run \`dots save\` (keep them) or \`dots undo\` (drop them) first, then \`dots pull\`."
+        say "Nothing was changed."
+        return 1
+    fi
+
+    git_ fetch -q origin || fail "could not reach GitHub (no network?). Nothing was changed."
+    incoming=$(git_ rev-list --count 'HEAD..@{u}')
+    outgoing=$(git_ rev-list --count '@{u}..HEAD')
+    if [[ $incoming == 0 ]]; then
+        if [[ $outgoing != 0 ]] && git_ push -q 2>/dev/null; then
+            say "Nothing new on GitHub. Your earlier saves are uploaded now."
+        else
+            say "Already up to date: nothing new on GitHub."
+        fi
+        return 0
+    fi
+
+    say "New on GitHub:"
+    git_ log --reverse --format='  %s' 'HEAD..@{u}'
+    before=$(git_ rev-parse HEAD)
+    if [[ $outgoing == 0 ]]; then
+        git_ merge -q --ff-only '@{u}' || fail "git could not bring the changes in. Nothing was changed."
+    elif ! git_ merge -q --no-edit '@{u}' >/dev/null 2>&1; then
+        # Saves here and on GitHub changed the same lines: put everything back.
+        git_ merge --abort 2>/dev/null
+        git_ reset -q --hard "$before"
+        say ""
+        say "A file was changed both here and on GitHub in the same place, so they"
+        say "can't be joined by themselves. Nothing was changed; ask for help."
+        return 1
+    fi
+
+    # What came in, as files in ~.
+    say ""
+    say "Files that changed:"
+    changed=$(git_ diff --no-renames --name-status "$before" HEAD)
+    while IFS=$'\t' read -r code path; do
+        [[ -n $path ]] || continue
+        case $code in
+            A) line=new ;;
+            D) line=deleted ;;
+            *) line=changed ;;
+        esac
+        [[ $path == home/*/* ]] && path="~/${path#home/*/}"
+        printf '  %-9s %s\n' "$line" "$path"
+    done <<<"$changed"
+
+    # Links: re-link every package that changed (new files get their link),
+    # then drop links left pointing at files deleted on GitHub.
+    mapfile -t relink < <(sed -n 's|^[^D][^\t]*\thome/\([^/]*\)/.*|\1|p' <<<"$changed" | sort -u)
+    for pkg in "${relink[@]}"; do
+        [[ -d $packages/$pkg ]] || continue
+        stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" ||
+            say "  could not link $pkg: a real file in ~ is in the way (see above). Move it away and run \`dots pull\` again."
+    done
+    while IFS=$'\t' read -r code path; do
+        [[ $code == D && $path == home/*/* ]] || continue
+        rel=${path#home/*/}
+        [[ -L $HOME/$rel && ! -e $HOME/$rel ]] && rm -f "$HOME/$rel"
+    done <<<"$changed"
+
+    # Upload saves from this PC that GitHub didn't have yet.
+    if [[ $outgoing != 0 ]]; then
+        if git_ push -q 2>/dev/null; then
+            say "Your own saves are uploaded too."
+        else
+            say "Your own saves are not uploaded yet (no network?). Run \`dots pull\` again later."
+        fi
+    fi
+
+    # Cheap follow-ups: re-apply the colours, reload the desktop.
+    local current=""
+    if grep -q $'\tthemes/' <<<"$changed" && [[ -x $here/theme ]]; then
+        current=$("$here/theme" --current 2>/dev/null)
+        if [[ -n $current ]]; then
+            say ""
+            say "Colours changed: re-applying the $current theme."
+            "$here/theme" "$current" >/dev/null 2>&1 || say "  \`theme $current\` failed; run it by hand to see why."
+        fi
+    fi
+    if grep -qE $'\thome/(mango|waybar|swaync)/' <<<"$changed" &&
+        [[ -n ${WAYLAND_DISPLAY:-} && -x $HOME/.config/mango/cli/reload ]]; then
+        say ""
+        say "Desktop settings changed: reloading Mango, Waybar and SwayNC."
+        "$HOME/.config/mango/cli/reload" >/dev/null 2>&1
+    fi
+    if grep -q $'\thome/' <<<"$changed"; then
+        say ""
+        say "Apps you have open may need restarting to see their new settings."
+    fi
+    # New apps in the package lists are not installed by this; say how.
+    added_pkgs=$(git_ diff "$before" HEAD -- packages/pacman.txt packages/aur.txt |
+        sed -n 's/^+\([^+#[:space:]][^[:space:]]*\).*/\1/p')
+    if [[ -n $added_pkgs ]]; then
+        say ""
+        say "New apps in the package lists (not installed yet). Install them with:"
+        say "  paru -S --needed $(tr '\n' ' ' <<<"$added_pkgs")"
     fi
 }
 
@@ -303,6 +427,7 @@ case ${1:-status} in
     status) cmd_status ;;
     save) shift; cmd_save "$*" ;;
     undo) shift; cmd_undo "${1:-}" ;;
-    -h | --help | help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) fail "unknown command '$1' (try: dots status, dots save, dots undo)" ;;
+    pull | sync) cmd_pull ;;
+    -h | --help | help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) fail "unknown command '$1' (try: dots status, dots save, dots undo, dots pull)" ;;
 esac
