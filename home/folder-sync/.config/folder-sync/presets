@@ -1,0 +1,11 @@
+# folder-sync presets: one per line.
+#
+#   name | copy from | copy to
+#
+# The "copy to" folder becomes an exact copy of the "copy from" folder:
+# new and changed files are copied, and files that are gone from "copy from"
+# are deleted from "copy to" (folder-sync asks first).
+# ~ means your home folder and $USER your user name. Lines starting with #
+# are notes. Add presets with `folder-sync add` or by editing this file.
+
+music | ~/Music | /run/media/$USER/FFFF-F0F9/Music
