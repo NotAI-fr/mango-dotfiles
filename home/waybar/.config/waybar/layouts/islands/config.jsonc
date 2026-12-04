@@ -19,8 +19,7 @@
 
   "modules-left": [
     "mango/workspaces",
-    "custom/weather",
-    "custom/recording"
+    "custom/weather"
   ],
   "modules-center": [
     "custom/music",
