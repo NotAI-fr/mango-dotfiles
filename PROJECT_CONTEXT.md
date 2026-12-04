@@ -1761,3 +1761,20 @@ live yet**; it is what the script does and what each app is expected to do.
   Mango `source=./config.d/colors.conf`, qt6ct `color_scheme_path`, rmpc
   `theme: "colors"`. GTK reads `gtk.css` and Kate reads `kdeglobals` on
   their own.
+- **2026-12-03/04:** cava follows the theme (David: "i just need one thing for
+  cava to be themed too"). New stow package `home/cava` (config sets only
+  `theme = 'mango'`; everything else stays cava's default) and template
+  `themes/templates/.config/cava/themes/mango`: a bottom-to-top gradient
+  primary_container, primary, tertiary, with the terminal's own background.
+  `theme` sends USR2 to a running cava, which re-reads its colours. cava's
+  first-run default config was replaced by the link (a copy was kept in the
+  session scratchpad).
+  First version was flat white on David's screen: cava only reads keys under
+  a `[color]` header in a theme file, and it had none. Also the first roles
+  (tertiary, primary, secondary) are all pale under Material You, so the
+  bottom is now the dark accent tint (primary_container).
+  Checked: theme, install and scripts tests pass; cava screenshotted live in
+  all four themes, switched while it was open (no restart): Material You
+  deep blue to lilac, Catppuccin dim lavender to pink, Gruvbox brown to
+  yellow, Monochrome grey to white. Theme and wallpaper restored after.
+  Verified live by David: not yet.
