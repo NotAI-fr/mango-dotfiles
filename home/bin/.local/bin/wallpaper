@@ -57,7 +57,11 @@ mkdir -p "$(dirname "$saved")"
 echo "$file" >"$saved"
 show "$file"
 
-# Material You takes its colours from the wallpaper, so make them again.
-if [[ $("$here/theme" --current) == material-you ]]; then
-    "$here/theme" material-you
+# Material You takes its colours from the wallpaper, and so does the accent of
+# a fixed theme with an accents file (Gruvbox: themes/palettes/gruvbox.accents),
+# so make them again. Other fixed themes don't change with the wallpaper.
+current=$("$here/theme" --current)
+palettes="$(cd "$here/../../../.." && pwd)/themes/palettes"
+if [[ $current == material-you || ( -n $current && -f $palettes/$current.accents ) ]]; then
+    "$here/theme" "$current"
 fi

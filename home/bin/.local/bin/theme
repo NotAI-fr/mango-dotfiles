@@ -18,6 +18,10 @@
 #      {{colors.primary.default.hex}} (Matugen's syntax).
 #        - Fixed themes: the palette, themes/palettes/<name>.colors (lines of
 #          "name = #hex"), is swapped into the placeholders with sed.
+#          A fixed theme can also have themes/palettes/<name>.accents (only
+#          Gruvbox has one): a few accent families from the theme's own
+#          colours. The one nearest the wallpaper's main colour replaces the
+#          palette's accent (see pick_accent below).
 #        - Material You: Matugen reads the wallpaper and fills the very same
 #          templates itself (settings in themes/matugen/config.toml).
 #   3. Colour the folder icons to match the accent (see color_folders below).
@@ -84,6 +88,53 @@ if [[ $name != "$(active_theme)" && $wallpaper != "$walls/$name/"* ]]; then
     if [[ -n $first ]]; then wallpaper=$first; fi
 fi
 
+# The hue (0-359, the colour's angle on the colour wheel) of a colour given
+# as six hex digits, or nothing for a grey (less than 20% saturated).
+hue_of() {
+    local hex=$1 r g b max min delta
+    r=$((16#${hex:0:2})) g=$((16#${hex:2:2})) b=$((16#${hex:4:2}))
+    max=$(( r > g ? (r > b ? r : b) : (g > b ? g : b) ))
+    min=$(( r < g ? (r < b ? r : b) : (g < b ? g : b) ))
+    delta=$((max - min))
+    if (( max == 0 || delta * 100 / max < 20 )); then return 0; fi
+    if (( max == r )); then echo $(( (60 * (g - b) / delta + 360) % 360 ))
+    elif (( max == g )); then echo $(( 120 + 60 * (b - r) / delta ))
+    else echo $(( 240 + 60 * (r - g) / delta )); fi
+}
+
+# pick_accent WALLPAPER ACCENTS_FILE: print the line of ACCENTS_FILE whose
+# primary colour is nearest in hue to the wallpaper's main colour, or nothing
+# (then the palette's own accent stays). Matugen finds the main colour: it
+# already does this for Material You, and its pick (the colour people notice,
+# not just the one covering the most pixels) is better than an average.
+# Nothing is written; it reads the picture once, on a theme or wallpaper
+# change only.
+pick_accent() {
+    local wallpaper=$1 accents=$2 main hue line name primary want gap best="" best_gap=999
+    [[ -f $wallpaper ]] && command -v matugen >/dev/null || return 0
+    main=$(matugen image "$wallpaper" --dry-run -j hex -m dark --source-color-index 0 \
+        --quiet </dev/null 2>/dev/null | tr -d ' \n' \
+        | grep -o '"primary":{"dark":{"color":"#[0-9a-fA-F]\{6\}' | grep -o '[0-9a-fA-F]\{6\}$' \
+        | head -n 1 || true)
+    [[ -n $main ]] || return 0
+    hue=$(hue_of "$main")
+    [[ -n $hue ]] || return 0
+    while IFS= read -r line; do
+        [[ $line =~ ^[a-z]+[[:space:]]+#([0-9A-Fa-f]{6}) ]] || continue
+        primary=${BASH_REMATCH[1]}
+        # "hue" lines say which wallpaper hue picks this family when it is not
+        # the primary's own (Gruvbox red is the error colour, so red pictures
+        # get orange: that line lists orange twice, see the .accents file).
+        want=$(hue_of "$primary")
+        [[ $line =~ hue=([0-9]+) ]] && want=${BASH_REMATCH[1]}
+        gap=$(( hue - want )); gap=${gap#-}
+        (( gap > 180 )) && gap=$((360 - gap))
+        if (( gap < best_gap )); then best_gap=$gap; best=$line; fi
+    done <"$accents"
+    if [[ -n $best ]]; then echo "$best"; fi
+    return 0
+}
+
 # Step 2: fill each template into a scratch folder first. Only if every file
 # came out complete are they moved into place, so a failure changes nothing.
 scratch=$(mktemp -d)
@@ -131,14 +182,28 @@ else
     # A palette line "primary = #FFFFFF" becomes two sed rules:
     #   {{colors.primary.default.hex}}          -> #FFFFFF
     #   {{colors.primary.default.hex_stripped}} -> FFFFFF
-    sed_rules=()
+    declare -A colors=()
     while IFS= read -r line; do
         [[ $line =~ ^[[:space:]]*([a-z_]+)[[:space:]]*=[[:space:]]*#([0-9A-Fa-f]{6})[[:space:]]*$ ]] || continue
-        key=${BASH_REMATCH[1]}
-        hex=${BASH_REMATCH[2]}
+        colors[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}
+    done <"$palettes/$name.colors"
+    # An accent family picked from the wallpaper replaces the palette's five
+    # accent colours (the columns of the .accents file, in this order).
+    if [[ -f $palettes/$name.accents ]]; then
+        read -r _ primary secondary tertiary container on_container _ \
+            < <(pick_accent "$wallpaper" "$palettes/$name.accents") || true
+        if [[ -n ${on_container:-} ]]; then
+            colors[primary]=${primary#\#} colors[secondary]=${secondary#\#}
+            colors[tertiary]=${tertiary#\#} colors[primary_container]=${container#\#}
+            colors[on_primary_container]=${on_container#\#}
+        fi
+    fi
+    sed_rules=()
+    for key in "${!colors[@]}"; do
+        hex=${colors[$key]}
         sed_rules+=(-e "s/{{colors\.$key\.default\.hex}}/#$hex/g")
         sed_rules+=(-e "s/{{colors\.$key\.default\.hex_stripped}}/$hex/g")
-    done <"$palettes/$name.colors"
+    done
     while IFS= read -r -d '' template; do
         relative=${template#"$templates"/}
         mkdir -p "$scratch/home/$(dirname "$relative")"
@@ -185,16 +250,10 @@ done < <(find "$scratch/home" -type f -print0)
 # The colour is the Papirus one nearest the theme's accent (primary): grey when
 # the accent has almost no colour (Monochrome), otherwise the closest hue.
 folder_color() {
-    local hex=$1 r g b max min delta hue best=grey best_gap=999 entry gap
-    r=$((16#${hex:0:2})) g=$((16#${hex:2:2})) b=$((16#${hex:4:2}))
-    max=$(( r > g ? (r > b ? r : b) : (g > b ? g : b) ))
-    min=$(( r < g ? (r < b ? r : b) : (g < b ? g : b) ))
-    delta=$((max - min))
+    local hue best=grey best_gap=999 entry gap
+    hue=$(hue_of "$1")
     # Less than 20% saturated: a grey.
-    if (( max == 0 || delta * 100 / max < 20 )); then echo grey; return; fi
-    if (( max == r )); then hue=$(( (60 * (g - b) / delta + 360) % 360 ))
-    elif (( max == g )); then hue=$(( 120 + 60 * (b - r) / delta ))
-    else hue=$(( 240 + 60 * (r - g) / delta )); fi
+    if [[ -z $hue ]]; then echo grey; return; fi
     for entry in red:0 deeporange:14 orange:30 yellow:45 green:88 teal:168 cyan:187 \
         blue:212 indigo:232 violet:262 magenta:288 pink:340 red:360; do
         gap=$(( hue - ${entry#*:} )); gap=${gap#-}

@@ -423,10 +423,13 @@ esac
 FAKE
     chmod +x "$1"
 }
-wp="$work/wpbin/wallpaper"
-mkdir -p "$work/wpbin"
+# Laid out like the repo, so `wallpaper` finds themes/palettes four folders up.
+wpbin="$work/wprepo/home/bin/.local/bin"
+wp="$wpbin/wallpaper"
+mkdir -p "$wpbin" "$work/wprepo/themes/palettes"
+touch "$work/wprepo/themes/palettes/gruvbox.accents"
 cp "$repo/home/bin/.local/bin/wallpaper" "$wp"
-fake_theme "$work/wpbin/theme"
+fake_theme "$wpbin/theme"
 wphome="$work/wphome"
 walls="$wphome/Pictures/Wallpapers"
 mkdir -p "$walls/gruvbox" "$walls/monochrome" "$wphome/.local/bin"
@@ -441,6 +444,8 @@ check "wallpaper: swaybg not started" logged "setsid -f swaybg -i $walls/gruvbox
 check "wallpaper: re-coloured a fixed theme" not logged "theme "
 THEME=material-you wp_run "$wphome" "$wp" "$walls/gruvbox/b.png"
 check "wallpaper: Material You not re-coloured" logged "theme material-you"
+THEME=gruvbox wp_run "$wphome" "$wp" "$walls/gruvbox/b.png"
+check "wallpaper: Gruvbox (has an accents file) not re-coloured" logged "theme gruvbox"
 wp_run "$wphome" "$wp"
 check "wallpaper: login does not show the saved one" logged "swaybg -i $walls/gruvbox/b.png"
 check "wallpaper: --current" eval "wp_run '$wphome' '$wp' --current && grep -qx '$walls/gruvbox/b.png' '$wphome/out'"
