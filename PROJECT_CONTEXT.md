@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-02 (first live session: keys, reload, FiraMono font, rofi icons).
+Last updated: 2026-12-05 (keyring so logins survive a reboot).
 
 ## 1. Direction
 
@@ -67,6 +67,18 @@ These are agreed. Don't reopen them without new evidence.
   the spare: Ctrl+Alt+F1, log in, and
   `home/fish/.config/fish/conf.d/start-mango.fish` starts Mango (its messages
   then go to `~/.cache/mango.log`). Quitting Mango logs you out.
+- **Keyring: gnome-keyring, unlocked by ly (2026-12-05).** Apps keep the
+  key that protects their saved logins in a "keyring" (the Secret Service).
+  There was none, so Helium, Vesktop and Proton Pass, which do not know
+  Mango, fell back to a plain file or to nothing (Proton Pass then forgets
+  its login), and KWallet, pulled in by Kate, only ran sometimes. Now
+  `gnome-keyring` is installed and ly's own PAM file (`/etc/pam.d/ly`, from
+  the ly package, already has the `pam_gnome_keyring.so` lines) unlocks it
+  with the login password; no `/etc` edit needed. The three apps are told
+  to use it with `--password-store=gnome-libsecret`, in `home/keyring/`
+  (Helium's and Vesktop's flags files, read by their AUR launchers, and a
+  copy of Proton Pass's launcher, which has no flags file). The tty1 spare
+  login does not unlock it (apps then ask for the password once).
 - **No i3 coexistence.** After the reinstall the system is Mango only. Until
   then, the current i3 setup stays untouched.
 
@@ -1645,6 +1657,7 @@ stay out of the repo.
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
 | `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
+| `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
 
 Not stowed:
@@ -1927,4 +1940,34 @@ live yet**; it is what the script does and what each app is expected to do.
   Tests: dots 77 (was 71); the new case (a real file over a link, then a
   new file from GitHub in the same folder) fails 3 checks on the old `dots`.
   Not run on the PC.
+  Verified live by David: not yet.
+- **2026-12-05:** Logins that survive a reboot (David: "sometimes after
+  restarting i get logged out of stuff i suspect i need like gnome keyring").
+  Found on his PC (read only): no gnome-keyring; KWallet 6 is there
+  (`kwalletd6`, `ksecretd`, pulled in by Kate's KDE libraries) but never set
+  up or started at login; `/etc/pam.d/ly` already has `-auth optional
+  pam_gnome_keyring.so` and `-session optional pam_gnome_keyring.so
+  auto_start` (the leading `-` means "skip if not installed", so they did
+  nothing). Chromium and Electron pick the keyring by desktop name and treat
+  Mango as unknown (Electron's docs: `basic_text` "when the desktop
+  environment is not recognised"). Change: `gnome-keyring` and `libsecret`
+  in `packages/pacman.txt`; new stow package `home/keyring/` with
+  `--password-store=gnome-libsecret` for Helium (the AUR `helium-browser`
+  launcher reads `~/.config/helium-browser-flags.conf`), Vesktop (the AUR
+  launcher reads `~/.config/vesktop-flags.conf`) and Proton Pass (its own
+  launcher copy in `~/.local/share/applications`; `/usr/bin/proton-pass` is
+  the bare Electron program and reads no flags file). `dots` no longer
+  adopts new files in `~/.local/share/applications` (apps drop web-app
+  launchers there). Why the logouts happened is partly inferred: not seen
+  in app logs.
+  Tests: dots 78 (the new "app launcher not adopted" check fails on the old
+  `dots`); theme 807 pass; scripts and install unchanged from main (the
+  same shellcheck-version and no-pacman failures in the cloud). Not tested:
+  anything on the PC.
+  For David: `sudo pacman -S --needed gnome-keyring libsecret`, `dots pull`,
+  then reboot and log in through ly. Each app may need one last login.
+  Check: `busctl --user status org.freedesktop.secrets` names
+  gnome-keyring-daemon; after a reboot Helium, Vesktop and Proton Pass are
+  still logged in. If KWallet ever pops up asking to create a wallet, say
+  so: it can be switched off in `~/.config/kwalletrc`.
   Verified live by David: not yet.
