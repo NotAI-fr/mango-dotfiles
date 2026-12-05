@@ -99,6 +99,13 @@ syncthing
 gthumb
 fragments
 
+# Logins that survive a reboot: the keyring keeps apps' saved login keys.
+# ly unlocks it with your password when you log in (its PAM file already
+# has the gnome-keyring lines). Helium, Vesktop and Proton Pass are pointed
+# at it in home/keyring/.
+gnome-keyring
+libsecret               # the library apps use to talk to the keyring
+
 # System
 power-profiles-daemon   # power profiles; Mango sets "performance" at login
 

@@ -26,12 +26,14 @@ if ! command -v stow >/dev/null; then echo "skip: stow not installed"; exit 0; f
 repo="$work/mango-dotfiles"
 home="$work/home"
 mkdir -p "$repo/home/bin/.local/bin" "$repo/home/kitty/.config/kitty" \
-    "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox" "$repo/themes/templates/.config/kitty" "$home"
+    "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox" "$repo/themes/templates/.config/kitty" "$home" \
+    "$repo/home/keyring/.local/share/applications"
 cp "$real_repo/home/bin/.local/bin/dots" "$repo/home/bin/.local/bin/dots"
 echo "font_size 12" >"$repo/home/kitty/.config/kitty/kitty.conf"
 echo "include colors.conf" >"$repo/home/kitty/.config/kitty/theme.conf"
 echo "picture" >"$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/a.jpg"
 echo "{{colors.primary.default.hex}}" >"$repo/themes/templates/.config/kitty/colors.conf"
+echo "[Desktop Entry]" >"$repo/home/keyring/.local/share/applications/proton-pass.desktop"
 git init -q -b main "$repo"
 git -C "$repo" -c user.name=t -c user.email=t@t add -A
 git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m start
@@ -40,7 +42,7 @@ git -C "$repo" remote add origin "$work/github.git"
 git -C "$repo" push -q -u origin main
 git -C "$repo" config user.name t
 git -C "$repo" config user.email t@t
-for pkg in bin kitty wallpapers; do stow --no-folding -d "$repo/home" -t "$home" "$pkg"; done
+for pkg in bin kitty wallpapers keyring; do stow --no-folding -d "$repo/home" -t "$home" "$pkg"; done
 dots() { HOME="$home" WAYLAND_DISPLAY="" "$home/.local/bin/dots" "$@"; }
 
 # 1. Nothing changed.
@@ -57,11 +59,12 @@ printf '#!/bin/sh\necho hi\n' >"$home/.local/bin/hello"               # new scri
 echo "new picture" >"$home/Pictures/Wallpapers/gruvbox/b.jpg"        # new wallpaper: adopt
 mkdir -p "$home/.config/other"; echo x >"$home/.config/other/x.conf" # not managed: skip
 echo x >"$home/.config/mimeapps.list"                                # shared folder: skip
+echo x >"$home/.local/share/applications/webapp.desktop"             # app's own launcher: skip
 status=$(dots status)
 for want in .config/kitty/keys.conf .local/bin/hello Pictures/Wallpapers/gruvbox/b.jpg; do
     check "status does not list new $want" grep -qF "~/$want" <<<"$status"
 done
-for unwanted in colors.conf old.conf.bak discord-token compiled other/x.conf mimeapps.list; do
+for unwanted in colors.conf old.conf.bak discord-token compiled other/x.conf mimeapps.list webapp.desktop; do
     check "status wants to adopt $unwanted" not grep -qF "$unwanted" <<<"$status"
 done
 
