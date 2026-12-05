@@ -1640,6 +1640,14 @@ live, and what is left.
   failure is the known shellcheck-version one on old test lines.
   Not tested: anything on the PC; paccache's real output wording.
   Verified live by David: not yet. Try `cc -n` first, then `cc`.
+- **2026-12-05:** `dots pull` printed "error: cannot run less" (seen by
+  David on his PC under "New on GitHub"). In a real terminal git sends long
+  output through a pager, `less`, which isn't installed. `dots` now runs
+  every git command with `--no-pager`, so output goes straight to the
+  terminal; `less` added to `packages/pacman.txt` anyway (git and man use
+  it). Tests: dots 80 pass, 2 new: `dots pull` run in a pretend terminal
+  (`script`) with a missing pager starts no pager and still lists the
+  commit (it failed before the fix). Verified live by David: not yet.
 
 ## 9. Where things live
 

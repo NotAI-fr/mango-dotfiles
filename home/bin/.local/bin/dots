@@ -51,7 +51,9 @@ ask() {   # ask "question": true on y/yes
     read -r answer || return 1
     [[ ${answer,,} == y || ${answer,,} == yes ]]
 }
-git_() { git -C "$repo" "$@"; }
+# --no-pager: show git output straight in the terminal, never through less
+# (a PC without less got "cannot run less").
+git_() { git --no-pager -C "$repo" "$@"; }
 
 [[ -d $repo/.git ]] || fail "no git repo at $repo"
 

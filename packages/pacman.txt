@@ -75,6 +75,7 @@ rofi-calc
 
 # Picker for `dots undo` (choose files with Tab, see what changed)
 fzf
+less                    # git and man show long output through it
 
 # Package cache cleanup (paccache, used by cache-clean / cc)
 pacman-contrib          # paccache, used by cache-clean (cc)
