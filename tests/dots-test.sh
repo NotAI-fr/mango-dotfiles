@@ -26,12 +26,14 @@ if ! command -v stow >/dev/null; then echo "skip: stow not installed"; exit 0; f
 repo="$work/mango-dotfiles"
 home="$work/home"
 mkdir -p "$repo/home/bin/.local/bin" "$repo/home/kitty/.config/kitty" \
-    "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox" "$repo/themes/templates/.config/kitty" "$home"
+    "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox" "$repo/themes/templates/.config/kitty" "$home" \
+    "$repo/home/keyring/.local/share/applications"
 cp "$real_repo/home/bin/.local/bin/dots" "$repo/home/bin/.local/bin/dots"
 echo "font_size 12" >"$repo/home/kitty/.config/kitty/kitty.conf"
 echo "include colors.conf" >"$repo/home/kitty/.config/kitty/theme.conf"
 echo "picture" >"$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/a.jpg"
 echo "{{colors.primary.default.hex}}" >"$repo/themes/templates/.config/kitty/colors.conf"
+echo "[Desktop Entry]" >"$repo/home/keyring/.local/share/applications/proton-pass.desktop"
 git init -q -b main "$repo"
 git -C "$repo" -c user.name=t -c user.email=t@t add -A
 git -C "$repo" -c user.name=t -c user.email=t@t commit -q -m start
@@ -40,7 +42,7 @@ git -C "$repo" remote add origin "$work/github.git"
 git -C "$repo" push -q -u origin main
 git -C "$repo" config user.name t
 git -C "$repo" config user.email t@t
-for pkg in bin kitty wallpapers; do stow --no-folding -d "$repo/home" -t "$home" "$pkg"; done
+for pkg in bin kitty wallpapers keyring; do stow --no-folding -d "$repo/home" -t "$home" "$pkg"; done
 dots() { HOME="$home" WAYLAND_DISPLAY="" "$home/.local/bin/dots" "$@"; }
 
 # 1. Nothing changed.
@@ -57,11 +59,12 @@ printf '#!/bin/sh\necho hi\n' >"$home/.local/bin/hello"               # new scri
 echo "new picture" >"$home/Pictures/Wallpapers/gruvbox/b.jpg"        # new wallpaper: adopt
 mkdir -p "$home/.config/other"; echo x >"$home/.config/other/x.conf" # not managed: skip
 echo x >"$home/.config/mimeapps.list"                                # shared folder: skip
+echo x >"$home/.local/share/applications/webapp.desktop"             # app's own launcher: skip
 status=$(dots status)
 for want in .config/kitty/keys.conf .local/bin/hello Pictures/Wallpapers/gruvbox/b.jpg; do
     check "status does not list new $want" grep -qF "~/$want" <<<"$status"
 done
-for unwanted in colors.conf old.conf.bak discord-token compiled other/x.conf mimeapps.list; do
+for unwanted in colors.conf old.conf.bak discord-token compiled other/x.conf mimeapps.list webapp.desktop; do
     check "status wants to adopt $unwanted" not grep -qF "$unwanted" <<<"$status"
 done
 
@@ -117,7 +120,7 @@ ln -s "$work/elsewhere.jpg" "$home/Pictures/Wallpapers/gruvbox/mine.jpg"   # not
 mkdir -p "$repo/home/extra/.config/extra"; echo x >"$repo/home/extra/.config/extra/e.conf"
 git -C "$repo" add -A && git -C "$repo" commit -q -m "a package never linked here"
 status=$(dots status)
-check "status does not say b.jpg was deleted in ~" grep -qF "~/Pictures/Wallpapers/gruvbox/b.jpg" <<<"$(sed -n '/Deleted in ~/,$p' <<<"$status")"
+check "status does not say b.jpg was deleted in ~" grep -qF "~/Pictures/Wallpapers/gruvbox/b.jpg" <<<"$(sed -n '/Missing in ~/,$p' <<<"$status")"
 check "status does not list the dead link to c.jpg" grep -qF "~/Pictures/Wallpapers/gruvbox/c.jpg" <<<"$(sed -n '/Links to files that are gone/,$p' <<<"$status")"
 check "status takes an unlinked package for deletions" not grep -qF "e.conf" <<<"$status"
 out=$(printf 'y\ny\n' | dots save)
@@ -200,6 +203,28 @@ check "a clash moved the repo" test "$(git -C "$repo" rev-parse HEAD)" = "$head_
 check "a clash left the repo half-joined" test -z "$(git -C "$repo" status --porcelain)"
 check "a clash lost the edit here" grep -qx "font_size 41" "$home/.config/kitty/kitty.conf"
 # Leave GitHub matching this PC for the offline test below.
+git -C "$repo" push -q -f origin main
+
+# An app wrote a real file over one of its links (seen 2026-12-04 with
+# ~/.local/bin/mpd-discord-art), and GitHub then added a file to the same
+# folder. Pull must not leave the new file unlinked, or the next save lists
+# it as deleted in ~.
+git -C "$other" fetch -q && git -C "$other" reset -q --hard origin/main
+echo "real copy" >"$home/.config/kitty/theme.conf.tmp"
+mv -f "$home/.config/kitty/theme.conf.tmp" "$home/.config/kitty/theme.conf"   # link -> real file
+echo "new from GitHub" >"$other/home/kitty/.config/kitty/extra.conf"
+edit_elsewhere "New kitty file on GitHub"
+head_before=$(git -C "$repo" rev-parse HEAD)
+out=$(dots pull)
+check "pull over a real file where a link was did not refuse: $out" grep -q "not saved yet" <<<"$out"
+check "pull did not name the real file: $out" grep -qF "~/.config/kitty/theme.conf" <<<"$out"
+check "the refused pull moved the repo" test "$(git -C "$repo" rev-parse HEAD)" = "$head_before"
+echo y | dots save "Adopt theme.conf" >/dev/null
+out=$(dots pull)
+check "pull after the save did not link the new file: $out" test -L "$home/.config/kitty/extra.conf"
+check "the adopted file is a link again" test -L "$home/.config/kitty/theme.conf"
+out=$(dots status)
+check "a file from GitHub shows as missing in ~: $out" not grep -q "Missing in ~" <<<"$out"
 git -C "$repo" push -q -f origin main
 
 # 7. No network: committed locally, says so.
