@@ -1630,9 +1630,9 @@ live, and what is left.
   - `cc` hides the C compiler's name in David's own fish terminal only;
     makepkg and paru builds call the real compiler, so AUR builds are not
     affected. `pacman-contrib` was already in `packages/pacman.txt`.
-  - The older fish function `p` (from the old PC) also cleans the pacman
-    cache (keeps 3, installed only). `cc` covers it; kept until David says
-    whether to remove it.
+  - The older fish function `p` (from the old PC, paccache keeping 3)
+    did only the pacman part; removed in a follow-up PR on David's yes
+    ("yes please", 2026-12-05). `dots pull` removes its link.
   Tests: scripts 317 pass (25 new: dry run and "no" delete nothing and use
   no sudo; "yes" runs `sudo paccache -r -k2` and `-r -u -k0`, removes
   sources and built packages in paru and yay folders but keeps PKGBUILDs,
@@ -1684,7 +1684,7 @@ stay out of the repo.
 | `home/luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
 | `home/portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
-| `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
+| `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
 | `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, and the package-cache cleaner (`cc`) | new |
