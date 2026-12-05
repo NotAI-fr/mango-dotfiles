@@ -1,0 +1,16 @@
+# Your copy of Proton Pass's launcher. It wins over the one the package puts
+# in /usr/share/applications, because files in ~/.local/share/applications
+# are read first. The only change is --password-store: Proton Pass has no
+# options file, so the launcher has to pass it. It makes Proton Pass keep its
+# login key in the keyring (gnome-keyring, unlocked by ly when you log in),
+# so you stay logged in after a reboot.
+[Desktop Entry]
+Name=Proton Pass
+Comment=Proton Pass desktop application
+GenericName=Password Manager
+Exec=proton-pass --password-store=gnome-libsecret %U
+Icon=proton-pass
+Type=Application
+StartupNotify=true
+Categories=Utility;
+MimeType=x-scheme-handler/protonpass;

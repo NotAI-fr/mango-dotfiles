@@ -63,6 +63,9 @@ skip() {
         database | state | sticker.sql | log) return 0 ;;   # mpd's own files
         *.pem | *.key | *.env | *secret* | *token* | *password*) return 0 ;;   # secrets stay out of git
     esac
+    # App launchers: apps and browsers drop their own here (web apps, URL
+    # handlers). Only the ones already in the repo are looked after.
+    [[ $1 == .local/share/applications/* ]] && return 0
     # Compiled programs (not scripts) belong to the package manager or cargo.
     [[ $(head -c4 "$HOME/$1" 2>/dev/null) == $'\x7fELF' ]] && return 0
     return 1
@@ -247,7 +250,7 @@ cmd_save() {
         say "Saved here, but GitHub has changes this PC doesn't have yet."
         say "Run \`dots pull\`: it brings them in and uploads your save."
     else
-        say "Saved here, but uploading failed (no network?). Run \`dots save\` again later."
+        say "Saved here, but uploading failed (no network?). Run \`dots pull\` when you are back online: it uploads it."
     fi
 }
 
