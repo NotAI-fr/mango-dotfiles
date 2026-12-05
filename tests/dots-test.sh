@@ -178,6 +178,21 @@ check "a new package from GitHub is not linked into ~" test -L "$home/.config/ne
 check "a file deleted on GitHub left a dead link" not test -L "$home/Pictures/Wallpapers/gruvbox/a.jpg"
 check "pull did not say how to install the new app: $out" grep -qF "paru -S --needed kitty newapp" <<<"$out"
 check "pull left the repo with changes" test -z "$(git -C "$repo" status --porcelain)"
+
+# In a real terminal git shows long output through a pager (less). A PC
+# without less got "cannot run less" from `dots pull` (2026-12-05), so dots
+# must never start one. `script` gives dots a terminal; the pager is missing.
+if command -v script >/dev/null; then
+    echo "font_size 23" >"$other/home/kitty/.config/kitty/kitty.conf"
+    edit_elsewhere "Edited in a terminal"
+    git -C "$other" pull -q
+    out=$(HOME="$home" WAYLAND_DISPLAY="" GIT_PAGER=no-such-pager \
+        script -qec "$home/.local/bin/dots pull" /dev/null </dev/null 2>&1)
+    check "pull in a terminal tried to start a pager: $out" not grep -q "pager" <<<"$out"
+    check "pull in a terminal did not list the commit: $out" grep -q "Edited in a terminal" <<<"$out"
+else
+    echo "skip: script not installed (pager check)"
+fi
 check "kitty.conf stopped being a link" test -L "$home/.config/kitty/kitty.conf"
 
 # A save here while GitHub moved on: save explains, pull joins and uploads.
