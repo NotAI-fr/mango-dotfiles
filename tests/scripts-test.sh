@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/waybar/.config/waybar/music.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -44,7 +44,7 @@ logged() { grep -qF -- "$1" "$log"; }   # logged "wf-recorder -g"  => some call 
 #   nmcli and pactl print canned output; mountpoint succeeds if $FAKE_MOUNTED=1.
 mkdir -p "$work/fakebin"
 for cmd in rofi slurp grim wl-copy notify-send pgrep pkill pactl wf-recorder setsid \
-    mmsg swaync-client bar-layout wlsunset hypridle cliphist nmcli mountpoint rsync sleep waybar; do
+    mmsg swaync-client bar-layout wlsunset hypridle cliphist nmcli mountpoint rsync sleep waybar paccache sudo; do
     cat >"$work/fakebin/$cmd" <<'EOF'
 #!/usr/bin/env bash
 name=$(basename "$0")
@@ -72,6 +72,7 @@ case $name in
         ;;
     cliphist) [[ $1 == list ]] && printf '1\thello\n2\tworld\n'; [[ $1 == decode ]] && cat ;;
     wl-copy) cat >/dev/null ;;
+    paccache) echo "==> finished dry run: 3 candidates (disk space saved: 12.00 MiB)" ;;
     mountpoint) [[ ${FAKE_MOUNTED:-0} == 1 ]]; exit ;;
     nmcli)
         case "$*" in
@@ -658,6 +659,65 @@ done
 check "common.css does not take the line off the workspaces by name" \
     eval "awk '/^#workspaces,\$/,/}/' '$wbdir/common.css' | grep -q 'border-left: none'"
 check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$rofi_dir/rofi-wifi.sh"
+
+# Cache cleaner. paccache and sudo are fakes; the AUR build folder is a real
+# git folder in the fake home, so "git clean" really runs on it.
+cc_script="$repo/home/bin/.local/bin/cache-clean"
+make_cache_home() {   # build folders for paru and yay, previews, another app's cache
+    local h=$1 d
+    for d in "$h/.cache/paru/clone/budslink-git" "$h/.cache/yay/old-thing"; do
+        mkdir -p "$d"
+        git -C "$d" init -q
+        echo "pkgname=x" >"$d/PKGBUILD"
+        git -C "$d" add PKGBUILD
+        git -C "$d" -c user.name=t -c user.email=t@t commit -qm recipe
+        mkdir -p "$d/src"
+        head -c 300000 /dev/zero >"$d/src/source.tar"
+        head -c 200000 /dev/zero >"$d/x-1-1-x86_64.pkg.tar.zst"
+    done
+    mkdir -p "$h/.cache/thumbnails/large" "$h/.cache/helium"
+    head -c 100000 /dev/zero >"$h/.cache/thumbnails/large/a.png"
+    echo login >"$h/.cache/helium/keep-me"
+}
+cc_run() {   # cc_run ANSWER ARGS...: like run, with the cache home and an answer on stdin
+    local answer=$1
+    shift
+    home="$work/home$((++runs))"
+    make_cache_home "$home"
+    log="$home/calls.log"
+    : >"$log"
+    echo "$answer" | HOME="$home" PATH="$work/fakebin:$PATH" FAKE_LOG="$log" \
+        CACHE_CLEAN_PKG_DIR="$work/pkgcache" "$cc_script" "$@" >"$home/out" 2>&1
+}
+mkdir -p "$work/pkgcache"
+cc_run "" --dry-run
+check "cache-clean: dry run previews old versions, keeping 2" logged "paccache --nocolor -d -k2 -c $work/pkgcache"
+check "cache-clean: dry run previews uninstalled packages" logged "paccache --nocolor -d -u -k0 -c $work/pkgcache"
+check "cache-clean: dry run never uses sudo" not logged "sudo"
+check "cache-clean: dry run keeps AUR leftovers" test -f "$home/.cache/paru/clone/budslink-git/src/source.tar"
+check "cache-clean: dry run keeps previews" test -f "$home/.cache/thumbnails/large/a.png"
+check "cache-clean: counts paru and yay folders" grep -q "AUR build leftovers: .* in 2 package folders" "$home/out"
+check "cache-clean: says it deleted nothing" grep -q "Dry run: nothing was deleted" "$home/out"
+check "cache-clean: lists other caches without touching them" grep -q "~/.cache/helium" "$home/out"
+cc_run "n"
+check "cache-clean: answering no deletes nothing" not logged "sudo"
+check "cache-clean: answering no keeps AUR leftovers" test -f "$home/.cache/yay/old-thing/src/source.tar"
+cc_run "y"
+check "cache-clean: removes old versions with sudo" logged "sudo paccache -r -k2 -c $work/pkgcache"
+check "cache-clean: removes uninstalled packages with sudo" logged "sudo paccache -r -u -k0 -c $work/pkgcache"
+for d in paru/clone/budslink-git yay/old-thing; do
+    check "cache-clean: $d sources removed" not test -e "$home/.cache/$d/src"
+    check "cache-clean: $d built package removed" not test -e "$home/.cache/$d/x-1-1-x86_64.pkg.tar.zst"
+    check "cache-clean: $d recipe kept" test -f "$home/.cache/$d/PKGBUILD"
+done
+check "cache-clean: previews emptied" not test -e "$home/.cache/thumbnails/large"
+check "cache-clean: previews folder kept" test -d "$home/.cache/thumbnails"
+check "cache-clean: other app caches kept" test -f "$home/.cache/helium/keep-me"
+cc_run "" --bogus
+check "cache-clean: unknown option refused" grep -q "unknown option" "$home/out"
+check "cache-clean: unknown option changes nothing" test -f "$home/.cache/paru/clone/budslink-git/src/source.tar"
+check "fish: cc runs cache-clean" grep -q "cache-clean \$argv" "$repo/home/fish/.config/fish/conf.d/mango-shortcuts.fish"
+check "pacman-contrib (paccache) is in the package list" grep -qE "^pacman-contrib( |$)" "$repo/packages/pacman.txt"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

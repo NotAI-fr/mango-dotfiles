@@ -256,6 +256,7 @@ These are agreed. Don't reopen them without new evidence.
 | Idle | hypridle, plus a caffeine toggle to stop the screen locking |
 | Power menu | wlogout |
 | Launcher, Bluetooth, Wi-Fi | rofi (launcher, Bluetooth script, new Wi-Fi menu) |
+| Package caches | `cache-clean` (fish: `cc`): pacman cache via paccache (keeps the newest 2 versions), paru/yay build leftovers, picture previews. Shows space, asks once; `--dry-run` only shows |
 | Folder sync (music to USB and others) | `folder-sync`: an rsync script that makes one folder an exact copy of another, deleting removed files after asking. Pick the two folders each time (Tab completes, plugged-in sticks are listed) and save them as a named preset; presets are plain lines in `~/.config/folder-sync/presets`. Replaces FolderSync and the earlier `music-sync` |
 
 ### Reused configs
@@ -1608,6 +1609,37 @@ live, and what is left.
   eye: Vesktop (it was not on screen), Kate, btop, rmpc, wlogout and the
   lock screen under the static themes.
   Verified live by David: not yet.
+- **2026-12-05:** `cache-clean` (fish shortcut `cc`) frees space taken by
+  package caches (David: "help clear up space taken by caches such as
+  pacman, yay and paru cache... idk how much u can delete"). One script,
+  `home/bin/.local/bin/cache-clean`; `cc` is a fish function in
+  `mango-shortcuts.fish`. It shows free disk space and what each part would
+  free, asks once, then cleans; `--dry-run` (`cc -n`) only shows.
+  - **pacman cache:** `paccache` keeps the newest 2 versions of each
+    installed package (so one update can be rolled back) and removes all
+    versions of uninstalled ones. Needs sudo; asked before.
+  - **paru / yay:** each AUR package is a small git folder of its build
+    recipe plus downloaded sources and built files. Only the leftovers go
+    (`git clean -fdx`); the recipe folders stay, so paru can still show
+    what changed in a recipe before an update. `~/.cache/yay` is handled
+    only if it exists.
+  - **`~/.cache/thumbnails`** emptied (picture previews, rebuilt on demand).
+  - The rest of `~/.cache` is only listed (biggest 5): apps keep logins
+    there, so it is not emptied blindly.
+  - No timer or background job (weak dual-core); it runs only when typed.
+  - `cc` hides the C compiler's name in David's own fish terminal only;
+    makepkg and paru builds call the real compiler, so AUR builds are not
+    affected. `pacman-contrib` was already in `packages/pacman.txt`.
+  - The older fish function `p` (from the old PC) also cleans the pacman
+    cache (keeps 3, installed only). `cc` covers it; kept until David says
+    whether to remove it.
+  Tests: scripts 317 pass (25 new: dry run and "no" delete nothing and use
+  no sudo; "yes" runs `sudo paccache -r -k2` and `-r -u -k0`, removes
+  sources and built packages in paru and yay folders but keeps PKGBUILDs,
+  empties previews, keeps other caches; unknown option refused). The one
+  failure is the known shellcheck-version one on old test lines.
+  Not tested: anything on the PC; paccache's real output wording.
+  Verified live by David: not yet. Try `cc -n` first, then `cc`.
 
 ## 9. Where things live
 
@@ -1652,10 +1684,10 @@ stay out of the repo.
 | `home/luciole/` | `~/.config/luciole/config.toml` | File manager settings | `archive/old-design` |
 | `home/portal/` | `~/.config/xdg-desktop-portal/mango-portals.conf` | Tells apps to use Luciole for "Open file" dialogs and wlr for screen sharing | `archive/old-design` |
 | `home/gtk/` | `~/.config/gtk-3.0/settings.ini`, `~/.config/gtk-4.0/settings.ini`, `~/.icons/default/index.theme` | GTK theme (adw-gtk3-dark), icons, cursor, font; the default cursor for everything else | new |
-| `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
+| `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo), `p` (clean the package cache) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets` | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, and the package-cache cleaner (`cc`) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |

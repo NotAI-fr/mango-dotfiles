@@ -41,3 +41,11 @@ end
 function c --description 'Clear the terminal'
     clear $argv
 end
+
+# cc: free disk space taken by package caches (see ~/.local/bin/cache-clean).
+# Note: "cc" is normally the name of the C compiler. This shortcut only
+# exists in your own fish terminal; programs that build software (makepkg,
+# paru) still find the real compiler, so AUR builds are unaffected.
+function cc --description 'Clean package caches (cache-clean)'
+    cache-clean $argv
+end
