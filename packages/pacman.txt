@@ -76,7 +76,7 @@ rofi-calc
 # Picker for `dots undo` (choose files with Tab, see what changed)
 fzf
 
-# Package cache cleanup (paccache, used by the `p` command in fish)
+# Package cache cleanup (paccache, used by cache-clean / cc)
 pacman-contrib          # paccache, used by cache-clean (cc)
 
 # Music and video
