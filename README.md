@@ -25,6 +25,7 @@ mango-dotfiles/
     ├── ox/  luciole/   editor, file manager
     ├── bin/         your commands: dots, theme, wallpaper, bar-layout, folder-sync
     ├── folder-sync/ your saved folder-sync presets
+    ├── keyring/     tells Helium, Vesktop, Proton Pass to keep logins in the keyring
     └── wallpapers/  wallpapers, one folder per theme
 ```
 

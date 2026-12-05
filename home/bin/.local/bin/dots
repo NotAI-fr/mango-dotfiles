@@ -63,6 +63,9 @@ skip() {
         database | state | sticker.sql | log) return 0 ;;   # mpd's own files
         *.pem | *.key | *.env | *secret* | *token* | *password*) return 0 ;;   # secrets stay out of git
     esac
+    # App launchers: apps and browsers drop their own here (web apps, URL
+    # handlers). Only the ones already in the repo are looked after.
+    [[ $1 == .local/share/applications/* ]] && return 0
     # Compiled programs (not scripts) belong to the package manager or cargo.
     [[ $(head -c4 "$HOME/$1" 2>/dev/null) == $'\x7fELF' ]] && return 0
     return 1
@@ -175,7 +178,8 @@ cmd_status() {
     fi
     if [[ -n $gone ]]; then
         say ""
-        say "Deleted in ~ (\`dots save\` asks whether to delete them from the repo too):"
+        say "Missing in ~: deleted by you, or not linked yet (\`dots save\` asks"
+        say "whether to delete them from the repo; answer no unless you deleted them):"
         sed 's|^home/[^/]*/|  ~/|' <<<"$gone"
     fi
     if [[ -n $dead ]]; then
@@ -246,7 +250,7 @@ cmd_save() {
         say "Saved here, but GitHub has changes this PC doesn't have yet."
         say "Run \`dots pull\`: it brings them in and uploads your save."
     else
-        say "Saved here, but uploading failed (no network?). Run \`dots save\` again later."
+        say "Saved here, but uploading failed (no network?). Run \`dots pull\` when you are back online: it uploads it."
     fi
 }
 
@@ -255,10 +259,14 @@ cmd_pull() {
     git_ symbolic-ref -q HEAD >/dev/null || fail "the repo is not on a branch, so there is nothing to pull into. Ask for help."
     git_ rev-parse -q --verify '@{u}' >/dev/null || fail "the repo has no GitHub copy set up to pull from."
 
-    # Unsaved work first: pulling over it could lose it or mix it up.
-    if [[ -n $(git_ status --porcelain) ]]; then
+    # Unsaved work first: pulling over it could lose it or mix it up. That
+    # includes real files in ~ where a link should be (an app or installer
+    # wrote over its link): they would stop stow linking that whole folder,
+    # so new files from GitHub would look deleted to the next `dots save`.
+    if [[ -n $(git_ status --porcelain) || -n $(new_files) || -n $(deleted_here) ]]; then
         say "You have changes that are not saved yet:"
-        show_changes
+        say ""
+        cmd_status
         say ""
         say "Run \`dots save\` (keep them) or \`dots undo\` (drop them) first, then \`dots pull\`."
         say "Nothing was changed."
@@ -313,7 +321,7 @@ cmd_pull() {
     for pkg in "${relink[@]}"; do
         [[ -d $packages/$pkg ]] || continue
         stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" ||
-            say "  could not link $pkg: a real file in ~ is in the way (see above). Move it away and run \`dots pull\` again."
+            say "  COULD NOT LINK $pkg: a real file in ~ is in the way (see above). Its new files are not in ~ yet. Ask for help before running \`dots save\`."
     done
     while IFS=$'\t' read -r code path; do
         [[ $code == D && $path == home/*/* ]] || continue
