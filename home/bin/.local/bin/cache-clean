@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# cache-clean: free disk space taken by package caches.   (fish shortcut: cc)
+#
+#   cache-clean            show what can go, ask once, then clean
+#   cache-clean --dry-run  only show what would go (also: -n); deletes nothing
+#
+# What it cleans, and what it keeps:
+#   1. pacman's download cache (/var/cache/pacman/pkg). Every update leaves
+#      the old package file behind, so it grows forever. paccache (from
+#      pacman-contrib) keeps the newest 2 versions of each installed package,
+#      so you can still go back one version if an update breaks something,
+#      and removes every version of packages you uninstalled. Needs sudo.
+#   2. AUR build leftovers in ~/.cache/paru/clone (and ~/.cache/yay, if yay
+#      was ever used). Each AUR package there is a small git folder holding
+#      its build recipe, plus the downloaded source code and built files,
+#      which are the big part. Only those leftovers go ("git clean"); the
+#      recipe folders stay, so paru can still show you what changed in a
+#      recipe before an update.
+#   3. Picture previews (~/.cache/thumbnails). File managers and gThumb
+#      make them again when they need them.
+# Everything else in ~/.cache is listed but left alone: apps keep logins
+# and settings there too, so it isn't safe to empty blindly.
+#
+# Nothing runs in the background: it only cleans when you run it.
+
+set -uo pipefail
+
+pkg_cache=${CACHE_CLEAN_PKG_DIR:-/var/cache/pacman/pkg}   # changed only by the tests
+dry_run=0
+case ${1:-} in
+    -n | --dry-run) dry_run=1 ;;
+    -h | --help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    '') ;;
+    *) echo "cache-clean: unknown option $1 (try --dry-run or --help)" >&2; exit 1 ;;
+esac
+
+free_space() { df -h --output=avail / | tail -1 | tr -d ' '; }
+human() { numfmt --to=iec-i --suffix=B "$1"; }
+# size_of PATH...: total bytes of the paths that exist
+size_of() {
+    local total=0 n
+    for p in "$@"; do
+        [[ -e $p ]] || continue
+        n=$(du -sb "$p" 2>/dev/null | cut -f1)
+        total=$((total + ${n:-0}))
+    done
+    echo "$total"
+}
+
+# AUR build folders: git folders under paru's and yay's caches.
+build_dirs=()
+for d in "$HOME"/.cache/paru/clone/*/ "$HOME"/.cache/yay/*/; do
+    [[ -d $d/.git ]] && build_dirs+=("${d%/}")
+done
+# Bytes "git clean" would free in one build folder.
+leftovers_size() {
+    local dir=$1 paths=()
+    mapfile -t paths < <(git -C "$dir" clean -ndx | sed -n 's/^Would remove //p')
+    (cd "$dir" && size_of "${paths[@]}")
+}
+
+echo "Free space on your disk now: $(free_space)"
+echo
+
+# 1. pacman
+echo "1. pacman download cache ($(human "$(size_of "$pkg_cache")") in $pkg_cache)"
+have_paccache=1
+if ! command -v paccache >/dev/null; then
+    have_paccache=0
+    echo "   paccache is missing: install it with  sudo pacman -S pacman-contrib"
+else
+    echo -n "   old versions (keeping the newest 2): "
+    paccache --nocolor -d -k2 -c "$pkg_cache" 2>&1 | tail -1 | sed 's/^==> //'
+    echo -n "   uninstalled packages: "
+    paccache --nocolor -d -u -k0 -c "$pkg_cache" 2>&1 | tail -1 | sed 's/^==> //'
+fi
+
+# 2. AUR build leftovers
+aur_total=0
+for d in "${build_dirs[@]}"; do
+    aur_total=$((aur_total + $(leftovers_size "$d")))
+done
+echo "2. AUR build leftovers: $(human "$aur_total") in ${#build_dirs[@]} package folders"
+
+# 3. thumbnails
+thumbs="$HOME/.cache/thumbnails"
+echo "3. picture previews: $(human "$(size_of "$thumbs")")"
+
+# The rest of ~/.cache, for information only.
+echo
+echo "Left alone, the biggest other folders in ~/.cache:"
+find "$HOME/.cache" -mindepth 1 -maxdepth 1 -type d ! -name paru ! -name yay ! -name thumbnails \
+    -exec du -sb {} + 2>/dev/null | sort -rn | head -5 |
+    while IFS=$'\t' read -r bytes path; do
+        printf '   %8s  %s\n' "$(human "$bytes")" "${path/#$HOME/\~}"
+    done
+echo
+
+if ((dry_run)); then
+    echo "Dry run: nothing was deleted."
+    exit 0
+fi
+
+read -r -p "Clean 1, 2 and 3? Step 1 asks for your password (sudo). [y/N] " answer || answer=
+if [[ ! $answer =~ ^[Yy] ]]; then
+    echo "Nothing was deleted."
+    exit 0
+fi
+
+if ((have_paccache)); then
+    sudo paccache -r -k2 -c "$pkg_cache"
+    sudo paccache -r -u -k0 -c "$pkg_cache"
+fi
+for d in "${build_dirs[@]}"; do
+    git -C "$d" clean -fdxq
+done
+[[ -d $thumbs ]] && find "$thumbs" -mindepth 1 -delete
+
+echo
+echo "Done. Free space on your disk now: $(free_space)"

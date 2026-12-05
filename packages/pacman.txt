@@ -77,7 +77,7 @@ rofi-calc
 fzf
 
 # Package cache cleanup (paccache, used by the `p` command in fish)
-pacman-contrib
+pacman-contrib          # paccache, used by cache-clean (cc)
 
 # Music and video
 mpd
