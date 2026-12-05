@@ -1958,7 +1958,10 @@ live yet**; it is what the script does and what each app is expected to do.
   launcher copy in `~/.local/share/applications`; `/usr/bin/proton-pass` is
   the bare Electron program and reads no flags file). `dots` no longer
   adopts new files in `~/.local/share/applications` (apps drop web-app
-  launchers there). Why the logouts happened is partly inferred: not seen
+  launchers there). Also: when `dots save` cannot upload (offline) it now
+  says to run `dots pull` later, which uploads earlier saves; the old advice,
+  `dots save` again, only answered "Nothing to save" and uploaded nothing.
+  Why the logouts happened is partly inferred: not seen
   in app logs.
   Tests: dots 78 (the new "app launcher not adopted" check fails on the old
   `dots`); theme 807 pass; scripts and install unchanged from main (the

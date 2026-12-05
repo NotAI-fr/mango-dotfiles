@@ -250,7 +250,7 @@ cmd_save() {
         say "Saved here, but GitHub has changes this PC doesn't have yet."
         say "Run \`dots pull\`: it brings them in and uploads your save."
     else
-        say "Saved here, but uploading failed (no network?). Run \`dots save\` again later."
+        say "Saved here, but uploading failed (no network?). Run \`dots pull\` when you are back online: it uploads it."
     fi
 }
 
