@@ -5,7 +5,7 @@
     // columns by 16 lines). Its colour is the terminal's cyan, which every
     // theme sets.
     "logo": {
-        "source": "/home/nobloat/mango-dotfiles/home/fastfetch/.config/fastfetch/ascii.txt",
+        "source": "~/mango-dotfiles/home/fastfetch/.config/fastfetch/ascii.txt",
         "padding": {
             "top": 1,
             "left": 2,
