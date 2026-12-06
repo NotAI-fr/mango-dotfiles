@@ -215,7 +215,8 @@ These are agreed. Don't reopen them without new evidence.
     modelled on David's old Polybar bar, 36px, 16px bold FiraMono, "|"
     lines, active workspace accent and underlined; "for sure a must"),
     *floating* + glass (minimal with an 8px gap, 10px corners), *notch* +
-    glass (one pill hanging from the top middle, 12px bottom corners),
+    glass (one pill hanging from the top middle, 12px bottom corners;
+    holds workspaces, music, clock, weather, volume, tray, bell, power),
     *islands* + glass (three pills, 10px corners; on probation: David may
     drop it, which is deleting `layouts/islands` and restowing).
   - Removed after trying: the *bottom* bar, and the solid, outlined,
@@ -1735,6 +1736,17 @@ live, and what is left.
   locked; no shadows; no polling media label; nothing calls hyprlock
   directly), theme 821.
   Not checked: the real feel on the PC, wlogout's lock button, hypridle.
+  Verified live by David: not yet.
+
+- **2026-12-06 (notch weather):** David: "the notch layout should also
+  have the weather module". `custom/weather` added to the notch pill,
+  right after the clock (`layouts/notch/config.jsonc`); same module
+  definition and look as the other bars (`modules.jsonc`, `common.css`),
+  so no new script or polling: only one bar runs at a time, and the
+  module still asks wttr.in once every 15 minutes. Tests: scripts suite
+  passes (the module is placed and defined; workspaces still first).
+  Not checked: how the wider pill looks on the PC, and the "|" line
+  before the weather.
   Verified live by David: not yet.
 
 ## 9. Where things live
