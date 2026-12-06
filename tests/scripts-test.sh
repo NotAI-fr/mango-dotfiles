@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -718,6 +718,40 @@ check "cache-clean: unknown option refused" grep -q "unknown option" "$home/out"
 check "cache-clean: unknown option changes nothing" test -f "$home/.cache/paru/clone/budslink-git/src/source.tar"
 check "fish: cc runs cache-clean" grep -q "cache-clean \$argv" "$repo/home/fish/.config/fish/conf.d/mango-shortcuts.fish"
 check "pacman-contrib (paccache) is in the package list" grep -qE "^pacman-contrib( |$)" "$repo/packages/pacman.txt"
+
+# Lock screen: lock.sh writes the media files, nudges hyprlock on each music
+# change, and stops its playerctl when the screen unlocks.
+lk="$work/lock"
+mkdir -p "$lk/bin" "$lk/run"
+cat >"$lk/bin/playerctl" <<'FAKE'
+#!/usr/bin/env bash
+if [[ " $* " == *" --follow "* ]]; then
+    printf 'Playing\tArtist\tSong\n'; sleep 0.3; printf 'Paused\tArtist\tSong\n'; exec sleep 30
+fi
+printf 'Paused\tA\tOld\n'
+FAKE
+cat >"$lk/bin/hyprlock" <<'FAKE'
+#!/usr/bin/env bash
+trap 'echo "nudge $(cat "$XDG_RUNTIME_DIR/lock-media/button")" >>"$XDG_RUNTIME_DIR/log"' USR2
+echo "start $(cat "$XDG_RUNTIME_DIR/lock-media/track")" >>"$XDG_RUNTIME_DIR/log"
+for _ in $(seq 20); do sleep 0.1; done
+FAKE
+printf '#!/bin/sh\nexit 1\n' >"$lk/bin/pidof"
+chmod +x "$lk/bin/"*
+PATH="$lk/bin:$PATH" XDG_RUNTIME_DIR="$lk/run" bash "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+check "lock: shows the current song from the start" grep -q "^start 󰝚  A - Old$" "$lk/run/log"
+check "lock: nudges hyprlock when playing starts" grep -qx "nudge 󰏤" "$lk/run/log"
+check "lock: nudges hyprlock when paused" grep -qx "nudge 󰐊" "$lk/run/log"
+sleep 0.3
+check "lock: playerctl stopped after unlock" not pgrep -f "$lk/bin/playerctl"
+printf '#!/bin/sh\nexit 0\n' >"$lk/bin/pidof"
+: >"$lk/run/log"
+PATH="$lk/bin:$PATH" XDG_RUNTIME_DIR="$lk/run" bash "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+check "lock: does nothing when already locked" not test -s "$lk/run/log"
+hl="$repo/home/hypr/.config/hypr/hyprlock.conf"
+check "hyprlock: no text shadows (full-screen blur each)" not grep -q shadow_passes "$hl"
+check "hyprlock: no polling label for media" not grep -qE 'cmd\[update:[1-9][0-9]{0,3}\]' "$hl"
+check "every lock goes through lock.sh" not grep -rqE '(spawn,|action" : "|= )hyprlock' "$repo/home/mango" "$repo/home/wlogout" "$repo/home/hypr/.config/hypr/hypridle.conf"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

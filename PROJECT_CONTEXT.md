@@ -282,9 +282,16 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 - Lock screen (2026-12-06): white text always. The blurred screenshot is
   darkened (`brightness = 0.55`), a dark see-through glass card (`surface`
   at 55%, thin accent edge) sits behind weather, clock and date, the
-  password box is the same glass, and every label has a soft black shadow.
+  password box is the same glass. No text shadows (removed: each costs a
+  full-screen blur, which made the lock screen lag on the HD 4400).
   A second glass card holds now playing (or "Nothing playing") and three
   clickable buttons (previous, play/pause, next; hyprlock's `onclick`).
+  Every lock goes through `hypr/scripts/lock.sh`: it starts hyprlock and a
+  `playerctl --follow` watcher (same idea as Waybar's music.sh), which
+  rewrites two tiny files in $XDG_RUNTIME_DIR/lock-media only when the music
+  changes and sends hyprlock SIGUSR2 to re-read them (labels use
+  `cmd[update:0:1]`: no timer). No polling on the lock screen except the
+  hourly weather.
   Music and volume keys work while locked (`bindl` in keybinds.conf).
   The weather icon is a Nerd Font icon chosen from wttr.in's condition
   words (wttr's own icons are emoji).
@@ -1709,6 +1716,24 @@ live, and what is left.
   covers `bindl`. Scripts tried with a fake playerctl and curl.
   Not checked: clicking on the lock screen, `bindl` live, icon glyphs in
   FiraMono, the new panel strength.
+  Verified live by David: buttons worked but lock screen lagged (below).
+
+- **2026-12-06 (lag fix):** David: lock screen "laggy and slow all of a
+  sudden", buttons delayed; wanted it "light and instant like my waybar".
+  Causes found in hyprlock's source: every `shadow_passes` label keeps its
+  own full-screen framebuffer and re-blurs it whenever its text changes
+  (7 of them, two re-blurring every 1-2 s), and the media labels ran
+  playerctl three times every 1-2 s, so a click showed only at the next
+  poll. Fix: shadows removed; new `lock.sh` (watcher + SIGUSR2 nudge, see
+  Look); media.sh deleted; Super+L, wlogout and hypridle all use lock.sh
+  (hypridle's timeout now calls `loginctl lock-session`). The watcher waits
+  1 s after starting hyprlock before nudging, because SIGUSR2 would close
+  hyprlock before it sets up its handler. Tests: scripts 327 (lock.sh
+  with fake hyprlock/playerctl: current song shown at start, nudges on
+  play and pause, playerctl stopped after unlock, no-op when already
+  locked; no shadows; no polling media label; nothing calls hyprlock
+  directly), theme 821.
+  Not checked: the real feel on the PC, wlogout's lock button, hypridle.
   Verified live by David: not yet.
 
 ## 9. Where things live
