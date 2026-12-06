@@ -6,6 +6,7 @@ image/jpeg=org.gnome.gthumb.desktop
 text/x-shellscript=org.kde.kate.desktop
 application/pdf=org.gnome.Papers.desktop
 video/mp4=mpv.desktop
+audio/mpeg=mpv.desktop
 
 [Added Associations]
 image/png=org.gnome.gthumb.desktop;
@@ -13,3 +14,4 @@ image/jpeg=org.gnome.gthumb.desktop;
 text/x-shellscript=org.kde.kate.desktop;
 application/pdf=org.gnome.Papers.desktop;
 video/mp4=mpv.desktop;
+audio/mpeg=mpv.desktop;
