@@ -5,8 +5,14 @@
 # `playerctl --follow` sits idle and prints a line only when the song or
 # play/pause changes. Each time, this writes two tiny files that the lock
 # screen's media labels show, then nudges hyprlock (SIGUSR2) to re-read
-# them at once. So nothing is checked on a timer, and the buttons and music
-# keys update the lock screen as soon as the player answers.
+# them at once. The player is never asked on a timer.
+#
+# hyprlock drops a nudge that arrives while it is still drawing the last
+# one (one song change sends several in a row), which left the title or
+# the button stuck. So the labels also re-read the files once a second
+# (just `cat`, no player call): a dropped nudge heals within a second.
+# Files are written whole (write a temp file, then rename), so a label
+# never reads one half-written.
 # The watcher stops when the screen is unlocked.
 
 pidof hyprlock >/dev/null && exit 0
@@ -19,15 +25,15 @@ show() {   # show STATUS ARTIST TITLE: write what the lock screen displays
     [[ -z $2 ]] && song=$3
     if [[ $status == Playing || $status == Paused ]] && [[ -n $song ]]; then
         (( ${#song} > 45 )) && song="${song:0:44}…"
-        printf '󰝚  %s\n' "$song" >"$dir/track"
+        put track "󰝚  $song"
     else
-        printf '󰝛  Nothing playing\n' >"$dir/track"
+        put track "󰝛  Nothing playing"
     fi
-    if [[ $status == Playing ]]; then
-        printf '󰏤\n' >"$dir/button"
-    else
-        printf '󰐊\n' >"$dir/button"
-    fi
+    if [[ $status == Playing ]]; then put button "󰏤"; else put button "󰐊"; fi
+}
+
+put() {    # put NAME TEXT: replace a file in one step
+    printf '%s\n' "$2" >"$dir/.$1" && mv -f "$dir/.$1" "$dir/$1"
 }
 
 format='{{status}}'$'\t''{{artist}}'$'\t''{{title}}'
