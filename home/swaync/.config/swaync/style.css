@@ -32,13 +32,14 @@ blankwindow,
 /* ---------- The panel ---------- */
 
 /* Glass, like the floating and notch bars: the panel is see-through and the
- * cards on it (buttons, sliders, notifications) are a bit more solid so text
+ * cards on it (buttons, sliders, notifications) are more solid, with an
+ * accent-tinted edge, so they stand out and text
  * stays readable over any window. Mango has no blur (blur=0), so this is
  * plain transparency; raise the numbers to make it more solid. */
 .control-center {
-  background: alpha(@surface, 0.6);
+  background: alpha(@surface, 0.72);
   color: @on_surface;
-  border: 1px solid @outline_variant;
+  border: 1px solid alpha(@primary, 0.45);
   border-radius: 10px;
   padding: 6px;
 }
@@ -68,9 +69,9 @@ blankwindow,
 }
 
 .widget-buttons-grid flowboxchild > button {
-  background: alpha(@surface_container, 0.75);
+  background: alpha(@surface_container, 0.88);
   color: @on_surface;
-  border: 1px solid @outline_variant;
+  border: 1px solid alpha(@primary, 0.3);
   border-radius: 6px;
   padding: 10px 6px;
   box-shadow: none;
@@ -92,7 +93,8 @@ blankwindow,
 
 .widget-volume,
 .widget-slider {
-  background: alpha(@surface_container, 0.75);
+  background: alpha(@surface_container, 0.88);
+  border: 1px solid alpha(@primary, 0.3);
   color: @on_surface;
   border-radius: 10px;
   padding: 6px 12px;
@@ -148,7 +150,8 @@ blankwindow,
 
 .widget-mpris .widget-mpris-player {
   margin: 4px 0;
-  background: alpha(@surface_container, 0.75);
+  background: alpha(@surface_container, 0.88);
+  border: 1px solid alpha(@primary, 0.3);
   border-radius: 10px;
   box-shadow: none;
 }
@@ -216,9 +219,9 @@ blankwindow,
 }
 
 .widget-title > button {
-  background: alpha(@surface_container, 0.75);
+  background: alpha(@surface_container, 0.88);
   color: @on_surface_variant;
-  border: 1px solid @outline_variant;
+  border: 1px solid alpha(@primary, 0.3);
   border-radius: 6px;
   padding: 3px 10px;
   box-shadow: none;
@@ -246,9 +249,9 @@ blankwindow,
 }
 
 .notification-row .notification-background .notification {
-  background: alpha(@surface_container_low, 0.8);
+  background: alpha(@surface_container_low, 0.9);
   color: @on_surface;
-  border: 1px solid @outline_variant;
+  border: 1px solid alpha(@primary, 0.3);
   border-radius: 10px;
   box-shadow: none;
 }
@@ -357,7 +360,7 @@ blankwindow,
 }
 
 .notification-group.collapsed .notification-row .notification {
-  background-color: alpha(@surface_container_low, 0.8);
+  background-color: alpha(@surface_container_low, 0.9);
 }
 
 .notification-group.collapsed:hover .notification-row:not(:only-child) .notification {
