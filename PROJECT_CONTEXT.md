@@ -244,9 +244,10 @@ These are agreed. Don't reopen them without new evidence.
 - The toggle buttons run the same scripts as the Waybar buttons and keys
   (`mango/cli/night-light`, `mango/cli/caffeine`); SwayNC asks each script
   "on or off?" every time the panel opens, so the buttons never drift.
-- The panel is glass (2026-12-06, David asked): `surface` at 60% opacity,
-  its cards (buttons, sliders, media, notifications) at 75-80% so text
-  stays readable. Pop-up notifications stay solid. Mango has `blur=0`, so
+- The panel is glass (2026-12-06, David asked; firmed up the same day
+  after he saw it live: "a lil too transparent", edges not defined enough):
+  `surface` at 72% with an accent edge at 45%; its cards (buttons, sliders,
+  media, notifications) at 88-90% with an accent edge at 30%. Pop-up notifications stay solid. Mango has `blur=0`, so
   it is see-through, not blurred.
 
 ### Wayland tools
@@ -282,6 +283,11 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
   darkened (`brightness = 0.55`), a dark see-through glass card (`surface`
   at 55%, thin accent edge) sits behind weather, clock and date, the
   password box is the same glass, and every label has a soft black shadow.
+  A second glass card holds now playing (or "Nothing playing") and three
+  clickable buttons (previous, play/pause, next; hyprlock's `onclick`).
+  Music and volume keys work while locked (`bindl` in keybinds.conf).
+  The weather icon is a Nerd Font icon chosen from wttr.in's condition
+  words (wttr's own icons are emoji).
   Reason: on a blurred white web page the white text vanished.
 - Accent: every theme has one `primary` colour that marks the focused window,
   the selected row and active buttons. Monochrome's accent is bright white
@@ -1688,6 +1694,21 @@ live, and what is left.
   how dark 0.55 feels, whether 60% is too see-through over busy windows).
   Tune: `brightness` and the `8C` in `$glass` (hypr colours template);
   the `0.6`/`0.75` numbers in swaync style.css.
+  Verified live by David: yes, look approved; asked for the follow-up below.
+
+- **2026-12-06 (follow-up):** David's live feedback: SwayNC "a lil too
+  transparent", borders and buttons not defined enough; lock screen media
+  line had no box; weather icon was an emoji; wanted player controls.
+  SwayNC: panel 60%→72% with an accent edge, cards 75-80%→88-90% with
+  accent edges. hyprlock: glass card for the media line, three clickable
+  buttons (`onclick`, present in hyprlock's config source), play/pause icon
+  follows the player (`media.sh button`). Mango: music keys and volume keys
+  are `bindl` (work while locked, per mangowm's bind docs). weather.sh maps
+  wttr.in's condition text to Nerd Font weather icons (moon at night when
+  clear). Tests: scripts and theme suites pass; duplicate-keybind check now
+  covers `bindl`. Scripts tried with a fake playerctl and curl.
+  Not checked: clicking on the lock screen, `bindl` live, icon glyphs in
+  FiraMono, the new panel strength.
   Verified live by David: not yet.
 
 ## 9. Where things live
