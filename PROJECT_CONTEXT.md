@@ -244,6 +244,10 @@ These are agreed. Don't reopen them without new evidence.
 - The toggle buttons run the same scripts as the Waybar buttons and keys
   (`mango/cli/night-light`, `mango/cli/caffeine`); SwayNC asks each script
   "on or off?" every time the panel opens, so the buttons never drift.
+- The panel is glass (2026-12-06, David asked): `surface` at 60% opacity,
+  its cards (buttons, sliders, media, notifications) at 75-80% so text
+  stays readable. Pop-up notifications stay solid. Mango has `blur=0`, so
+  it is see-through, not blurred.
 
 ### Wayland tools
 
@@ -274,6 +278,11 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 - Corner radius: 10px for windows and panels (Mango windows, rofi, SwayNC,
   notifications, wlogout buttons), 6px for buttons and widgets inside them,
   fully round for sliders and the lock-screen password box.
+- Lock screen (2026-12-06): white text always. The blurred screenshot is
+  darkened (`brightness = 0.55`), a dark see-through glass card (`surface`
+  at 55%, thin accent edge) sits behind weather, clock and date, the
+  password box is the same glass, and every label has a soft black shadow.
+  Reason: on a blurred white web page the white text vanished.
 - Accent: every theme has one `primary` colour that marks the focused window,
   the selected row and active buttons. Monochrome's accent is bright white
   against softer grey text.
@@ -1664,6 +1673,21 @@ live, and what is left.
   785. Not checked: a real `paru -Syu` on the PC, and whether a
   `~/.config/paru/paru.conf` already existed there (if one did, `dots pull`
   will report it in the way instead of linking).
+  Verified live by David: not yet.
+
+- **2026-12-06:** Lock screen readable over bright windows, SwayNC panel
+  glassy (David: white text vanished over a blurred white page; panel "just
+  opaque"). hyprlock: background `brightness = 0.55`, a `shape` glass card
+  behind weather/clock/date (`$glass`, `$glass_edge` from the hypr colours
+  template, so all four themes), glass password box, `shadow_*` on labels,
+  text and field at `zindex = 1` above the card. SwayNC: `alpha()` on the
+  panel and its cards; pop-ups unchanged. Option names checked against
+  hyprlock's source (ConfigManager.cpp). Tests: scripts 317, theme 821,
+  dots and install pass (stow missing here, so partly skipped).
+  Not checked: the look on the PC (card size/position around the clock,
+  how dark 0.55 feels, whether 60% is too see-through over busy windows).
+  Tune: `brightness` and the `8C` in `$glass` (hypr colours template);
+  the `0.6`/`0.75` numbers in swaync style.css.
   Verified live by David: not yet.
 
 ## 9. Where things live
