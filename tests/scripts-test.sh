@@ -604,7 +604,7 @@ check "volume keys stop at 100%" grep -q "wpctl set-volume -l 1.0 " "$keybinds"
 check "no volume key goes past 100%" not grep -qE "set-volume -l (1\.[1-9]|[2-9])" "$keybinds"
 check "Waybar volume stops at 100%" grep -q '"max-volume": 100,' "$repo/home/waybar/.config/waybar/modules.jsonc"
 check "Waybar volume scrolls in steps of 5" grep -q '"scroll-step": 5,' "$repo/home/waybar/.config/waybar/modules.jsonc"
-check "no keybind is bound twice" eval "[[ -z \$(grep -E '^bind=' '$keybinds' '$launch' | cut -d: -f2- | cut -d, -f1,2 | sort | uniq -d) ]]"
+check "no keybind is bound twice" eval "[[ -z \$(grep -E '^bindl?=' '$keybinds' '$launch' | cut -d: -f2- | cut -d, -f1,2 | sort | uniq -d) ]]"
 # The SwayNC panel: valid JSON, every script it runs exists, no fixed colours.
 swaync_config="$repo/home/swaync/.config/swaync/config.json"
 if command -v jq >/dev/null; then
