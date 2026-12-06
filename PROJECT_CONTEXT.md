@@ -168,14 +168,16 @@ These are agreed. Don't reopen them without new evidence.
 
 ### Wallpaper picker
 
-- A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/`, as a
-  carousel (2026-12-06; was a 4-column grid): one row of 7 tall cards, the
-  selected one stays in the middle with an accent frame and its name, the
-  others drawn smaller (rofi 2.1+; older rofi draws them the same size).
-  Previews are 270x360 cards cut from the middle of each picture, cached in
-  `~/.cache/wallpaper-cards` (Super+W, `rofi-wallpaper.sh`; was
-  Super+Shift+W until 2026-12-02). Rofi cannot fade a picture, so the
-  neighbours are smaller, not faded.
+- A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/` as a
+  carousel (2026-12-06; was a 4-column grid): one big, sharp, screen-shaped
+  preview of the picture you are on (rofi's `icon-current-entry`), and
+  under it a row of small dots, one per picture, the current one in the
+  accent colour. Left/Right or the mouse wheel slide to the next picture;
+  it wraps around. Typing filters by name. Previews are 1280x720 copies
+  cached in `~/.cache/wallpaper-previews` (Super+W, `rofi-wallpaper.sh`;
+  was Super+Shift+W until 2026-12-02). Side cards were tried and rejected
+  the same day: they pulled the eye from the middle and were too narrow to
+  show the wallpaper.
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
 
@@ -636,10 +638,10 @@ at the result.
 
 - At login the wallpaper shows (Mango runs `~/.local/bin/wallpaper`). If not,
   run `wallpaper` in a terminal and read its message.
-- Super+W: the carousel opens quickly (cards come from the cache; the
-  first opening after this change makes them, a second or two), the middle
-  card is bigger than its neighbours (needs rofi 2.1+: check `rofi -v`),
-  Left/Right slide the row, lists only the active
+- Super+W: the carousel opens quickly (previews come from the cache; the
+  first opening after this change makes them, a few seconds), the big
+  preview is sharp and fills its space, the dots follow Left/Right, lists
+  only the active
   theme's folder, the current wallpaper is preselected, and picking one
   changes it without the screen flashing black (the new swaybg starts before
   the old one stops).
@@ -1768,28 +1770,32 @@ live, and what is left.
   wallpaper picker as a carousel "like all the fancy ones", and a little
   glass on rofi, Luciole and Vesktop to match the bars and SwayNC ("no
   heavy blur ... just what we've been doing so far").
-  Picker: one row of 7 cards (`columns: 7; lines: 1; flow: vertical` with
-  rofi's continuous scrolling, which in rofi 2.x keeps the selection in the
-  middle; `cycle: true` wraps). Bigger middle card: each card has a 30px
-  invisible border that shrinks its picture; the selected card's border is
-  2px accent. Only borders are re-read when a row's state changes (rofi's
-  `widget_set_state`), and rofi 2.1+ fits a picture into its box
-  (`icon_draw`), so the neighbours draw smaller there. Cards are tall
-  (270x360) because rofi loads a preview no wider than its height: wide
-  cards would be up-scaled and blurry. At the very first and last pictures
-  the row stops scrolling, so the selection sits off-centre (rofi clamps).
+  Picker, first try: one row of 7 tall cards, neighbours shrunk. David
+  (previews): side cards too visible, not enough focus on the middle, and
+  the narrow cards barely showed the wallpaper. Rejected.
+  Picker, final: a big 964x542 preview + dots. rofi loads a picture no
+  wider than the height its box asks for (`rofi_icon_fetcher_query`,
+  `icon_get_desired_height`), which is why wide cards come out small or
+  blurry. The preview asks for 964px (`size`), and `expand: true` in a
+  fixed-height window (684px) gives it only the space left over, so the
+  picture is loaded at full width and fills its box exactly, on rofi 2.0
+  (draws at size) and 2.1 (fits to the box). Dots: `columns` = number of
+  pictures (max 30), centred with side padding the script works out;
+  `element-icon`/`element-text` disabled, so rofi loads only the one big
+  picture per move.
   Glass: rofi colours `background` FA→D9, `background-alt` solid→E0;
   Luciole `background_opacity` 1.0→0.9; Vesktop base layers + legacy
   backgrounds D9, `html`/`body`/`#app-mount` transparent.
   Tests: theme 827 passed (glass values land in the generated files,
-  Vesktop menus stay solid, Luciole 0.9), scripts 333 passed (carousel
-  settings, 270x360 card made and re-made); shellcheck clean on the picker.
+  Vesktop menus stay solid, Luciole 0.9), scripts 334 passed (big preview,
+  one dot per picture, 1280x720 preview made and re-made); shellcheck
+  clean on the picker.
   The suite's own shellcheck step failed here only on 4 old warnings in
-  tests/scripts-test.sh (lines not touched; cloud has shellcheck 0.9). Previews rendered with
-  rofi 1.7.5 under Xvfb (the only rofi available in the cloud); it neither
-  centres nor shrinks, so the preview fed it the 7 cards around the
-  selection and padded the neighbours to the size rofi 2.1 would draw.
-  Not checked: rofi 2.x on the PC (centring, the shrink, crispness), Luciole
+  tests/scripts-test.sh (lines not touched; cloud has shellcheck 0.9).
+  Previews: the real picker script run with rofi 1.7.5 under Xvfb (the
+  only rofi available in the cloud); only its dot paging differs from rofi
+  2.x, so the render used page scrolling.
+  Not checked: rofi 2.x on the PC (preview size and sharpness), Luciole
   and Vesktop transparency (not renderable here; Vesktop's layering may
   stack two 85% layers and look almost solid, tune the D9s), Material You
   (no matugen here; same templates).

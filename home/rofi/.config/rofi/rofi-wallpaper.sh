@@ -24,13 +24,13 @@ row=0
 for i in "${!files[@]}"; do
     [[ ${files[i]} == "$current" ]] && row=$i
 done
-# Small previews, so rofi does not load every full-size picture (a 3000px
-# picture takes it a while). Each is a 270x360 card cut from the middle of the
-# picture (tall cards: see the look below for why), made once with ffmpeg into
-# ~/.cache/wallpaper-cards, and made again when the picture is newer than its
-# card. All missing ones are made at the same time. If ffmpeg is missing or
-# fails, the picture itself is the preview.
-thumbs="$HOME/.cache/wallpaper-cards"
+# Previews, so rofi does not load every full-size picture (a 3000px picture
+# takes it a while). Each is a 1280x720 copy (the screen's shape, cut to fill
+# it like swaybg does), made once with ffmpeg into ~/.cache/wallpaper-previews,
+# and made again when the picture is newer than its preview. All missing ones
+# are made at the same time. If ffmpeg is missing or fails, the picture
+# itself is the preview.
+thumbs="$HOME/.cache/wallpaper-previews"
 mkdir -p "$thumbs"
 thumb_of() {   # one preview per picture path: slashes become %
     local path=${1#"$HOME"/}
@@ -41,8 +41,8 @@ if command -v ffmpeg >/dev/null; then
         thumb=$(thumb_of "$file")
         [[ -s $thumb && ! $file -nt $thumb ]] && continue
         ffmpeg -v error -y -i "$file" \
-            -vf "scale=270:360:force_original_aspect_ratio=increase,crop=270:360" \
-            -frames:v 1 -q:v 3 "$thumb" </dev/null >/dev/null 2>&1 || rm -f "$thumb" &
+            -vf "scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720" \
+            -frames:v 1 -q:v 4 "$thumb" </dev/null >/dev/null 2>&1 || rm -f "$thumb" &
     done
     wait
 fi
@@ -58,49 +58,46 @@ rows() {
     done
 }
 
-# The look: a carousel, on the same light glass panel as the other menus
-# (config.rasi, colors.rasi):
+# The look: a carousel that keeps all the attention on one picture, on the
+# same light glass panel as the other menus (config.rasi, colors.rasi):
 #   - a title on the left ("Wallpapers · material-you") and how many pictures
-#     match on the right, in the search field;
-#   - one row of 7 tall cards. The one you are on stays in the middle and the
-#     row slides past it (columns, 1 line, filled top to bottom, so rofi's
-#     "continuous" scrolling keeps the selection centred); Left/Right move,
-#     and it wraps from the last picture to the first;
-#   - the one you are on has an accent frame, a faint accent card and its
-#     name under it; the others have no frame and no name;
-#   - the others are drawn smaller: each card's border is a thick invisible
-#     frame (30px) that shrinks the picture, and on the selected card it is
-#     a thin accent one (2px). rofi only re-reads borders when a row is
-#     selected, which is why the trick uses the border and not padding.
-#     This needs rofi 2.1 or newer, which fits a picture into its box; older
-#     rofi draws every card the same size (still a working carousel).
-#     Cards are tall because rofi loads a preview no wider than its height:
-#     a wide card would be drawn from a smaller picture and look blurry.
-#   - rofi cannot fade a picture, so the neighbours are smaller, not faded.
-carousel='
-window { width: 1780px; padding: 16px; }
-mainbox { padding: 0px; spacing: 16px; children: [ "inputbar", "listview" ]; }
+#     match on the right, in the search field (typing filters by name);
+#   - one big preview of the picture you are on, in the screen's shape
+#     (rofi's icon-current-entry);
+#   - under it a row of small dots, one per picture: the one you are on is
+#     the accent colour, the rest are faint. Left/Right (or the mouse wheel)
+#     slide to the next picture, and it wraps from the last to the first.
+# Why one big picture and dots, not side cards: side cards took the
+# attention away from the middle and were too narrow to show the wallpaper
+# (David, 2026-12-06). And rofi can only draw a picture sharp if it loads it
+# at the height its box asks for, so the preview asks for 964px (its width)
+# and then gets only the space left in a fixed-height window (expand: true):
+# the 964x542 picture fills it exactly, sharp, on rofi 2.0 and 2.1.
+n=${#files[@]}
+(( n > 30 )) && n=30
+dots_pad=$(( (964 - n * 22 - (n - 1) * 8) / 2 ))
+(( dots_pad < 0 )) && dots_pad=0
+carousel="
+window { width: 1000px; height: 684px; padding: 16px; }
+mainbox { padding: 0px; spacing: 14px; children: [ \"inputbar\", \"icon-current-entry\", \"listview\" ]; }
 inputbar {
     spacing: 12px;
-    children: [ "prompt", "entry", "num-filtered-rows", "textbox-of", "num-rows" ];
+    children: [ \"prompt\", \"entry\", \"num-filtered-rows\", \"textbox-of\", \"num-rows\" ];
 }
-prompt { text-color: @accent; font: "FiraMono Nerd Font Bold 13"; background-color: transparent; }
-entry { padding: 0px; placeholder: "type to filter"; }
+prompt { text-color: @accent; font: \"FiraMono Nerd Font Bold 13\"; background-color: transparent; }
+entry { padding: 0px; placeholder: \"type to filter\"; }
 num-filtered-rows, num-rows { text-color: @foreground; background-color: transparent; }
-textbox-of { expand: false; str: "/"; text-color: @border-color; background-color: transparent; }
+textbox-of { expand: false; str: \"/\"; text-color: @border-color; background-color: transparent; }
+icon-current-entry { size: 964px; expand: true; horizontal-align: 0.5; vertical-align: 0.5; background-color: transparent; }
 listview {
-    columns: 7; lines: 1; flow: vertical; fixed-columns: true; fixed-height: true;
-    cycle: true; spacing: 8px; padding: 0px; scrollbar: false;
+    columns: $n; lines: 1; flow: vertical; fixed-columns: true; fixed-height: true;
+    cycle: true; spacing: 8px; padding: 2px ${dots_pad}px; scrollbar: false; expand: false;
 }
-element {
-    orientation: vertical; padding: 6px; spacing: 6px;
-    border: 30px solid; border-radius: 12px; border-color: transparent;
-}
-element normal.normal, element alternate.normal { background-color: transparent; text-color: transparent; }
-element selected.normal { border: 2px solid; background-color: @accent-soft; border-color: @accent; text-color: @accent; }
-element-icon { size: 300px; horizontal-align: 0.5; vertical-align: 0.5; }
-element-text { horizontal-align: 0.5; }
-'
+element { padding: 4px; border-radius: 4px; background-color: @background-alt; }
+element normal.normal, element alternate.normal { background-color: @background-alt; }
+element selected.normal { background-color: @accent; }
+element-icon, element-text { enabled: false; }
+"
 
 chosen=$(rows | rofi -dmenu -i -show-icons -format i \
     -p "Wallpapers · $theme" -scroll-method 1 \
