@@ -514,8 +514,14 @@ ANSWERS=("0")
 THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
 check "picker: rofi not asked for previews, by number, current preselected" \
     logged "rofi -dmenu -i -show-icons -format i -p Wallpapers · gruvbox -scroll-method 1 -selected-row 1"
-check "picker: grid not 4 columns filled left to right" grep -q "columns: 4; lines: 2; flow: horizontal" "$rofi_dir/rofi-wallpaper.sh"
-check "picker: no scrollbar to show where you are" grep -q "scrollbar: true" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: no big preview of the picture you are on" \
+    grep -q 'children: \[ \\"inputbar\\", \\"icon-current-entry\\", \\"listview\\" \]' "$rofi_dir/rofi-wallpaper.sh"
+check "picker: big preview not loaded at its full width (would be blurry)" \
+    grep -q "icon-current-entry { size: 964px; expand: true;" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: dots row does not wrap around" grep -q "cycle: true" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: dots row shows pictures or names (should be plain dots)" \
+    grep -q "element-icon, element-text { enabled: false; }" "$rofi_dir/rofi-wallpaper.sh"
+check "picker: not one dot per picture" grep -qa "columns: 2; lines: 1" "$log"
 # (rofi's separators \0 and \x1f shown as | and ^ to compare them)
 check "picker: rows are not readable name + preview" grep -qxF "a|icon^$walls/gruvbox/a.jpg" <(tr '\0\037' '|^' <"$log.stdin")
 check "picker: listed another theme's picture" not grep -qa "c.png" "$log.stdin"
@@ -528,8 +534,12 @@ if command -v ffmpeg >/dev/null; then
     ffmpeg -v error -f lavfi -i color=c=red:s=1600x900 -frames:v 1 "$walls/gruvbox/big.png" </dev/null
     ANSWERS=("")
     THEME=gruvbox wp_run "$wphome" "$rofi_dir/rofi-wallpaper.sh"
-    thumb="$wphome/.cache/wallpaper-thumbs/Pictures%Wallpapers%gruvbox%big.png.jpg"
+    thumb="$wphome/.cache/wallpaper-previews/Pictures%Wallpapers%gruvbox%big.png.jpg"
     check "picker: no cached preview made" test -s "$thumb"
+    if command -v ffprobe >/dev/null; then
+        check "picker: preview is not 1280x720" \
+            test "$(ffprobe -v error -show_entries stream=width,height -of csv=p=0 "$thumb")" = "1280,720"
+    fi
     check "picker: rofi not shown the preview" grep -qaF "big|icon^$thumb" <(tr '\0\037' '|^' <"$log.stdin")
     touch -d '2000-01-01' "$thumb"
     old=$(stat -c %Y "$thumb")
