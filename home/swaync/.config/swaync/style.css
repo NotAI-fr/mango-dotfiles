@@ -31,8 +31,12 @@ blankwindow,
 
 /* ---------- The panel ---------- */
 
+/* Glass, like the floating and notch bars: the panel is see-through and the
+ * cards on it (buttons, sliders, notifications) are a bit more solid so text
+ * stays readable over any window. Mango has no blur (blur=0), so this is
+ * plain transparency; raise the numbers to make it more solid. */
 .control-center {
-  background: @surface;
+  background: alpha(@surface, 0.6);
   color: @on_surface;
   border: 1px solid @outline_variant;
   border-radius: 10px;
@@ -64,7 +68,7 @@ blankwindow,
 }
 
 .widget-buttons-grid flowboxchild > button {
-  background: @surface_container;
+  background: alpha(@surface_container, 0.75);
   color: @on_surface;
   border: 1px solid @outline_variant;
   border-radius: 6px;
@@ -88,7 +92,7 @@ blankwindow,
 
 .widget-volume,
 .widget-slider {
-  background: @surface_container;
+  background: alpha(@surface_container, 0.75);
   color: @on_surface;
   border-radius: 10px;
   padding: 6px 12px;
@@ -144,7 +148,7 @@ blankwindow,
 
 .widget-mpris .widget-mpris-player {
   margin: 4px 0;
-  background: @surface_container;
+  background: alpha(@surface_container, 0.75);
   border-radius: 10px;
   box-shadow: none;
 }
@@ -212,7 +216,7 @@ blankwindow,
 }
 
 .widget-title > button {
-  background: @surface_container;
+  background: alpha(@surface_container, 0.75);
   color: @on_surface_variant;
   border: 1px solid @outline_variant;
   border-radius: 6px;
@@ -242,7 +246,7 @@ blankwindow,
 }
 
 .notification-row .notification-background .notification {
-  background: @surface_container_low;
+  background: alpha(@surface_container_low, 0.8);
   color: @on_surface;
   border: 1px solid @outline_variant;
   border-radius: 10px;
@@ -250,7 +254,7 @@ blankwindow,
 }
 
 .floating-notifications .notification-row .notification-background .notification {
-  background: @surface;
+  background: @surface; /* pop-ups over windows stay solid */
 }
 
 .notification-row .notification-background .notification.critical {
@@ -353,7 +357,7 @@ blankwindow,
 }
 
 .notification-group.collapsed .notification-row .notification {
-  background-color: @surface_container_low;
+  background-color: alpha(@surface_container_low, 0.8);
 }
 
 .notification-group.collapsed:hover .notification-row:not(:only-child) .notification {
