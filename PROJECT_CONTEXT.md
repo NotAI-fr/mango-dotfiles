@@ -55,10 +55,11 @@ These are agreed. Don't reopen them without new evidence.
   stow, and does the few one-off setup steps listed in section 6 item 3
   (first theme, GTK settings, services, shell). `./install.sh --dry-run` shows
   everything it would do and changes nothing. Safe to run again.
-- **AUR helper: paru** (installed as `paru-bin`, the ready-made build). It
-  shows each AUR package's build file before building, and it is the most
-  common helper. The `-bin` version avoids a long Rust compile on the
-  ThinkPad.
+- **AUR helper: paru** (installed as `paru-bin`, the ready-made build), the
+  most common helper. The `-bin` version avoids a long Rust compile on the
+  ThinkPad. Its build-file (PKGBUILD) review is **off** (David, 2026-12-06:
+  "turn it off permanently"): `home/paru/.config/paru/paru.conf` sets
+  `SkipReview`, so `paru -Syu` no longer opens diffs in a pager.
 - **Login screen: ly** (David's choice, 2026-12-03; until then there was
   none). ly runs on the second text screen (`ly@tty2.service`, with
   `getty@tty2` switched off as ly's own instructions say) and starts the
@@ -1649,6 +1650,22 @@ live, and what is left.
   (`script`) with a missing pager starts no pager and still lists the
   commit (it failed before the fix). Verified live by David: not yet.
 
+- **2026-12-06:** paru's build-file review turned off (David: "turn it off
+  permanently", after `paru -Syu` kept showing PKGBUILD diffs in `less`).
+  New stow package `home/paru/` links `~/.config/paru/paru.conf` with
+  `SkipReview` under `[options]`, plus paru's four defaults from
+  `/etc/paru.conf` (PgpFetch, Devel, Provides, DevelSuffixes) so nothing
+  else changes on paru versions that read only one file. Trade-off: AUR
+  recipes, written by other users, are no longer shown before building;
+  delete the `SkipReview` line to get the review back. On a brand-new
+  install the AUR step (3) runs before stow (4), so that first build still
+  shows the review; `install.sh` now says so. Tests: install 105 (two new:
+  paru.conf is linked and has `SkipReview`), dots 71, scripts 280, theme
+  785. Not checked: a real `paru -Syu` on the PC, and whether a
+  `~/.config/paru/paru.conf` already existed there (if one did, `dots pull`
+  will report it in the way instead of linking).
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1683,6 +1700,7 @@ stay out of the repo.
 | `home/kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
 | `home/starship/` | `~/.config/starship.toml` | Shell prompt | old `dotfiles` repo |
 | `home/ox/` | `~/.oxrc`, `~/.config/ox/` | Ox editor settings and its git plug-in | old `dotfiles` repo |
+| `home/paru/` | `~/.config/paru/paru.conf` | AUR helper settings: paru's defaults plus `SkipReview` (no PKGBUILD diff review) | new 2026-12-06 |
 | `home/rmpc/` | `~/.config/rmpc/config.ron` | Music player settings. Its theme file (layout plus colours) is a template, see below | old `dotfiles` repo |
 | `home/mpd/` | `~/.config/mpd/mpd.conf` | Music server that rmpc talks to (reads `~/Music`) | old `dotfiles` repo |
 | `home/mpv/` | `~/.config/mpv/` | Video player with the ModernZ controls | old `dotfiles` repo |
