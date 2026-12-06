@@ -126,9 +126,9 @@ fi
 # ---------------------------------------------------------------------------
 step "2/7 AUR helper (paru)"
 
-# paru, because it shows each AUR package's build file before building it
-# (an AUR package is a recipe written by another user, so it is worth a look)
-# and it is the most widely used helper. paru-bin is the ready-made version:
+# paru, because it is the most widely used helper. Its settings are in
+# home/paru/ (stowed in step 4): they skip the build-file (PKGBUILD) review
+# David found noisy, so from then on AUR builds don't stop to show diffs. paru-bin is the ready-made version:
 # no 15-minute compile on the ThinkPad.
 if command -v paru >/dev/null; then
     info "paru is already installed."
@@ -174,7 +174,7 @@ if ((${#to_build[@]} == 0)); then
 else
     info "These will be downloaded and built on this computer:"
     printf '      %s\n' "${to_build[@]}"
-    info "paru shows each build file (PKGBUILD) first: read or press q, then confirm."
+    info "On a first install paru may show each build file (PKGBUILD) first: read or press q, then confirm."
     if $dry_run; then
         run paru -S --needed "${to_build[@]}"
     else
