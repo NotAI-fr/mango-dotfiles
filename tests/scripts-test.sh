@@ -750,7 +750,9 @@ PATH="$lk/bin:$PATH" XDG_RUNTIME_DIR="$lk/run" bash "$repo/home/hypr/.config/hyp
 check "lock: does nothing when already locked" not test -s "$lk/run/log"
 hl="$repo/home/hypr/.config/hypr/hyprlock.conf"
 check "hyprlock: no text shadows (full-screen blur each)" not grep -q shadow_passes "$hl"
-check "hyprlock: no polling label for media" not grep -qE 'cmd\[update:[1-9][0-9]{0,3}\]' "$hl"
+check "hyprlock: lock screen never asks the player on a timer" not grep -qE 'cmd\[.*playerctl' "$hl"
+check "hyprlock: media labels re-read their files (heals dropped nudges)" test "$(grep -c 'cmd\[update:1000:1\] cat .*lock-media' "$hl")" -eq 2
+check "lock: no half-written files left" not test -e "$lk/run/lock-media/.track"
 check "every lock goes through lock.sh" not grep -rqE '(spawn,|action" : "|= )hyprlock' "$repo/home/mango" "$repo/home/wlogout" "$repo/home/hypr/.config/hypr/hypridle.conf"
 
 echo "$passes passed, $failures failed"

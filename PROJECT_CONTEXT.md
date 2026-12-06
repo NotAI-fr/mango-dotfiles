@@ -289,9 +289,10 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
   Every lock goes through `hypr/scripts/lock.sh`: it starts hyprlock and a
   `playerctl --follow` watcher (same idea as Waybar's music.sh), which
   rewrites two tiny files in $XDG_RUNTIME_DIR/lock-media only when the music
-  changes and sends hyprlock SIGUSR2 to re-read them (labels use
-  `cmd[update:0:1]`: no timer). No polling on the lock screen except the
-  hourly weather.
+  changes and sends hyprlock SIGUSR2 to re-read them. The labels also
+  re-read the files once a second (`cmd[update:1000:1] cat ...`), because
+  hyprlock drops a nudge that arrives mid-redraw. The player itself is
+  never asked on a timer.
   Music and volume keys work while locked (`bindl` in keybinds.conf).
   The weather icon is a Nerd Font icon chosen from wttr.in's condition
   words (wttr's own icons are emoji).
@@ -2101,4 +2102,18 @@ live yet**; it is what the script does and what each app is expected to do.
   gnome-keyring-daemon; after a reboot Helium, Vesktop and Proton Pass are
   still logged in. If KWallet ever pops up asking to create a wallet, say
   so: it can be switched off in `~/.config/kwalletrc`.
+  Verified live by David: not yet.
+
+- **2026-12-06 (reliability):** David: lock-screen media "often gets hung
+  up", title and button out of sync. Cause, from hyprlock's Label.cpp: a
+  label skips any update that arrives while its previous one is still
+  being drawn ("resource still pending"), and one song change makes
+  playerctl print several lines, so several nudges arrive together; the
+  later ones were dropped, and the title and button labels dropped
+  different ones. Also the files were overwritten in place, so a label
+  could read one half-written. Fix: labels re-read their files once a
+  second (a `cat`, no player call) so a dropped nudge heals within a
+  second; files written to a temp name and renamed. Tests: scripts 329.
+  Not checked: on the PC. If it is still unreliable, fallback is title
+  only, no buttons (media keys still work while locked).
   Verified live by David: not yet.
