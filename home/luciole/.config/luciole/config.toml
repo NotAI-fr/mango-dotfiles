@@ -35,8 +35,11 @@ show_network = true
 show_recent = true
 
 # Dark palette from colors.toml, compact chrome and fewer motion effects.
+# Light glass like rofi and SwayNC: the window background is 90% solid, so the
+# desktop shows through a little; menus and dialogs stay solid (Luciole keeps
+# them opaque). 1.0 = fully solid.
 color_scheme = "dark"
-background_opacity = 1.0
+background_opacity = 0.9
 compact_menus = true
 reduce_animations = true
 
