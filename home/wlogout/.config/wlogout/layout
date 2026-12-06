@@ -1,6 +1,6 @@
 {
     "label" : "lock",
-    "action" : "hyprlock",
+    "action" : "sh -c '$HOME/.config/hypr/scripts/lock.sh'",
     "text" : "Lock",
     "keybind" : "l"
 }
