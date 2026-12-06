@@ -14,13 +14,15 @@
   "exclusive": true,
 
   // Everything sits in the middle group, which style.css draws as the pill:
-  // the essentials only. Weather, bluetooth and temperature are left out
-  // to keep it small (they are on the minimal, floating and islands bars).
+  // the essentials plus the weather (David, 2026-12-06). Bluetooth and
+  // temperature are left out to keep it small (they are on the minimal,
+  // floating and islands bars).
   "modules-left": [],
   "modules-center": [
     "mango/workspaces",
     "custom/music",
     "clock",
+    "custom/weather",
     "wireplumber",
     "tray",
     "custom/notification",
