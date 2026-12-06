@@ -8,17 +8,11 @@
 .theme-dark {
     color-scheme: dark;
 
-    /* Discord's current surface layers. The big ones (D9 = 85%) are light
-     * glass, like rofi and SwayNC: a little see-through, so the wallpaper or
-     * the window behind shows faintly. Where Discord stacks two of them the
-     * spot is more solid, which keeps chat text readable. Menus, pop-ups
-     * and cards stay solid. Needs Vencord's "Enable window transparency"
-     * switched on once (Vencord settings, then restart Vesktop); without it
-     * Discord's own grey shows through instead of the desktop. */
-    --background-base-lowest: {{colors.surface_container_lowest.default.hex}}D9;
-    --background-base-lower: {{colors.surface.default.hex}}D9;
-    --background-base-low: {{colors.surface_container_low.default.hex}}D9;
-    --background-base: {{colors.surface.default.hex}}D9;
+    /* Discord's current surface layers. */
+    --background-base-lowest: {{colors.surface_container_lowest.default.hex}};
+    --background-base-lower: {{colors.surface.default.hex}};
+    --background-base-low: {{colors.surface_container_low.default.hex}};
+    --background-base: {{colors.surface.default.hex}};
     --background-base-high: {{colors.surface_container.default.hex}};
     --background-surface-high: {{colors.surface_container.default.hex}};
     --background-surface-higher: {{colors.surface_container_high.default.hex}};
@@ -39,10 +33,10 @@
     --background-feedback-warning: {{colors.surface_container_highest.default.hex}};
 
     /* Copy active Vesktop layout to app panels that still use legacy aliases. */
-    --background-primary: {{colors.surface.default.hex}}D9;
-    --background-secondary: {{colors.surface_container_low.default.hex}}D9;
-    --background-secondary-alt: {{colors.surface_container.default.hex}}D9;
-    --background-tertiary: {{colors.surface_container_lowest.default.hex}}D9;
+    --background-primary: {{colors.surface.default.hex}};
+    --background-secondary: {{colors.surface_container_low.default.hex}};
+    --background-secondary-alt: {{colors.surface_container.default.hex}};
+    --background-tertiary: {{colors.surface_container_lowest.default.hex}};
     --background-floating: {{colors.surface_container.default.hex}};
     --channeltextarea-background: {{colors.surface_container_low.default.hex}};
     --input-background-default: {{colors.surface_container.default.hex}};
@@ -168,15 +162,9 @@
     --background-message-hover: {{colors.primary.default.hex}}0D;
 }
 
-/* The window itself is clear; the layers above carry the tint. */
-html,
-body {
-    background: transparent;
-}
-
 #app-mount {
     color: var(--text-default);
-    background-color: transparent;
+    background-color: var(--background-base-lower);
 }
 
 a[href] {
