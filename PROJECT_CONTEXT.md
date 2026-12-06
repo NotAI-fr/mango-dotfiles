@@ -309,8 +309,8 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 - Light glass (2026-12-06, David: "just a lil" glass so the PC looks
   consistent, no blur, no glassy mess): rofi (every menu) 85% solid with
   an 88% search field; Luciole `background_opacity = 0.9` (its menus and
-  dialogs stay solid); Vesktop's big background layers 85% (menus, pop-ups
-  and cards solid; needs Vencord's "Enable window transparency" on once).
+  dialogs stay solid). Vesktop stays solid: its glass was tried and
+  dropped the same day (no visible change for David, slower to load).
   Same idea as SwayNC (72% panel, 88-90% cards) and the glass bars. Plain
   see-through only: Mango keeps blur=0 (the CPU is weak).
 - Accent: every theme has one `primary` colour that marks the focused window,
@@ -1799,6 +1799,13 @@ live, and what is left.
   and Vesktop transparency (not renderable here; Vesktop's layering may
   stack two 85% layers and look almost solid, tune the D9s), Material You
   (no matugen here; same templates).
+  Verified live by David: not yet.
+
+- **2026-12-06 (Vesktop glass dropped):** David switched on Vencord's
+  window transparency and restarted Vesktop: no visible glass, slower to
+  load, theme maybe slightly worse. Vesktop's theme is back to the solid
+  version from before PR 39, and he switches the transparency setting off
+  again. Tests: theme suite passes (Vesktop base layer solid).
   Verified live by David: not yet.
 
 ## 9. Where things live

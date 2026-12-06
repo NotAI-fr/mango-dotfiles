@@ -107,12 +107,12 @@ home="$work/home-monochrome"
 check "mango focus colour is wrong" grep -qx 'focus_color=0xFFFFFFff' "$home/.config/mango/config.d/colors.conf"
 check "waybar primary is wrong" grep -qx '@define-color primary #FFFFFF;' "$home/.config/waybar/colors.css"
 check "hyprlock accent is wrong" grep -qxF "\$accent = rgb(FFFFFF)" "$home/.config/hypr/colors.conf"
-# Light glass (2026-12-06): rofi's panel and search field, and Vesktop's big
-# layers, are a little see-through; Vesktop's menus stay solid.
+# Light glass (2026-12-06): rofi's panel and search field are a little
+# see-through. Vesktop stays solid (glass there showed no change for David and
+# made it slower to load).
 check "rofi panel is not 85% see-through glass" grep -qE '^ *background: +#1C1C1CD9;' "$home/.config/rofi/colors.rasi"
 check "rofi search field is not 88% glass" grep -qE '^ *background-alt: +#2E2E2EE0;' "$home/.config/rofi/colors.rasi"
-check "vesktop base layer is not glass" grep -qE -- '--background-base-lower: #[0-9A-F]{6}D9;' "$home/.config/vesktop/themes/mango.theme.css"
-check "vesktop menus are not solid" grep -qE -- '--background-floating: #[0-9A-F]{6};' "$home/.config/vesktop/themes/mango.theme.css"
+check "vesktop base layer is not solid" grep -qE -- '--background-base-lower: #[0-9A-F]{6};' "$home/.config/vesktop/themes/mango.theme.css"
 check "luciole is not light glass (0.9)" grep -qx 'background_opacity = 0.9' "$repo/home/luciole/.config/luciole/config.toml"
 check "qt6ct line does not have 21 colours" same "$(grep '^active_colors=' "$home/.config/qt6ct/colors/theme.conf" | tr ',' '\n' | grep -c '#ff[0-9A-F]\{6\}')" 21
 
