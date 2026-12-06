@@ -168,8 +168,16 @@ These are agreed. Don't reopen them without new evidence.
 
 ### Wallpaper picker
 
-- A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/`, as a grid
-  of previews (Super+W, `rofi-wallpaper.sh`; was Super+Shift+W until 2026-12-02).
+- A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/` as a
+  carousel (2026-12-06; was a 4-column grid): one big, sharp, screen-shaped
+  preview of the picture you are on (rofi's `icon-current-entry`), and
+  under it a row of small dots, one per picture, the current one in the
+  accent colour. Left/Right or the mouse wheel slide to the next picture;
+  it wraps around. Typing filters by name. Previews are 1280x720 copies
+  cached in `~/.cache/wallpaper-previews` (Super+W, `rofi-wallpaper.sh`;
+  was Super+Shift+W until 2026-12-02). Side cards were tried and rejected
+  the same day: they pulled the eye from the middle and were too narrow to
+  show the wallpaper.
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
 
@@ -298,6 +306,13 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
   The weather icon is a Nerd Font icon chosen from wttr.in's condition
   words (wttr's own icons are emoji).
   Reason: on a blurred white web page the white text vanished.
+- Light glass (2026-12-06, David: "just a lil" glass so the PC looks
+  consistent, no blur, no glassy mess): rofi (every menu) 85% solid with
+  an 88% search field; Luciole `background_opacity = 0.9` (its menus and
+  dialogs stay solid); Vesktop's big background layers 85% (menus, pop-ups
+  and cards solid; needs Vencord's "Enable window transparency" on once).
+  Same idea as SwayNC (72% panel, 88-90% cards) and the glass bars. Plain
+  see-through only: Mango keeps blur=0 (the CPU is weak).
 - Accent: every theme has one `primary` colour that marks the focused window,
   the selected row and active buttons. Monochrome's accent is bright white
   against softer grey text.
@@ -623,8 +638,10 @@ at the result.
 
 - At login the wallpaper shows (Mango runs `~/.local/bin/wallpaper`). If not,
   run `wallpaper` in a terminal and read its message.
-- Super+W: the grid of previews opens quickly (rofi loads the pictures
-  itself; large PNGs may pop in a moment later), lists only the active
+- Super+W: the carousel opens quickly (previews come from the cache; the
+  first opening after this change makes them, a few seconds), the big
+  preview is sharp and fills its space, the dots follow Left/Right, lists
+  only the active
   theme's folder, the current wallpaper is preselected, and picking one
   changes it without the screen flashing black (the new swaybg starts before
   the old one stops).
@@ -1747,6 +1764,41 @@ live, and what is left.
   passes (the module is placed and defined; workspaces still first).
   Not checked: how the wider pill looks on the PC, and the "|" line
   before the weather.
+  Verified live by David: not yet.
+
+- **2026-12-06 (carousel picker + light glass):** David wanted the
+  wallpaper picker as a carousel "like all the fancy ones", and a little
+  glass on rofi, Luciole and Vesktop to match the bars and SwayNC ("no
+  heavy blur ... just what we've been doing so far").
+  Picker, first try: one row of 7 tall cards, neighbours shrunk. David
+  (previews): side cards too visible, not enough focus on the middle, and
+  the narrow cards barely showed the wallpaper. Rejected.
+  Picker, final: a big 964x542 preview + dots. rofi loads a picture no
+  wider than the height its box asks for (`rofi_icon_fetcher_query`,
+  `icon_get_desired_height`), which is why wide cards come out small or
+  blurry. The preview asks for 964px (`size`), and `expand: true` in a
+  fixed-height window (684px) gives it only the space left over, so the
+  picture is loaded at full width and fills its box exactly, on rofi 2.0
+  (draws at size) and 2.1 (fits to the box). Dots: `columns` = number of
+  pictures (max 30), centred with side padding the script works out;
+  `element-icon`/`element-text` disabled, so rofi loads only the one big
+  picture per move.
+  Glass: rofi colours `background` FA→D9, `background-alt` solid→E0;
+  Luciole `background_opacity` 1.0→0.9; Vesktop base layers + legacy
+  backgrounds D9, `html`/`body`/`#app-mount` transparent.
+  Tests: theme 827 passed (glass values land in the generated files,
+  Vesktop menus stay solid, Luciole 0.9), scripts 334 passed (big preview,
+  one dot per picture, 1280x720 preview made and re-made); shellcheck
+  clean on the picker.
+  The suite's own shellcheck step failed here only on 4 old warnings in
+  tests/scripts-test.sh (lines not touched; cloud has shellcheck 0.9).
+  Previews: the real picker script run with rofi 1.7.5 under Xvfb (the
+  only rofi available in the cloud); only its dot paging differs from rofi
+  2.x, so the render used page scrolling.
+  Not checked: rofi 2.x on the PC (preview size and sharpness), Luciole
+  and Vesktop transparency (not renderable here; Vesktop's layering may
+  stack two 85% layers and look almost solid, tune the D9s), Material You
+  (no matugen here; same templates).
   Verified live by David: not yet.
 
 ## 9. Where things live
