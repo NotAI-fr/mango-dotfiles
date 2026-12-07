@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2088  # folder-sync tests pass a literal ~, as typed
 # Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
-# night light, caffeine, VPN, folder sync, bar layout, wallpaper, theme menu) and
+# night light, caffeine, VPN, mic mute, folder sync, bar layout, wallpaper, theme menu) and
 # the files that call them.
 # Run from anywhere:  bash tests/scripts-test.sh
 #
@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -620,7 +620,7 @@ swaync_config="$repo/home/swaync/.config/swaync/config.json"
 if command -v jq >/dev/null; then
     check "SwayNC config.json is not valid JSON" jq -e . "$swaync_config" >/dev/null
     check "SwayNC panel has its widgets in order" eval "jq -e '.widgets == [\"buttons-grid\",\"volume\",\"slider\",\"mpris\",\"title\",\"notifications\"]' '$swaync_config' >/dev/null"
-    check "SwayNC has 8 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 8' '$swaync_config' >/dev/null"
+    check "SwayNC has 9 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 9' '$swaync_config' >/dev/null"
 fi
 while read -r path; do
     rel=${path#\$HOME/}
@@ -851,6 +851,86 @@ check "vpn: and connects to just one" test "$(cat "$vp/nm/active")" = NL-FREE-12
 # shellcheck disable=SC2016  # the literal text SwayNC expands
 check "SwayNC: VPN button runs vpn" grep -qF 'vpn toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
 check "no WireGuard file in the repo" not grep -rlq --exclude-dir=.git --exclude=scripts-test.sh '^PrivateKey' "$repo"
+
+# Mic mute. A fake PipeWire (pactl) that keeps inputs in a file, one
+# "NAME yes|no" line each (yes = muted). Its `subscribe` plugs in a new
+# input (earbuds switching to call mode), reports it, and someone switches
+# the laptop mic back on; then it ends, as when PipeWire restarts.
+mm="$work/mic"
+mkdir -p "$mm/bin" "$mm/home" "$mm/run"
+cat >"$mm/bin/pactl" <<'FAKE'
+#!/usr/bin/env bash
+echo "pactl $*" >>"$MM/log"
+case $1 in
+    list)
+        n=0
+        while read -r name mute; do
+            printf 'Source #%d\n\tState: SUSPENDED\n\tName: %s\n\tMute: %s\n\n' $((n++)) "$name" "$mute"
+        done <"$MM/sources" ;;
+    set-source-mute)
+        [[ $3 == 1 ]] && m=yes || m=no
+        awk -v n="$2" -v m="$m" '$1 == n { $2 = m } { print }' "$MM/sources" >"$MM/s2"
+        mv "$MM/s2" "$MM/sources" ;;
+    subscribe)
+        echo "Event 'change' on sink #3"
+        echo "bluez_input.earbuds no" >>"$MM/sources"
+        echo "Event 'new' on source #9"
+        awk '$1 == "alsa_input.laptop" { $2 = "no" } { print }' "$MM/sources" >"$MM/s2"
+        mv "$MM/s2" "$MM/sources"
+        echo "Event 'change' on source #1"
+        [[ -e $MM/turn-off ]] && rm -f "$HOME/.local/state/mic-mute"
+        ;;
+esac
+exit 0
+FAKE
+# shellcheck disable=SC2016  # the fake expands these
+printf '#!/bin/sh\necho "setsid $*" >>"$MM/log"\n' >"$mm/bin/setsid"
+printf '#!/bin/sh\nexit 0\n' >"$mm/bin/notify-send"
+printf '#!/bin/sh\nexit 0\n' >"$mm/bin/sleep"
+chmod +x "$mm/bin/"*
+printf '%s\n' "alsa_input.laptop no" "alsa_output.speakers.monitor no" "alsa_input.jack yes" >"$mm/sources"
+: >"$mm/log"
+mic() { HOME="$mm/home" XDG_RUNTIME_DIR="$mm/run" MM="$mm" PATH="$mm/bin:$PATH" bash "$repo/home/bin/.local/bin/mic-mute" "$@"; }
+muted() { grep -qxF "$1 yes" "$mm/sources"; }
+
+check "mic: off at first" test "$(mic swaync)" = false
+mic toggle true >/dev/null
+check "mic: SwayNC sees true" test "$(mic swaync)" = true
+check "mic: laptop mic muted" muted alsa_input.laptop
+check "mic: jack input stays muted" muted alsa_input.jack
+check "mic: recording monitor left alone" not muted alsa_output.speakers.monitor
+check "mic: only unmuted inputs touched" not grep -q "set-source-mute alsa_input.jack" "$mm/log"
+check "mic: starts the guard" grep -qF "setsid -f $repo/home/bin/.local/bin/mic-mute watch" "$mm/log"
+check "mic: remembered for the next login" test -e "$mm/home/.local/state/mic-mute"
+touch "$mm/turn-off"
+mic watch
+check "mic: guard mutes earbuds plugged in later" muted bluez_input.earbuds
+check "mic: guard mutes a mic switched back on" muted alsa_input.laptop
+check "mic: guard stops when turned off" not test -e "$mm/run/mic-mute.pid"
+rm -f "$mm/turn-off"
+touch "$mm/home/.local/state/mic-mute"
+setsid sleep 30 &
+guard=$!
+echo "$guard" >"$mm/run/mic-mute.pid"
+mic toggle false >/dev/null
+/usr/bin/sleep 0.2
+check "mic: off stops the guard" not kill -0 "$guard" 2>/dev/null
+check "mic: SwayNC sees false" test "$(mic swaync)" = false
+check "mic: everything back on" not grep -q " yes$" "$mm/sources"
+check "mic: forgotten for the next login" not test -e "$mm/home/.local/state/mic-mute"
+: >"$mm/log"
+mic restore
+check "mic: restore does nothing when off" not grep -q . "$mm/log"
+mic toggle >/dev/null
+check "mic: plain toggle turns it on" test "$(mic status)" = on
+: >"$mm/log"
+mic restore
+check "mic: restore restarts the guard" grep -qF "mic-mute watch" "$mm/log"
+check "mic: bad toggle word refused" not mic toggle maybe
+# shellcheck disable=SC2016  # the literal text SwayNC expands
+check "SwayNC: Mic off button runs mic-mute" grep -qF 'mic-mute toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
+# shellcheck disable=SC2016  # the literal text in launch.conf
+check "login restores mic mute" grep -qx 'exec_once=$HOME/.local/bin/mic-mute restore' "$repo/home/mango/.config/mango/config.d/launch.conf"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]
