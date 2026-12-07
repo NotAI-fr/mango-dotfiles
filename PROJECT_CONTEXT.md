@@ -169,15 +169,14 @@ These are agreed. Don't reopen them without new evidence.
 ### Wallpaper picker
 
 - A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/` as a
-  filmstrip (2026-12-07): one big, sharp preview of the picture you are on
-  (rofi's `icon-current-entry`) and under it a strip of 6 small previews
-  with names; the current one has an accent frame and stays in the middle
-  while the strip slides (Left/Right, mouse wheel; wraps around). Typing
-  filters by name. Previews are 964x542 copies cached in
-  `~/.cache/wallpaper-film` (Super+W, `rofi-wallpaper.sh`; was
-  Super+Shift+W until 2026-12-02). Turned down on the way: shrinking side
-  cards (too visible, narrow), one big picture with dots (one wall at a
-  time, flickered), a plain grid (what he had before, boring).
+  strip (2026-12-07): one row of 5 wide, sharp previews with names; the
+  current one has an accent frame and stays in the middle while the row
+  slides (Left/Right, mouse wheel; wraps around). Typing filters by name.
+  Previews are 640x360 copies cached in `~/.cache/wallpaper-strip`
+  (Super+W, `rofi-wallpaper.sh`; was Super+Shift+W until 2026-12-02).
+  Turned down on the way (don't bring back): shrinking side cards, one big
+  picture with dots (one wall at a time, flickered), a plain grid (boring),
+  a big preview over a filmstrip (David: the strip is easier to use).
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
 
@@ -717,10 +716,10 @@ at the result.
 
 - At login the wallpaper shows (Mango runs `~/.local/bin/wallpaper`). If not,
   run `wallpaper` in a terminal and read its message.
-- Super+W: the filmstrip opens quickly (previews come from the cache; the
-  first opening after this change makes them, a few seconds), the big
-  preview and the small ones are sharp, the strip slides with Left/Right
-  and the big preview does not blink badly, lists only the active
+- Super+W: the strip opens quickly (previews come from the cache; the
+  first opening after this change makes them, a few seconds), the
+  previews are sharp with the names right under them, the row slides with
+  Left/Right without flicker, lists only the active
   theme's folder, the current wallpaper is preselected, and picking one
   changes it without the screen flashing black (the new swaybg starts before
   the old one stops).
@@ -1996,25 +1995,23 @@ live, and what is left.
   defaults in Luciole.
   Verified live by David: not yet.
 
-- **2026-12-07 (filmstrip picker):** David, live: the big-picture-with-dots
+- **2026-12-07 (strip picker):** David, live: the big-picture-with-dots
   carousel flickered between walls, and seeing one at a time was slow and
   left him "in the dark" about his walls. A plain grid was "what I had
-  before ... a bit boring". He picked a filmstrip: big preview on top, a
-  strip of 6 small previews under it. Small previews are sharp because
-  each asks for 144px (rofi loads a picture no wider than that) and a
-  negative gap (`spacing: -60px`, accepted by rofi's theme parser) pulls
-  the name up into the empty part of the box. Flicker: the big preview
-  still loads when you land on a picture (rofi has no preloading), so the
-  previews are cut to exactly 964x542 to make that load short; rofi caches
-  each, so revisits are instant. Old caches (`wallpaper-cards`,
-  `wallpaper-previews`) are no longer used.
-  Tests: scripts 417 passed (strip settings, 964x542 preview made and
-  re-made; the shellcheck step fails only on the same 4 old warnings);
-  previews rendered by running the script with rofi 1.7.5 under Xvfb,
-  fed the 6 pictures around the current one (rofi 2.x centres, 1.7.5 does
-  not).
-  Not checked: how much the big preview still blinks on the PC, the
-  negative gap on rofi 2.x.
+  before ... a bit boring". Previews of two options: a big preview over a
+  filmstrip of 6, and one row of 5 wide cards; he chose the row ("may not
+  look as fancy but it'll be better to use"). No big preview means every
+  picture loads once when the menu opens: no flicker. Previews are sharp
+  because each box asks for 266px (rofi loads a picture no wider than
+  that) and a negative gap (`spacing: -111px`, accepted by rofi's theme
+  parser) pulls the name up into the empty part of the box. Old caches
+  (`wallpaper-cards`, `wallpaper-previews`) are no longer used.
+  Tests: scripts 416 passed (row of 5, no big preview, 640x360 preview
+  made and re-made; the shellcheck step fails only on the same 4 old
+  warnings); previews rendered by running the script with rofi 1.7.5 under
+  Xvfb, fed the 5 pictures around the current one (rofi 2.x centres, 1.7.5
+  does not).
+  Not checked: the negative gap on rofi 2.x, the look on the PC.
   Verified live by David: not yet.
 
 ## 9. Where things live
