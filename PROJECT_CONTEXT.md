@@ -321,7 +321,7 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
   Reason: on a blurred white web page the white text vanished.
 - Light glass (2026-12-06, David: "just a lil" glass so the PC looks
   consistent, no blur, no glassy mess): rofi (every menu) 85% solid with
-  an 88% search field; Luciole `background_opacity = 0.9` (its menus and
+  an 88% search field; Luciole `background_opacity = 0.95` (0.9 until 2026-12-07; its menus and
   dialogs stay solid). Vesktop stays solid: its glass was tried and
   dropped the same day (no visible change for David, slower to load).
   Same idea as SwayNC (72% panel, 88-90% cards) and the glass bars. Plain
@@ -1848,6 +1848,11 @@ live, and what is left.
   Proton's files and whether the free plan's servers keep working from a
   downloaded file. If the Proton app is also installed, use one or the
   other, not both at once.
+  Verified live by David: not yet.
+
+- **2026-12-07 (Luciole a little more solid):** David: Luciole "just a lil
+  too much transparency", wanted better visibility. `background_opacity`
+  0.9 → 0.95; rofi unchanged. Tests: theme suite passes.
   Verified live by David: not yet.
 
 ## 9. Where things live
