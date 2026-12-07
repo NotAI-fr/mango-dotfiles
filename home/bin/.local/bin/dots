@@ -62,6 +62,7 @@ skip() {
     case ${1##*/} in
         *.bak | *.bak-* | *~ | *.tmp | *.swp | *.log | *.lock | *.pid | *.state) return 0 ;;
         fish_variables | bookmarks | current-layout | settings.toml) return 0 ;;
+        savedState.conf) return 0 ;;   # qimgv: window size and last folder
         database | state | sticker.sql | log) return 0 ;;   # mpd's own files
         *.pem | *.key | *.env | *secret* | *token* | *password*) return 0 ;;   # secrets stay out of git
     esac

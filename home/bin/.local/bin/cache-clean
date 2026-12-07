@@ -16,7 +16,7 @@
 #      which are the big part. Only those leftovers go ("git clean"); the
 #      recipe folders stay, so paru can still show you what changed in a
 #      recipe before an update.
-#   3. Picture previews (~/.cache/thumbnails). File managers and gThumb
+#   3. Picture previews (~/.cache/thumbnails). File managers and image viewers
 #      make them again when they need them.
 # Everything else in ~/.cache is listed but left alone: apps keep logins
 # and settings there too, so it isn't safe to empty blindly.
