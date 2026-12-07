@@ -169,15 +169,14 @@ These are agreed. Don't reopen them without new evidence.
 ### Wallpaper picker
 
 - A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/` as a
-  carousel (2026-12-06; was a 4-column grid): one big, sharp, screen-shaped
-  preview of the picture you are on (rofi's `icon-current-entry`), and
-  under it a row of small dots, one per picture, the current one in the
-  accent colour. Left/Right or the mouse wheel slide to the next picture;
-  it wraps around. Typing filters by name. Previews are 1280x720 copies
-  cached in `~/.cache/wallpaper-previews` (Super+W, `rofi-wallpaper.sh`;
-  was Super+Shift+W until 2026-12-02). Side cards were tried and rejected
-  the same day: they pulled the eye from the middle and were too narrow to
-  show the wallpaper.
+  strip (2026-12-07): one row of 5 wide, sharp previews with names; the
+  current one has an accent frame and stays in the middle while the row
+  slides (Left/Right, mouse wheel; wraps around). Typing filters by name.
+  Previews are 640x360 copies cached in `~/.cache/wallpaper-strip`
+  (Super+W, `rofi-wallpaper.sh`; was Super+Shift+W until 2026-12-02).
+  Turned down on the way (don't bring back): shrinking side cards, one big
+  picture with dots (one wall at a time, flickered), a plain grid (boring),
+  a big preview over a filmstrip (David: the strip is easier to use).
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
 
@@ -377,7 +376,7 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 ### Apps
 
 kitty, fish, starship, zoxide, fastfetch, btop, ox, kate, rmpc + mpd,
-syncthing, gthumb, luciole (main file manager, also used as the file-chooser
+syncthing, qimgv (image viewer and quick editor; replaced gthumb), luciole (main file manager, also used as the file-chooser
 dialog through the desktop portal), helium, proton-pass, vesktop, fragments,
 budslink, pipewire.
 
@@ -548,8 +547,8 @@ fallback and the "dark mode" answer for browsers), `xorg-xwayland`,
 `qt6-wayland`, `mesa`, `xdg-user-dirs`, `noto-fonts`, `noto-fonts-emoji`,
 `gsettings-desktop-schemas`, `bluez`, `curl`, `pipewire`, `wireplumber`,
 `mpv`, the apps from section 2 (`fish`, `starship`, `zoxide`, `fastfetch`,
-`btop`, `kate`, `syncthing`, `gthumb`, `fragments`), and in the AUR list
-`luciole-git`, `ox-bin`, `helium-browser-bin`, `proton-pass-bin`, `vesktop`,
+`btop`, `kate`, `syncthing`, `fragments`), and in the AUR list
+`qimgv`, `luciole-git`, `ox-bin`, `helium-browser-bin`, `proton-pass-bin`, `vesktop`,
 `budslink`. The cursor is `bibata-cursor-theme-bin` (ready-made).
 
 **The names were not checked against Arch or the AUR** (the cloud machine
@@ -717,10 +716,10 @@ at the result.
 
 - At login the wallpaper shows (Mango runs `~/.local/bin/wallpaper`). If not,
   run `wallpaper` in a terminal and read its message.
-- Super+W: the carousel opens quickly (previews come from the cache; the
-  first opening after this change makes them, a few seconds), the big
-  preview is sharp and fills its space, the dots follow Left/Right, lists
-  only the active
+- Super+W: the strip opens quickly (previews come from the cache; the
+  first opening after this change makes them, a few seconds), the
+  previews are sharp with the names right under them, the row slides with
+  Left/Right without flicker, lists only the active
   theme's folder, the current wallpaper is preselected, and picking one
   changes it without the screen flashing black (the new swaybg starts before
   the old one stops).
@@ -1970,6 +1969,51 @@ live, and what is left.
   Not checked live: everything, as above.
   Verified live by David: not yet.
 
+- **2026-12-07 (qimgv replaces gThumb):** David: gThumb looks nice but
+  "takes ages to open", which an image viewer shouldn't; he still needs
+  rename, compress, resize and crop, in one app. Weighed swayimg (instant
+  but view-only; a swayimg + "E opens gThumb" version was built, then
+  dropped), Loupe (GTK 4, slower start), imv (bare), nomacs (bigger, slower
+  start) and qimgv; David picked qimgv. It is a small Qt 6 viewer with crop
+  (X), resize (R), rename (F2), save (Ctrl+S, JPEG quality 85 so saving
+  also compresses; change it under Settings, P) and a folder grid.
+  AUR `qimgv` (the tagged 1.0.3-alpha release: fewest dependencies, no mpv
+  or OpenCV), not `qimgv-git`. Theme: `useSystemColorScheme=true` in
+  `home/qimgv/.config/qimgv/qimgv.conf` makes it take the Qt palette that
+  qt6ct gets from the theme, so no new template. qimgv rewrites that file
+  (through the stow link, like qt6ct.conf) when settings change; its
+  `savedState.conf` (window size, last folder) is skipped by `dots`.
+  `mimeapps.list` sends png, jpeg, webp, gif, bmp, tiff, avif and svg to
+  `qimgv.desktop`. gthumb is out of pacman.txt; it stays installed on the
+  PC until removed by hand (`sudo pacman -Rns gthumb`).
+  Tests: theme 850 passed (new: qimgv uses the system colours, every image
+  type opens in qimgv); dots 81 passed (new: savedState.conf not adopted);
+  scripts and install have the same failures as on main in this container
+  (shellcheck-version notes; install-test's AUR fakes).
+  Not checked live: the AUR build, startup speed on the PC, whether the
+  qt6ct colours reach qimgv in all 4 themes, the edit tools, the
+  defaults in Luciole.
+  Verified live by David: not yet.
+
+- **2026-12-07 (strip picker):** David, live: the big-picture-with-dots
+  carousel flickered between walls, and seeing one at a time was slow and
+  left him "in the dark" about his walls. A plain grid was "what I had
+  before ... a bit boring". Previews of two options: a big preview over a
+  filmstrip of 6, and one row of 5 wide cards; he chose the row ("may not
+  look as fancy but it'll be better to use"). No big preview means every
+  picture loads once when the menu opens: no flicker. Previews are sharp
+  because each box asks for 266px (rofi loads a picture no wider than
+  that) and a negative gap (`spacing: -111px`, accepted by rofi's theme
+  parser) pulls the name up into the empty part of the box. Old caches
+  (`wallpaper-cards`, `wallpaper-previews`) are no longer used.
+  Tests: scripts 416 passed (row of 5, no big preview, 640x360 preview
+  made and re-made; the shellcheck step fails only on the same 4 old
+  warnings); previews rendered by running the script with rofi 1.7.5 under
+  Xvfb, fed the 5 pictures around the current one (rofi 2.x centres, 1.7.5
+  does not).
+  Not checked: the negative gap on rofi 2.x, the look on the PC.
+  Verified live by David: not yet.
+
 - **2026-12-07 (README):** David wanted a proper front page that does not
   read as AI-written. `README.md` rewritten; seven of his screenshots added
   in `screenshots/` as JPEGs (2.4 MB in all), each checked for private info.
@@ -2007,6 +2051,7 @@ stay out of the repo.
 | | `layouts/minimal/config.jsonc` | Where the minimal layout puts each module | modelled on the old Polybar |
 | | `layouts/minimal/style.css` | The minimal layout's look | modelled on the old Polybar |
 | | `current-layout` | **Not in the repo:** the layout picked last, written by `bar-layout` | generated |
+| `home/qimgv/` | `~/.config/qimgv/qimgv.conf` | Image viewer settings: Qt (qt6ct) colours, JPEG save quality. qimgv rewrites it when you change settings | new 2026-12-07 |
 | `home/swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
 | `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-bar-layout.sh` (new), `rofi-wallpaper.sh` and `rofi-theme.sh` (new) | old `dotfiles` repo |
 | `home/kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |

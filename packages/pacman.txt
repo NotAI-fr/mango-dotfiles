@@ -97,7 +97,6 @@ btop
 # Apps
 kate
 syncthing
-gthumb
 fragments
 
 # Logins that survive a reboot: the keyring keeps apps' saved login keys.

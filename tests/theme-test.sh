@@ -116,6 +116,13 @@ check "vesktop base layer is not solid" grep -qE -- '--background-base-lower: #[
 check "luciole is not light glass (0.95)" grep -qx 'background_opacity = 0.95' "$repo/home/luciole/.config/luciole/config.toml"
 check "qt6ct line does not have 21 colours" same "$(grep '^active_colors=' "$home/.config/qt6ct/colors/theme.conf" | tr ',' '\n' | grep -c '#ff[0-9A-F]\{6\}')" 21
 
+# 4b. qimgv (image viewer) takes the Qt colours qt6ct gets from the theme,
+# and pictures open in it. Whether it looks right is only visible live.
+check "qimgv does not use the system (qt6ct) colours" \
+    grep -qx 'useSystemColorScheme=true' "$repo/home/qimgv/.config/qimgv/qimgv.conf"
+check "pictures do not open in qimgv" awk '/^image\// && !/=qimgv\.desktop;?$/ {bad = 1} END {exit bad}' "$repo/home/xdg/.config/mimeapps.list"
+check "png is not set to qimgv" grep -qx 'image/png=qimgv.desktop' "$repo/home/xdg/.config/mimeapps.list"
+
 # 5. GTK 3 and GTK 4 templates stay identical.
 check "the two gtk.css templates differ" cmp -s "$templates/.config/gtk-3.0/gtk.css" "$templates/.config/gtk-4.0/gtk.css"
 
