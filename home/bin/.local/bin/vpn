@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# vpn: Proton VPN on and off, through NetworkManager's built-in WireGuard.
+# No Proton app or background service: each server is one WireGuard file you
+# downloaded from your Proton account, turned into a NetworkManager connection.
+#
+#   vpn add FILE...         save downloaded .conf files and set them up
+#   vpn                     flip on/off (same as `vpn toggle`)
+#   vpn toggle [true|false] switch on or off (the SwayNC VPN button)
+#   vpn on [NAME]           connect: to NAME, or to the server used last
+#   vpn off                 disconnect
+#   vpn pick                rofi list of servers, to switch (SwayNC "VPN server")
+#   vpn list                print the servers
+#   vpn status              print on or off
+#   vpn swaync              print true or false (the SwayNC VPN button)
+#
+# Where things are:
+#   ~/.local/share/vpn/NAME.conf   your downloaded files (they hold a private
+#                                  key: never in git; `secrets-backup` packs them)
+#   NetworkManager                 one WireGuard connection per file, called NAME
+#
+#   ~/.local/state/vpn-last        the server used last (until there is one,
+#                                  a Netherlands server, NL in its name, if any)
+#
+# Nothing runs in the background. After a reinstall the first `vpn on` sets the
+# saved files up again.
+set -euo pipefail
+
+readonly dir=$HOME/.local/share/vpn
+readonly last_file=$HOME/.local/state/vpn-last
+
+say() { notify-send -a VPN "Proton VPN" "$1" 2>/dev/null || true; echo "$1"; }
+
+# Every WireGuard connection NetworkManager knows (all of them are Proton's).
+servers() {
+    nmcli -t -f NAME,TYPE connection show |
+        awk -F: '$2 == "wireguard" { print $1 }' | sort
+}
+# The server to use when none is named: the one used last, else a
+# Netherlands one, else the first.
+default_server() {
+    local all last
+    all=$(servers)
+    last=$(cat "$last_file" 2>/dev/null || true)
+    if [[ -n $last ]] && grep -qxF "$last" <<<"$all"; then
+        echo "$last"
+    else
+        grep -iE '(^|-)NL([-0-9]|$)' <<<"$all" | head -n1 | grep . || head -n1 <<<"$all"
+    fi
+}
+active() {
+    nmcli -t -f NAME,TYPE connection show --active |
+        awk -F: '$2 == "wireguard" { print $1 }'
+}
+status() { if [[ -n $(active) ]]; then echo on; else echo off; fi; }
+
+# A file name NetworkManager accepts as a connection and network device name:
+# letters, digits and dashes, at most 15 characters. "NL-FREE#12.conf" -> NL-FREE-12
+name_for() {
+    local base
+    base=$(basename "$1" .conf)
+    base=$(tr -cs 'A-Za-z0-9-' '-' <<<"$base")
+    base=${base#-}
+    base=${base%-}
+    echo "${base:0:15}"
+}
+
+# Turn one saved file into a NetworkManager connection. NetworkManager
+# connects straight after an import, so it is disconnected again, and it never
+# starts by itself at login.
+import_one() {
+    local file=$1 name
+    name=$(basename "$file" .conf)
+    nmcli connection import type wireguard file "$file" >/dev/null
+    nmcli connection modify "$name" connection.autoconnect no
+    nmcli connection down "$name" >/dev/null 2>&1 || true
+}
+
+add() {
+    (($#)) || { echo "usage: vpn add FILE.conf..." >&2; exit 1; }
+    mkdir -p "$dir"
+    chmod 700 "$dir"
+    local file name added=0
+    for file in "$@"; do
+        if [[ ! -f $file || $file != *.conf ]]; then
+            echo "vpn: skipped $file: not a .conf file" >&2
+            continue
+        fi
+        if ! grep -q '^\[Interface\]' "$file"; then
+            echo "vpn: skipped $file: not a WireGuard file" >&2
+            continue
+        fi
+        name=$(name_for "$file")
+        if [[ -z $name ]]; then
+            echo "vpn: skipped $file: rename it to letters and digits first" >&2
+            continue
+        fi
+        if servers | grep -qxF "$name"; then
+            echo "vpn: skipped $file: a server called $name is already set up" >&2
+            continue
+        fi
+        install -m600 "$file" "$dir/$name.conf"
+        import_one "$dir/$name.conf"
+        echo "vpn: added $name"
+        added=$((added + 1))
+    done
+    ((added)) || exit 1
+    echo "Saved in $dir. You can delete the downloaded copies."
+}
+
+# After a reinstall NetworkManager knows no servers, but the saved files are
+# back (install.sh --secrets): set them up again.
+restore_saved() {
+    [[ -n $(servers) ]] && return
+    local file
+    for file in "$dir"/*.conf; do
+        [[ -f $file ]] && import_one "$file"
+    done
+}
+
+on() {
+    restore_saved
+    local name=${1:-} current
+    [[ -n $name ]] || name=$(default_server)
+    if [[ -z $name ]]; then
+        say "No servers yet. Download WireGuard files from your Proton account, then run: vpn add ~/Downloads/*.conf"
+        exit 1
+    fi
+    # One tunnel at a time.
+    for current in $(active); do
+        [[ $current == "$name" ]] && { say "Already connected to $name"; return; }
+        nmcli connection down "$current" >/dev/null 2>&1 || true
+    done
+    if nmcli connection up "$name" >/dev/null 2>&1; then
+        mkdir -p "${last_file%/*}"
+        echo "$name" >"$last_file"
+        say "Connected to $name"
+    else
+        say "Could not connect to $name. Try another one with the VPN server button."
+        exit 1
+    fi
+}
+
+off() {
+    local current
+    for current in $(active); do
+        nmcli connection down "$current" >/dev/null 2>&1 || true
+    done
+    say "Disconnected"
+}
+
+pick() {
+    restore_saved
+    local current list choice
+    current=$(active | head -n1)
+    if [[ -z $(servers) ]]; then
+        say "No servers yet. Download WireGuard files from your Proton account, then run: vpn add ~/Downloads/*.conf"
+        exit 1
+    fi
+    list=$(servers | awk -v cur="$current" '{ print "󰖂  " $0 ($0 == cur ? "  (connected)" : "") }')
+    [[ -n $current ]] && list+=$'\n'"󰖪  Disconnect"
+    choice=$(rofi -dmenu -i -p "VPN server" <<<"$list") || exit 0
+    case $choice in
+        "󰖪  Disconnect") off ;;
+        "󰖂  "*)
+            choice=${choice#󰖂  }
+            on "${choice%  (connected)}"
+            ;;
+    esac
+}
+
+case ${1:-toggle} in
+    add) shift; add "$@" ;;
+    on) on "${2:-}" ;;
+    off) off ;;
+    pick) pick ;;
+    list) servers ;;
+    status) status ;;
+    swaync) if [[ $(status) == on ]]; then echo true; else echo false; fi ;;
+    toggle)
+        want=${2:-}
+        if [[ -z $want ]]; then
+            if [[ $(status) == on ]]; then want=false; else want=true; fi
+        fi
+        case $want in
+            true) on ;;
+            false) off ;;
+            *) echo "usage: vpn toggle [true|false]" >&2; exit 1 ;;
+        esac
+        ;;
+    *)
+        echo "usage: vpn {add FILE...|toggle [true|false]|on [NAME]|off|pick|list|status|swaync}" >&2
+        exit 1
+        ;;
+esac

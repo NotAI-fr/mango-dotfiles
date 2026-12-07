@@ -260,6 +260,8 @@ for f in cert.pem key.pem https-cert.pem https-key.pem config.xml; do
 done
 echo "big index" >"$old/.local/state/syncthing/index-v2/db"
 echo "password = hunter2" >"$old/.config/mpdscribble/mpdscribble.conf"
+mkdir -p "$old/.local/share/vpn"
+echo "[Interface]" >"$old/.local/share/vpn/NL-FREE-12.conf"
 HOME="$old" bash "$repo/home/bin/.local/bin/secrets-backup" "$work/usb" >"$work/backup-out" 2>&1
 check "secrets-backup failed: $(cat "$work/backup-out")" test -f "$work/usb/secrets.tar.gz"
 check "secrets archive is readable by others" test "$(stat -c %a "$work/usb/secrets.tar.gz")" = 600
@@ -280,6 +282,9 @@ check "mpdscribble login not restored" test -f "$home/.config/mpdscribble/mpdscr
 check "restored key readable by others" test "$(stat -c %a "$home/.local/state/syncthing/key.pem")" = 600
 check "Syncthing folder readable by others" test "$(stat -c %a "$home/.local/state/syncthing")" = 700
 check "mpdscribble journal folder missing" test -d "$home/.cache/mpdscribble"
+check "VPN server file not restored" test -f "$home/.local/share/vpn/NL-FREE-12.conf"
+check "VPN server file readable by others" test "$(stat -c %a "$home/.local/share/vpn/NL-FREE-12.conf")" = 600
+check "VPN folder readable by others" test "$(stat -c %a "$home/.local/share/vpn")" = 700
 check "mpdscribble not turned on" logged "systemctl --user enable --now mpdscribble.service"
 # Restored inside step 6, which turns the services on after it.
 step6=$(grep -n "6/7" "$out" | cut -d: -f1)
