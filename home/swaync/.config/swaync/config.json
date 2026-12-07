@@ -80,6 +80,13 @@
           "command": "swaync-client --close-panel >/dev/null; $HOME/.config/mango/cli/screenshot"
         },
         {
+          "label": "󰍭  Mic off",
+          "type": "toggle",
+          "active": false,
+          "command": "$HOME/.local/bin/mic-mute toggle $SWAYNC_TOGGLE_STATE",
+          "update-command": "$HOME/.local/bin/mic-mute swaync"
+        },
+        {
           "label": "󱡏  Ambient",
           "type": "toggle",
           "active": false,
