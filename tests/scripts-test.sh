@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2088  # folder-sync tests pass a literal ~, as typed
 # Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
-# night light, caffeine, folder sync, bar layout, wallpaper, theme menu) and
+# night light, caffeine, VPN, folder sync, bar layout, wallpaper, theme menu) and
 # the files that call them.
 # Run from anywhere:  bash tests/scripts-test.sh
 #
@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -620,7 +620,7 @@ swaync_config="$repo/home/swaync/.config/swaync/config.json"
 if command -v jq >/dev/null; then
     check "SwayNC config.json is not valid JSON" jq -e . "$swaync_config" >/dev/null
     check "SwayNC panel has its widgets in order" eval "jq -e '.widgets == [\"buttons-grid\",\"volume\",\"slider\",\"mpris\",\"title\",\"notifications\"]' '$swaync_config' >/dev/null"
-    check "SwayNC has 6 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 6' '$swaync_config' >/dev/null"
+    check "SwayNC has 8 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 8' '$swaync_config' >/dev/null"
 fi
 while read -r path; do
     rel=${path#\$HOME/}
@@ -764,6 +764,93 @@ check "hyprlock: lock screen never asks the player on a timer" not grep -qE 'cmd
 check "hyprlock: media labels re-read their files (heals dropped nudges)" test "$(grep -c 'cmd\[update:1000:1\] cat .*lock-media' "$hl")" -eq 2
 check "lock: no half-written files left" not test -e "$lk/run/lock-media/.track"
 check "every lock goes through lock.sh" not grep -rqE '(spawn,|action" : "|= )hyprlock' "$repo/home/mango" "$repo/home/wlogout" "$repo/home/hypr/.config/hypr/hypridle.conf"
+
+# VPN. A fake NetworkManager that remembers connections in files:
+# conns (every connection) and active (connected ones). Like the real one,
+# an import connects straight away. Names listed in $VPN_BAD fail to connect.
+vp="$work/vpn"
+mkdir -p "$vp/bin" "$vp/dl"
+cat >"$vp/bin/nmcli" <<'FAKE'
+#!/usr/bin/env bash
+echo "nmcli $*" >>"$VPN_NM/log"
+touch "$VPN_NM/conns" "$VPN_NM/active"
+case "$*" in
+    "-t -f NAME,TYPE connection show") sed 's/$/:wireguard/' "$VPN_NM/conns"; echo "Home:802-11-wireless" ;;
+    "-t -f NAME,TYPE connection show --active") sed 's/$/:wireguard/' "$VPN_NM/active"; echo "Home:802-11-wireless" ;;
+    "connection import type wireguard file "*)
+        n=$(basename "$6" .conf); echo "$n" >>"$VPN_NM/conns"; echo "$n" >>"$VPN_NM/active" ;;
+    "connection down "*) grep -vxF "$3" "$VPN_NM/active" >"$VPN_NM/a2"; mv "$VPN_NM/a2" "$VPN_NM/active" ;;
+    "connection up "*)
+        [[ " ${VPN_BAD:-} " == *" $3 "* ]] && exit 4
+        grep -qxF "$3" "$VPN_NM/conns" || exit 10
+        echo "$3" >>"$VPN_NM/active" ;;
+esac
+exit 0
+FAKE
+printf '#!/bin/sh\nexit 0\n' >"$vp/bin/notify-send"
+# shellcheck disable=SC2016  # $VPN_NM is for the fake to expand
+printf '#!/bin/sh\ncat >/dev/null\nhead -n1 "$VPN_NM/answer"\n' >"$vp/bin/rofi"
+chmod +x "$vp/bin/"*
+wg='[Interface]
+PrivateKey = secret
+[Peer]
+Endpoint = 1.2.3.4:51820'
+echo "$wg" >"$vp/dl/NL-FREE#12.conf"
+echo "$wg" >"$vp/dl/CH-FREE#3.conf"
+echo "$wg" >"$vp/dl/A really long server name.conf"
+echo "not wireguard" >"$vp/dl/notes.conf"
+vh="$vp/home"
+mkdir -p "$vh" "$vp/nm"
+vpn() { HOME="$vh" VPN_NM="$vp/nm" PATH="$vp/bin:$PATH" bash "$repo/home/bin/.local/bin/vpn" "$@"; }
+vlog() { grep -qxF -- "$1" "$vp/nm/log"; }
+
+check "vpn: no servers yet is an error" not vpn on
+check "vpn: no servers yet is off" test "$(vpn status)" = off
+vpn add "$vp/dl/"*.conf >"$vp/out" 2>&1
+check "vpn: add saves cleaned-up names" test -f "$vh/.local/share/vpn/NL-FREE-12.conf" -a -f "$vh/.local/share/vpn/CH-FREE-3.conf"
+check "vpn: names cut to 15 characters" test -f "$vh/.local/share/vpn/A-really-long-s.conf"
+check "vpn: non-WireGuard file skipped" grep -q "notes.conf: not a WireGuard file" "$vp/out"
+check "vpn: saved files private" test "$(stat -c %a "$vh/.local/share/vpn/NL-FREE-12.conf")" = 600
+check "vpn: folder private" test "$(stat -c %a "$vh/.local/share/vpn")" = 700
+check "vpn: imported into NetworkManager" vlog "nmcli connection import type wireguard file $vh/.local/share/vpn/NL-FREE-12.conf"
+check "vpn: never connects by itself" vlog "nmcli connection modify NL-FREE-12 connection.autoconnect no"
+check "vpn: import's auto-connect undone" test "$(vpn status)" = off
+check "vpn: list" test "$(vpn list | tr '\n' ' ')" = "A-really-long-s CH-FREE-3 NL-FREE-12 "
+vpn add "$vp/dl/NL-FREE#12.conf" >"$vp/out" 2>&1
+check "vpn: adding the same server twice refused" grep -q "already set up" "$vp/out"
+
+vpn toggle true >/dev/null
+check "vpn: first connect picks the Netherlands" test "$(cat "$vp/nm/active")" = NL-FREE-12
+check "vpn: SwayNC sees true" test "$(vpn swaync)" = true
+vpn toggle false >/dev/null
+check "vpn: SwayNC false disconnects" test "$(vpn swaync)" = false
+echo "󰖂  CH-FREE-3" >"$vp/nm/answer"
+vpn pick >/dev/null
+check "vpn: picking a server connects to it" test "$(cat "$vp/nm/active")" = CH-FREE-3
+echo "󰖂  NL-FREE-12" >"$vp/nm/answer"
+vpn pick >/dev/null
+check "vpn: switching leaves one tunnel" test "$(cat "$vp/nm/active")" = NL-FREE-12
+vpn off >/dev/null
+vpn >/dev/null
+check "vpn: plain toggle reconnects to the last one" test "$(cat "$vp/nm/active")" = NL-FREE-12
+echo "󰖪  Disconnect" >"$vp/nm/answer"
+vpn pick >/dev/null
+check "vpn: Disconnect in the list" test "$(vpn status)" = off
+VPN_BAD=CH-FREE-3 check "vpn: failed connect is an error" not vpn on CH-FREE-3
+check "vpn: failed connect leaves it off" test "$(vpn status)" = off
+check "vpn: failed server not remembered" test "$(cat "$vh/.local/state/vpn-last")" = NL-FREE-12
+: >"$vp/nm/answer"
+check "vpn: closing the list is fine" vpn pick
+check "vpn: bad toggle word refused" not vpn toggle maybe
+
+# After a reinstall: NetworkManager knows nothing, the saved files are back.
+rm -f "$vp/nm/conns" "$vp/nm/active" "$vh/.local/state/vpn-last"
+vpn on >/dev/null
+check "vpn: re-imports the saved files" test "$(wc -l <"$vp/nm/conns")" -eq 3
+check "vpn: and connects to just one" test "$(cat "$vp/nm/active")" = NL-FREE-12
+# shellcheck disable=SC2016  # the literal text SwayNC expands
+check "SwayNC: VPN button runs vpn" grep -qF 'vpn toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
+check "no WireGuard file in the repo" not grep -rlq --exclude-dir=.git --exclude=scripts-test.sh '^PrivateKey' "$repo"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

@@ -4,8 +4,9 @@
 #   ./install.sh            install everything
 #   ./install.sh --dry-run  only show what would happen; changes nothing
 #   ./install.sh --secrets FILE
-#                           also put back Syncthing's identity and the
-#                           mpdscribble login from FILE, made on the old
+#                           also put back Syncthing's identity, the
+#                           mpdscribble login and the Proton VPN server
+#                           files from FILE, made on the old
 #                           computer by `secrets-backup` (both options mix)
 #
 # Run it as your normal user (not root), from the cloned repo. It asks for
@@ -273,7 +274,9 @@ step "6/7 Private files, background services and your own tools"
 # before the services start, so Syncthing comes up as the same device instead
 # of making a new identity. Files already here are never overwritten, so this
 # is safe to run again.
-secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.local/state/syncthing/config\.xml|\.config/mpdscribble/mpdscribble\.conf)$'
+# The VPN files are set up in NetworkManager the first time you press the VPN
+# button (`vpn on`), since NetworkManager may only start after a reboot.
+secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.local/state/syncthing/config\.xml|\.config/mpdscribble/mpdscribble\.conf|\.local/share/vpn/[A-Za-z0-9-]+\.conf)$'
 if [[ -z $secrets ]]; then
     info "No --secrets file given: Syncthing starts as a new device and"
     info "mpdscribble stays off. Run again with --secrets FILE to put them back."
@@ -288,8 +291,8 @@ else
     sed 's/^/      ~\//' <<<"$listing"
     # ~/.cache/mpdscribble holds mpdscribble's offline journal (its config
     # points there; it can't write to /var/cache as you).
-    run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.cache/mpdscribble"
-    run chmod 700 "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble"
+    run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.cache/mpdscribble" "$HOME/.local/share/vpn"
+    run chmod 700 "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.local/share/vpn"
     run tar -xzf "$secrets" -C "$HOME" --skip-old-files --no-same-owner
     for path in $listing; do
         run chmod 600 "$HOME/$path"
