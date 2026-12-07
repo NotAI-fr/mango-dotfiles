@@ -263,6 +263,22 @@ These are agreed. Don't reopen them without new evidence.
   nothing new is installed and nothing polls; SwayNC asks `vpn swaync`
   only when the panel opens. SwayNC buttons have no right-click, hence the
   second button for switching.
+- Mic off (2026-12-07, David asked: "completely denies mic access the whole
+  pc"): a ninth button, so the grid is three full rows. While it is lit,
+  every microphone is muted: the laptop's own, Bluetooth earbuds and
+  anything in the jack. `~/.local/bin/mic-mute` mutes every PipeWire input
+  with `pactl` (screen-recording "monitor" inputs are left alone; they
+  record what you hear, not a mic). Mics that appear later (earbuds only
+  get a mic once they switch to call mode, a headset plugged in) are caught
+  by a guard, `pactl subscribe`: PipeWire tells it the moment an input is
+  added or changed and it mutes anything unmuted. That is an event, not a
+  timer, and the guard only runs while the button is on. It also undoes an
+  app or pavucontrol switching a mic back on. It stays on after a reboot
+  (`~/.local/state/mic-mute`; launch.conf runs `mic-mute restore`). The
+  second tap stops the guard and unmutes every input, including one that
+  was muted before. Muting is not a hard block: a program with root, or
+  one that opens the sound card directly instead of through PipeWire,
+  could still hear (nothing on this desktop does).
 - The toggle buttons run the same scripts as the Waybar buttons and keys
   (`mango/cli/night-light`, `mango/cli/caffeine`); SwayNC asks each script
   "on or off?" every time the panel opens, so the buttons never drift.
@@ -583,7 +599,7 @@ Nothing below has been seen on a real screen. The CSS could not be loaded
 by GTK 4 in the cloud, so a typo there would only show up live (SwayNC
 prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
 
-- Open the panel (Super+N): eight buttons in rows of three (3, 3, 2), sliders,
+- Open the panel (Super+N): nine buttons in rows of three, sliders,
   player, notification list. Do the button labels fit without wrapping?
 - Each toggle: Night light, Caffeine and Silent switch and light up; close
   and reopen the panel and check they still show the true state (also after
@@ -594,6 +610,15 @@ prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
   servers, switching leaves one tunnel (`nmcli connection show --active`),
   and after a reboot the VPN is off and the toggle still works. Untested
   live: the real `nmcli import` on Proton's files (names, DNS, IPv6).
+- Mic off: tap it, it lights up and a "every microphone is muted"
+  notification shows; `pactl list sources short` then `wpctl status`
+  shows every input muted. With it on: connect the earbuds and start a
+  call (Vesktop voice test) so they switch to their mic, then plug in the
+  IEMs: each new mic should be muted within a moment. Unmute one in
+  pavucontrol: it should flip straight back. Tap again: all mics work. On
+  and reboot: still lit, mics still muted. Untested live: real `pactl`
+  output on his PC, and whether the guard uses any noticeable CPU (it
+  should sit idle: `top` while nothing changes).
 - Wi-Fi, Bluetooth, Screenshot: the panel closes and the rofi menu opens;
   the screenshot must not contain the panel.
 - Volume slider moves the system volume (needs `pipewire-pulse`; SwayNC's
@@ -1855,6 +1880,24 @@ live, and what is left.
   0.9 → 0.95; rofi unchanged. Tests: theme suite passes.
   Verified live by David: not yet.
 
+- **2026-12-07 (Mic off button in SwayNC):** David wanted one button that
+  denies mic access to the whole PC, whatever the mic (laptop, WF-C510
+  earbuds, wired IEMs). Added `~/.local/bin/mic-mute` and a ninth SwayNC
+  toggle "Mic off" (lit = mics muted), plus `mic-mute restore` in
+  launch.conf. Why this way: muting each PipeWire input is what every app
+  goes through, needs nothing new installed (`pactl` comes with
+  `libpulse`), and the new-mic guard listens for PipeWire events instead of
+  checking on a timer (weak CPU). It only runs while the button is on.
+  `LC_ALL=C` because pactl translates its output otherwise.
+  Tests: scripts 388 pass; the one failure is the same shellcheck-version
+  info notes on older lines as on main (main: 364 pass, 1 fail). New
+  checks use a fake `pactl`: on mutes inputs but not monitors, the guard
+  mutes earbuds that turn up and a mic switched back on, off stops the
+  guard and unmutes all, restore at login, nine buttons. Not tested: real
+  PipeWire, the earbuds' call-mode mic, the jack, the guard's CPU use, the
+  button on screen. See "SwayNC panel: still to check live".
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1902,7 +1945,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/vpn` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), and `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo) | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/vpn` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), and `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
