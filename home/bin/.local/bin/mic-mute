@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# mic-mute: switch every microphone on the PC off, and back on.
+#
+#   mic-mute                     flip on/off (same as `mic-mute toggle`)
+#   mic-mute toggle [true|false] true = mics off, false = mics back on
+#                                (the SwayNC "Mic off" button)
+#   mic-mute status              print on (mics are off) or off
+#   mic-mute swaync              print true or false (the SwayNC button)
+#   mic-mute restore             at login: mute again if it was on (launch.conf)
+#   mic-mute watch               the guard (started by the commands above)
+#
+# "Every microphone" means every input PipeWire knows: the laptop's own mic,
+# Bluetooth earbuds (their mic only appears once they switch to call mode),
+# and a headset or IEMs plugged into the jack. Each one is muted.
+#
+# Mics that turn up while it is on are caught by a small guard. It is
+# `pactl subscribe`: PipeWire tells it the moment an input is added or
+# changed (no timer, no checking every few seconds), and the guard mutes
+# anything that is not muted. That also undoes an app, or pavucontrol,
+# switching a mic back on. The guard runs only while the button is on.
+#
+# Where things are:
+#   ~/.local/state/mic-mute      exists while it is on, so it stays on after a
+#                                reboot (the guard is started again at login)
+#   $XDG_RUNTIME_DIR/mic-mute.pid  the guard's process, to stop it
+#
+# Screen-recording sources ("monitor" inputs, which record what you hear) are
+# left alone: they are not microphones.
+set -euo pipefail
+
+readonly state=$HOME/.local/state/mic-mute
+readonly pidfile=${XDG_RUNTIME_DIR:-/tmp}/mic-mute.pid
+export LC_ALL=C # pactl's words ("Mute: no", "Event 'new'") are translated otherwise
+
+say() { notify-send -a "Mic" "Microphones" "$1" 2>/dev/null || true; echo "$1"; }
+
+# Every real input (not a "monitor"), with its mute state: "NAME yes|no".
+inputs() {
+    pactl list sources 2>/dev/null | awk '
+        /^[ \t]*Name: / { name = $2 }
+        /^[ \t]*Mute: / && name !~ /\.monitor$/ { print name, $2 }'
+}
+# Mute every input that is not muted yet (so a muted one causes no event).
+mute_all() {
+    local name mute
+    while read -r name mute; do
+        [[ $mute == no ]] && pactl set-source-mute "$name" 1 2>/dev/null || true
+    done < <(inputs)
+}
+unmute_all() {
+    local name mute
+    while read -r name mute; do
+        [[ $mute == yes ]] && pactl set-source-mute "$name" 0 2>/dev/null || true
+    done < <(inputs)
+}
+
+guard_running() {
+    local pid
+    pid=$(cat "$pidfile" 2>/dev/null) || return 1
+    [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null
+}
+start_guard() {
+    guard_running && return 0
+    setsid -f "$0" watch >/dev/null 2>&1
+}
+stop_guard() {
+    local pid
+    pid=$(cat "$pidfile" 2>/dev/null) || return 0
+    rm -f "$pidfile"
+    # The guard leads its own process group (setsid), so this also stops its
+    # pactl subscribe.
+    [[ -n $pid ]] && kill -- "-$pid" 2>/dev/null || true
+}
+
+# The guard. Mutes everything, then waits for PipeWire to report a new or
+# changed input. If PipeWire restarts, pactl ends; wait a second and listen
+# again, for as long as the button is on.
+watch() {
+    echo $$ >"$pidfile"
+    while [[ -e $state ]]; do
+        mute_all
+        pactl subscribe 2>/dev/null | while read -r line; do
+            case $line in
+                *"'new' on source "* | *"'change' on source "*) mute_all ;;
+            esac
+        done || true
+        [[ -e $state ]] && sleep 1
+    done
+    rm -f "$pidfile"
+}
+
+status() { if [[ -e $state ]]; then echo on; else echo off; fi; }
+
+turn_on() {
+    mkdir -p "${state%/*}"
+    touch "$state"
+    mute_all
+    start_guard
+    say "󰍭 Off: every microphone is muted."
+}
+turn_off() {
+    rm -f "$state"
+    stop_guard
+    unmute_all
+    say "󰍬 On: microphones work again."
+}
+
+case ${1:-toggle} in
+    status)
+        status
+        ;;
+    swaync)
+        if [[ $(status) == on ]]; then echo true; else echo false; fi
+        ;;
+    toggle)
+        want=${2:-}
+        if [[ -z $want ]]; then
+            if [[ $(status) == off ]]; then want=true; else want=false; fi
+        fi
+        case $want in
+            true) turn_on ;;
+            false) turn_off ;;
+            *)
+                echo "usage: mic-mute toggle [true|false]" >&2
+                exit 1
+                ;;
+        esac
+        ;;
+    restore)
+        if [[ $(status) == on ]]; then
+            mute_all
+            start_guard
+        fi
+        ;;
+    watch)
+        watch
+        ;;
+    *)
+        echo "usage: mic-mute {toggle [true|false]|status|swaync|restore}" >&2
+        exit 1
+        ;;
+esac
