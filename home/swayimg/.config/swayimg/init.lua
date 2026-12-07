@@ -42,3 +42,14 @@ swayimg.gallery.padding_size = 8
 -- Keep thumbnails on disk (~/.cache/swayimg) so big folders open quickly the
 -- second time.
 swayimg.gallery.pstore = true
+
+-- E: open the picture in gThumb to crop, resize, rename or compress it.
+-- swayimg stays fast for looking; gThumb's slow start only costs you when
+-- you actually edit. swayimg notices the changed file and reloads it.
+local function edit_in_gthumb(image)
+  if not image then return end
+  local quoted = "'" .. image.path:gsub("'", "'\\''") .. "'"
+  os.execute("gthumb " .. quoted .. " >/dev/null 2>&1 &")
+end
+swayimg.viewer.on_key("e", function() edit_in_gthumb(swayimg.viewer.get_image()) end)
+swayimg.gallery.on_key("e", function() edit_in_gthumb(swayimg.gallery.get_image()) end)

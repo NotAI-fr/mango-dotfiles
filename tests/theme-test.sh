@@ -119,17 +119,11 @@ check "qt6ct line does not have 21 colours" same "$(grep '^active_colors=' "$hom
 # 4b. swayimg (image viewer): monochrome's accent lands as 0xAARRGGBB, and
 # with Lua installed, init.lua loads catppuccin's written colours (not its
 # grey fallback) and sets them on a stand-in for swayimg (the real program is
-# not started).
+# not started). E hands the picture, quoted, to gThumb for editing.
 check "swayimg accent is wrong" grep -qE '^  accent = 0xffFFFFFF,' "$home/.config/swayimg/colors.lua"
 if command -v lua >/dev/null; then
-    check "swayimg init.lua does not load the theme colours" env HOME="$work/home-catppuccin" lua -e '
-        local t = setmetatable({}, {__index = function(s, k) local v = setmetatable({}, getmetatable(s)); rawset(s, k, v); return v end})
-        swayimg = t
-        function t.viewer.set_window_background(c) bg = c end
-        function t.viewer.set_image_chessboard() end
-        dofile("'"$repo"'/home/swayimg/.config/swayimg/init.lua")
-        assert(bg == 0xff1E1E2E, "window colour")
-        assert(rawget(t.gallery, "border_color") == 0xffB4BEFE, "accent")'
+    check "swayimg init.lua: wrong colours or E key" \
+        env HOME="$work/home-catppuccin" lua "$repo/tests/swayimg-check.lua" "$repo"
 else
     echo "skip: lua not installed, swayimg init.lua was not loaded"
 fi

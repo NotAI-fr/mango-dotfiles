@@ -377,7 +377,7 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 ### Apps
 
 kitty, fish, starship, zoxide, fastfetch, btop, ox, kate, rmpc + mpd,
-syncthing, swayimg (image viewer; gthumb stays installed for now), luciole (main file manager, also used as the file-chooser
+syncthing, swayimg (image viewer; E opens gthumb for editing), luciole (main file manager, also used as the file-chooser
 dialog through the desktop portal), helium, proton-pass, vesktop, fragments,
 budslink, pipewire.
 
@@ -1982,14 +1982,18 @@ live, and what is left.
   picture loads its whole folder (`imagelist.adjacent`), so arrows / Page
   Up / Page Down browse like gThumb. Thumbnails are cached in
   `~/.cache/swayimg`. `mimeapps.list` sends png, jpeg, webp, gif, bmp,
-  tiff, avif and svg to `swayimg.desktop`. gThumb stays in pacman.txt
-  until David says to drop it. Only options marked "Since 5.5" are used.
+  tiff, avif and svg to `swayimg.desktop`. David still needs rename,
+  compress, resize and crop, so gThumb stays installed as the editor: E in
+  swayimg (picture or gallery) opens the current picture in gThumb, so its
+  slow start only costs time when editing. Only options marked "Since 5.5" are used.
   Tests: theme 888 passed (new: accent lands in colors.lua; with Lua, init.lua
-  loads catppuccin's colours onto a stand-in swayimg table); dots 80 passed;
+  loads catppuccin's colours onto a stand-in swayimg table, and E runs gThumb
+  with the path quoted: tests/swayimg-check.lua); dots 80 passed;
   scripts and install have the same failures as on main in this container
   (shellcheck-version notes; install-test's AUR fakes), none from this change.
   Not checked live: swayimg's startup time on the PC, the colours and font
-  on screen, the folder browsing, whether Luciole uses the new default.
+  on screen, the folder browsing, whether Luciole uses the new default, E
+  opening gThumb.
   Verified live by David: not yet.
 
 ## 9. Where things live
