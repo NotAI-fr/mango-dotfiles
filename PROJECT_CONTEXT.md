@@ -279,6 +279,21 @@ These are agreed. Don't reopen them without new evidence.
   was muted before. Muting is not a hard block: a program with root, or
   one that opens the sound card directly instead of through PipeWire,
   could still hear (nothing on this desktop does).
+- Earbuds ambient sound (2026-12-07, David asked: he was tired of opening
+  budslink just to turn on transparency on his Sony WF-C510): an "Ambient"
+  toggle, the tenth and last button, alone on a fourth row (after Mic
+  off). Script
+  `~/.local/bin/buds`. budslink has no command line, but it has a small
+  remote control on the session D-Bus (made for panel widgets): the script
+  uses `busctl` (part of systemd, already installed) to press budslink's
+  "Noise Control" buttons, 1 = Off, 2 = Ambient. Pressing the tile starts
+  budslink with no window if it isn't running (D-Bus starts it), waits up
+  to 15 s for it to reach the buds, and asks it to stay up about two
+  minutes, after which it quits by itself. The panel's "on or off?" check
+  (`buds swaync`) never starts budslink, so opening the panel stays
+  instant: if budslink isn't running it shows the last mode set
+  (`~/.local/state/buds-ambient`). Why this way: no new package, no
+  reverse-engineered Sony protocol to maintain, nothing polls.
 - The toggle buttons run the same scripts as the Waybar buttons and keys
   (`mango/cli/night-light`, `mango/cli/caffeine`); SwayNC asks each script
   "on or off?" every time the panel opens, so the buttons never drift.
@@ -599,7 +614,7 @@ Nothing below has been seen on a real screen. The CSS could not be loaded
 by GTK 4 in the cloud, so a typo there would only show up live (SwayNC
 prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
 
-- Open the panel (Super+N): nine buttons in rows of three, sliders,
+- Open the panel (Super+N): ten buttons, three per row (3, 3, 3, 1), sliders,
   player, notification list. Do the button labels fit without wrapping?
 - Each toggle: Night light, Caffeine and Silent switch and light up; close
   and reopen the panel and check they still show the true state (also after
@@ -619,6 +634,13 @@ prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
   and reboot: still lit, mics still muted. Untested live: real `pactl`
   output on his PC, and whether the guard uses any noticeable CPU (it
   should sit idle: `top` while nothing changes).
+- Ambient (earbuds connected, budslink window closed): the tile turns the
+  WF-C510's ambient sound on within a few seconds (a notification "Ambient
+  sound on"), and off again. `buds status` in a terminal agrees. With the
+  buds off, a press says "Earbuds not found" after about 15 s. Untested
+  live: all of it, above all that the AUR package installs budslink's D-Bus
+  .service file (`ls /usr/share/dbus-1/services/ | grep -i budslink`) and
+  that budslink started with no window reaches the buds in time.
 - Wi-Fi, Bluetooth, Screenshot: the panel closes and the rofi menu opens;
   the screenshot must not contain the panel.
 - Volume slider moves the system volume (needs `pipewire-pulse`; SwayNC's
@@ -1875,6 +1897,22 @@ live, and what is left.
   other, not both at once.
   Verified live by David: not yet.
 
+- **2026-12-07 (Earbuds ambient sound in SwayNC):** David wanted
+  transparency on his WF-C510 without opening budslink each time. Read
+  budslink's source (github.com/maniacx/BudsLink, `src/lib/dbusService.js`):
+  no CLI, but a D-Bus service `io.github.maniacx.BudsLink` with
+  `DeviceManager.HoldService/ListDevices` and `Device.UiAction(name, value)`
+  plus a `State` property (JSON); for Sony, `toggle1State` 1 = Off,
+  2 = Ambient. New `buds` script and an "Ambient" toggle (last button).
+  No package added. Tests: scripts 381 passed (405 after merging the mic button) with a fake `busctl` (not
+  installed, buds not connected, panel check never starts budslink, on/off
+  press the right button, plain flip reads the buds first, last mode shown
+  when budslink is closed); shellcheck step failed only on the same 4 old
+  notes in untouched lines. theme 825 passed; dots and install skipped
+  (no stow here).
+  Not checked: everything live (see SwayNC live checks).
+  Verified live by David: not yet.
+
 - **2026-12-07 (Luciole a little more solid):** David: Luciole "just a lil
   too much transparency", wanted better visibility. `background_opacity`
   0.9 → 0.95; rofi unchanged. Tests: theme suite passes.
@@ -1945,7 +1983,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/vpn` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), and `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later) | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |

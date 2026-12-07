@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2088  # folder-sync tests pass a literal ~, as typed
 # Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
-# night light, caffeine, VPN, mic mute, folder sync, bar layout, wallpaper, theme menu) and
+# night light, caffeine, VPN, mic mute, earbuds ambient sound, folder sync, bar layout, wallpaper, theme menu) and
 # the files that call them.
 # Run from anywhere:  bash tests/scripts-test.sh
 #
@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -620,7 +620,7 @@ swaync_config="$repo/home/swaync/.config/swaync/config.json"
 if command -v jq >/dev/null; then
     check "SwayNC config.json is not valid JSON" jq -e . "$swaync_config" >/dev/null
     check "SwayNC panel has its widgets in order" eval "jq -e '.widgets == [\"buttons-grid\",\"volume\",\"slider\",\"mpris\",\"title\",\"notifications\"]' '$swaync_config' >/dev/null"
-    check "SwayNC has 9 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 9' '$swaync_config' >/dev/null"
+    check "SwayNC has 10 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 10' '$swaync_config' >/dev/null"
 fi
 while read -r path; do
     rel=${path#\$HOME/}
@@ -848,6 +848,64 @@ rm -f "$vp/nm/conns" "$vp/nm/active" "$vh/.local/state/vpn-last"
 vpn on >/dev/null
 check "vpn: re-imports the saved files" test "$(wc -l <"$vp/nm/conns")" -eq 3
 check "vpn: and connects to just one" test "$(cat "$vp/nm/active")" = NL-FREE-12
+# Earbuds ambient sound through budslink's D-Bus remote control. A fake
+# busctl plays budslink: files in $BUDS_FAKE say whether it is installed,
+# running, which mode the earbuds are on, and whether they are connected.
+# Like the real D-Bus, any call without --auto-start=no starts budslink.
+bd="$work/buds"
+mkdir -p "$bd/bin" "$bd/fake" "$bd/home"
+cat >"$bd/bin/busctl" <<'FAKE'
+#!/usr/bin/env bash
+f=$BUDS_FAKE
+echo "busctl $*" >>"$f/log"
+[[ -e $f/installed ]] || exit 1
+if [[ " $* " == *" --auto-start=no "* ]]; then
+    [[ -e $f/running ]] || exit 1
+else
+    touch "$f/running"
+fi
+dev=/io/github/maniacx/BudsLink/Devices/hci0/dev_AA_BB
+case "$*" in
+    *" ListDevices") if [[ -e $f/connected ]]; then echo "ao 1 \"$dev\""; else echo "ao 0"; fi ;;
+    *" get-property "*" State") printf 's "{\\"battery1Level\\":80,\\"toggle1State\\":%s}"\n' "$(cat "$f/mode")" ;;
+    *" UiAction si toggle1State "*) echo "${*: -1}" >"$f/mode" ;;
+esac
+exit 0
+FAKE
+printf '#!/bin/sh\nexit 0\n' >"$bd/bin/notify-send"
+printf '#!/bin/sh\nexit 0\n' >"$bd/bin/sleep"
+chmod +x "$bd/bin/"*
+buds() { HOME="$bd/home" BUDS_FAKE="$bd/fake" BUDS_WAIT_STEPS=3 PATH="$bd/bin:$PATH" bash "$repo/home/bin/.local/bin/buds" "$@"; }
+blog() { grep -qF -- "$1" "$bd/fake/log"; }
+
+check "buds: not installed is an error" not buds on
+check "buds: not installed, tile shows off" test "$(buds swaync)" = false
+touch "$bd/fake/installed"
+echo 1 >"$bd/fake/mode"
+check "buds: earbuds not connected is an error" not buds on
+check "buds: asks budslink to stay up for a while" blog "HoldService s mango-buds"
+rm -f "$bd/fake/running" "$bd/fake/log"
+buds swaync >/dev/null
+check "buds: tile never starts budslink" not test -e "$bd/fake/running"
+touch "$bd/fake/connected"
+buds toggle true >/dev/null
+check "buds: on presses Ambient (2)" test "$(cat "$bd/fake/mode")" = 2
+check "buds: SwayNC sees true" test "$(buds swaync)" = true
+buds toggle false >/dev/null
+check "buds: off presses Off (1)" test "$(cat "$bd/fake/mode")" = 1
+check "buds: status off" test "$(buds status)" = off
+echo 2 >"$bd/fake/mode"   # changed on the buds themselves
+check "buds: status follows the earbuds" test "$(buds status)" = on
+buds >/dev/null
+check "buds: plain flip reads the earbuds first" test "$(cat "$bd/fake/mode")" = 1
+buds >/dev/null
+check "buds: plain flip back on" test "$(cat "$bd/fake/mode")" = 2
+rm -f "$bd/fake/running"
+check "buds: budslink closed, tile shows the last mode" test "$(buds swaync)" = true
+check "buds: bad toggle word refused" not buds toggle maybe
+# shellcheck disable=SC2016  # the literal text SwayNC expands
+check "SwayNC: Ambient button runs buds" grep -qF 'buds toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
+
 # shellcheck disable=SC2016  # the literal text SwayNC expands
 check "SwayNC: VPN button runs vpn" grep -qF 'vpn toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
 check "no WireGuard file in the repo" not grep -rlq --exclude-dir=.git --exclude=scripts-test.sh '^PrivateKey' "$repo"
