@@ -97,6 +97,7 @@ btop
 # Apps
 kate
 syncthing
+swayimg
 gthumb
 fragments
 

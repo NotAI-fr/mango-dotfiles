@@ -116,6 +116,24 @@ check "vesktop base layer is not solid" grep -qE -- '--background-base-lower: #[
 check "luciole is not light glass (0.95)" grep -qx 'background_opacity = 0.95' "$repo/home/luciole/.config/luciole/config.toml"
 check "qt6ct line does not have 21 colours" same "$(grep '^active_colors=' "$home/.config/qt6ct/colors/theme.conf" | tr ',' '\n' | grep -c '#ff[0-9A-F]\{6\}')" 21
 
+# 4b. swayimg (image viewer): monochrome's accent lands as 0xAARRGGBB, and
+# with Lua installed, init.lua loads catppuccin's written colours (not its
+# grey fallback) and sets them on a stand-in for swayimg (the real program is
+# not started).
+check "swayimg accent is wrong" grep -qE '^  accent = 0xffFFFFFF,' "$home/.config/swayimg/colors.lua"
+if command -v lua >/dev/null; then
+    check "swayimg init.lua does not load the theme colours" env HOME="$work/home-catppuccin" lua -e '
+        local t = setmetatable({}, {__index = function(s, k) local v = setmetatable({}, getmetatable(s)); rawset(s, k, v); return v end})
+        swayimg = t
+        function t.viewer.set_window_background(c) bg = c end
+        function t.viewer.set_image_chessboard() end
+        dofile("'"$repo"'/home/swayimg/.config/swayimg/init.lua")
+        assert(bg == 0xff1E1E2E, "window colour")
+        assert(rawget(t.gallery, "border_color") == 0xffB4BEFE, "accent")'
+else
+    echo "skip: lua not installed, swayimg init.lua was not loaded"
+fi
+
 # 5. GTK 3 and GTK 4 templates stay identical.
 check "the two gtk.css templates differ" cmp -s "$templates/.config/gtk-3.0/gtk.css" "$templates/.config/gtk-4.0/gtk.css"
 

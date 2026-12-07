@@ -1,16 +1,28 @@
 [Default Applications]
 x-scheme-handler/claude-cli=claude-code-url-handler.desktop
 x-scheme-handler/discord=vesktop.desktop
-image/png=org.gnome.gthumb.desktop
-image/jpeg=org.gnome.gthumb.desktop
+image/png=swayimg.desktop
+image/jpeg=swayimg.desktop
+image/webp=swayimg.desktop
+image/gif=swayimg.desktop
+image/bmp=swayimg.desktop
+image/tiff=swayimg.desktop
+image/avif=swayimg.desktop
+image/svg+xml=swayimg.desktop
 text/x-shellscript=org.kde.kate.desktop
 application/pdf=org.gnome.Papers.desktop
 video/mp4=mpv.desktop
 audio/mpeg=mpv.desktop
 
 [Added Associations]
-image/png=org.gnome.gthumb.desktop;
-image/jpeg=org.gnome.gthumb.desktop;
+image/png=swayimg.desktop;
+image/jpeg=swayimg.desktop;
+image/webp=swayimg.desktop;
+image/gif=swayimg.desktop;
+image/bmp=swayimg.desktop;
+image/tiff=swayimg.desktop;
+image/avif=swayimg.desktop;
+image/svg+xml=swayimg.desktop;
 text/x-shellscript=org.kde.kate.desktop;
 application/pdf=org.gnome.Papers.desktop;
 video/mp4=mpv.desktop;

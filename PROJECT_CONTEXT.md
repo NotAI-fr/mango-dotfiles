@@ -377,7 +377,7 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 ### Apps
 
 kitty, fish, starship, zoxide, fastfetch, btop, ox, kate, rmpc + mpd,
-syncthing, gthumb, luciole (main file manager, also used as the file-chooser
+syncthing, swayimg (image viewer; gthumb stays installed for now), luciole (main file manager, also used as the file-chooser
 dialog through the desktop portal), helium, proton-pass, vesktop, fragments,
 budslink, pipewire.
 
@@ -548,7 +548,7 @@ fallback and the "dark mode" answer for browsers), `xorg-xwayland`,
 `qt6-wayland`, `mesa`, `xdg-user-dirs`, `noto-fonts`, `noto-fonts-emoji`,
 `gsettings-desktop-schemas`, `bluez`, `curl`, `pipewire`, `wireplumber`,
 `mpv`, the apps from section 2 (`fish`, `starship`, `zoxide`, `fastfetch`,
-`btop`, `kate`, `syncthing`, `gthumb`, `fragments`), and in the AUR list
+`btop`, `kate`, `syncthing`, `swayimg`, `gthumb`, `fragments`), and in the AUR list
 `luciole-git`, `ox-bin`, `helium-browser-bin`, `proton-pass-bin`, `vesktop`,
 `budslink`. The cursor is `bibata-cursor-theme-bin` (ready-made).
 
@@ -1970,6 +1970,28 @@ live, and what is left.
   Not checked live: everything, as above.
   Verified live by David: not yet.
 
+- **2026-12-07 (swayimg replaces gThumb as the image viewer):** David: gThumb
+  looks nice but "takes ages to open", which an image viewer shouldn't.
+  Compared Loupe (GTK 4, follows our theme, but its sandboxed image loaders
+  make it slower to start), imv (instant but bare) and swayimg; David picked
+  swayimg. It is a small Wayland-native viewer from Arch's official repos
+  that opens instantly and has a thumbnail grid (Enter). New stow package
+  `home/swayimg/` (`init.lua`, swayimg's config is Lua since 5.x) and a
+  theme template `themes/templates/.config/swayimg/colors.lua`, read by
+  `init.lua` with a grey fallback when no theme has run yet. Opening one
+  picture loads its whole folder (`imagelist.adjacent`), so arrows / Page
+  Up / Page Down browse like gThumb. Thumbnails are cached in
+  `~/.cache/swayimg`. `mimeapps.list` sends png, jpeg, webp, gif, bmp,
+  tiff, avif and svg to `swayimg.desktop`. gThumb stays in pacman.txt
+  until David says to drop it. Only options marked "Since 5.5" are used.
+  Tests: theme 888 passed (new: accent lands in colors.lua; with Lua, init.lua
+  loads catppuccin's colours onto a stand-in swayimg table); dots 80 passed;
+  scripts and install have the same failures as on main in this container
+  (shellcheck-version notes; install-test's AUR fakes), none from this change.
+  Not checked live: swayimg's startup time on the PC, the colours and font
+  on screen, the folder browsing, whether Luciole uses the new default.
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1999,6 +2021,7 @@ stay out of the repo.
 | | `layouts/minimal/config.jsonc` | Where the minimal layout puts each module | modelled on the old Polybar |
 | | `layouts/minimal/style.css` | The minimal layout's look | modelled on the old Polybar |
 | | `current-layout` | **Not in the repo:** the layout picked last, written by `bar-layout` | generated |
+| `home/swayimg/` | `~/.config/swayimg/init.lua` | Image viewer settings: folder browsing, font, thumbnail cache. Colours from `colors.lua`, written by `theme` | new 2026-12-07 |
 | `home/swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
 | `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-bar-layout.sh` (new), `rofi-wallpaper.sh` and `rofi-theme.sh` (new) | old `dotfiles` repo |
 | `home/kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
