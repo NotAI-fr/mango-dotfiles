@@ -5,6 +5,10 @@
 #   buds                       flip ambient sound (same as `buds toggle`)
 #   buds toggle [true|false]   switch on or off (the SwayNC Ambient button)
 #   buds on | off              ambient sound on / off (off = the buds' "Off" mode)
+#   buds level [0-100]         print, or set, the ambient level used by `on`
+#                              (default 70, David's choice)
+#   buds voice [on|off]        print, or set, "Focus on Voice" used by `on`
+#                              (default on)
 #   buds status                print on or off
 #   buds swaync                print true or false (the SwayNC Ambient button)
 #
@@ -18,6 +22,14 @@
 #
 #   ~/.local/state/buds-ambient   last mode set or seen (on/off), shown on the
 #                                 tile when budslink is not running
+#   ~/.local/state/buds-level     the ambient level `on` sets (0-100)
+#   ~/.local/state/buds-voice     "Focus on Voice" `on` sets (on/off)
+#
+# Why `on` also sets the level: budslink is started fresh for each press and
+# resends whatever level it last heard from the earbuds, which can be a low
+# one (heard live 2026-12-07: quieter than the slider at half). So after
+# pressing Ambient this also moves budslink's "Ambient Level" slider and
+# ticks its "Focus on Voice" box (both on the same D-Bus remote control).
 set -euo pipefail
 
 readonly bus=io.github.maniacx.BudsLink
@@ -25,6 +37,8 @@ readonly manager_path=/io/github/maniacx/BudsLink
 readonly manager=io.github.maniacx.BudsLink.DeviceManager
 readonly device=io.github.maniacx.BudsLink.Device
 readonly last_file=$HOME/.local/state/buds-ambient
+readonly level_file=$HOME/.local/state/buds-level
+readonly voice_file=$HOME/.local/state/buds-voice
 # How long to wait for budslink to reach the earbuds after starting it.
 readonly wait_steps=${BUDS_WAIT_STEPS:-30}   # x 0.5 s = 15 s
 
@@ -77,11 +91,61 @@ status() {
     cat "$last_file" 2>/dev/null || echo off
 }
 
+wanted_level() {
+    local level
+    level=$(cat "$level_file" 2>/dev/null || true)
+    [[ $level =~ ^[0-9]+$ ]] && ((level <= 100)) || level=70
+    echo "$level"
+}
+
+level() {
+    local want=${1:-} path
+    if [[ -z $want ]]; then
+        wanted_level
+        return
+    fi
+    if ! [[ $want =~ ^[0-9]+$ ]] || ((want > 100)); then
+        echo "usage: buds level [0-100]" >&2
+        exit 1
+    fi
+    mkdir -p "${level_file%/*}"
+    echo "$want" >"$level_file"
+    # Ambient already on: apply it now.
+    path=$(first_device --auto-start=no)
+    if [[ -n $path && $(mode_of "$path" --auto-start=no) == 2 ]]; then
+        busctl --user call "$bus" "$path" "$device" UiAction si box1SliderValue "$want" >/dev/null
+    fi
+    echo "Ambient level $want"
+}
+
+wanted_voice() {
+    if [[ $(cat "$voice_file" 2>/dev/null) == off ]]; then echo off; else echo on; fi
+}
+
+voice() {
+    local want=${1:-}
+    if [[ -z $want ]]; then
+        wanted_voice
+        return
+    fi
+    [[ $want == on || $want == off ]] || { echo "usage: buds voice [on|off]" >&2; exit 1; }
+    mkdir -p "${voice_file%/*}"
+    echo "$want" >"$voice_file"
+    echo "Focus on Voice $want (used the next time Ambient is switched on)"
+}
+
 set_mode() {
     local want=$1 path=${2:-}
     [[ -n $path ]] || path=$(connect)
     if [[ $want == on ]]; then
         busctl --user call "$bus" "$path" "$device" UiAction si toggle1State 2 >/dev/null
+        # budslink only sends a level that differs from the one it holds.
+        busctl --user call "$bus" "$path" "$device" UiAction si box1SliderValue "$(wanted_level)" >/dev/null
+        if [[ $(wanted_voice) == on ]]; then
+            busctl --user call "$bus" "$path" "$device" UiAction si box1CheckButton1State 1 >/dev/null
+        else
+            busctl --user call "$bus" "$path" "$device" UiAction si box1CheckButton1State 0 >/dev/null
+        fi
         remember on
         say "Ambient sound on"
     else
@@ -95,6 +159,8 @@ case ${1:-toggle} in
     on) set_mode on ;;
     off) set_mode off ;;
     status) status ;;
+    level) level "${2:-}" ;;
+    voice) voice "${2:-}" ;;
     swaync) if [[ $(status) == on ]]; then echo true; else echo false; fi ;;
     toggle)
         want=${2:-}
@@ -116,7 +182,7 @@ case ${1:-toggle} in
         esac
         ;;
     *)
-        echo "usage: buds {toggle [true|false]|on|off|status|swaync}" >&2
+        echo "usage: buds {toggle [true|false]|on|off|level [0-100]|voice [on|off]|status|swaync}" >&2
         exit 1
         ;;
 esac
