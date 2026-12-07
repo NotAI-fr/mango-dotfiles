@@ -1970,6 +1970,14 @@ live, and what is left.
   Not checked live: everything, as above.
   Verified live by David: not yet.
 
+- **2026-12-07 (README):** David wanted a proper front page that does not
+  read as AI-written. `README.md` rewritten; seven of his screenshots added
+  in `screenshots/` as JPEGs (2.4 MB in all), each checked for private info.
+  The key table was written from `keybinds.conf`. Docs only, no tests run.
+  Noted, not changed: comments in `keybinds.conf` and `launch.conf` (and
+  section 2 here) still say Super+Shift+B for the bar menu and Super+Shift+V
+  for the clipboard; the real keys are Super+Shift+T and Super+V.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -2036,7 +2044,9 @@ Not stowed:
   how an app is coloured, edit its template, then run `theme <name>`.
 - `themes/matugen/config.toml`: Matugen's settings for Material You (the six
   terminal colours). `theme` adds the template list itself.
-- `README.md`: a short map of the folders, for the GitHub front page.
+- `README.md`: the GitHub front page (showcase, themes, bars, keybinds,
+  install). `screenshots/`: its pictures. A changed key in `keybinds.conf`
+  needs the README's table changed too.
 - `install.sh`: the install script (see section 2 and section 6 item 3).
   Run `./install.sh --dry-run` to see what it would do.
 - `packages/pacman.txt`, `packages/aur.txt`: the packages it installs, one
