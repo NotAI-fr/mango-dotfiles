@@ -60,12 +60,8 @@
           "label": "󰖂  VPN",
           "type": "toggle",
           "active": false,
-          "command": "$HOME/.local/bin/vpn toggle $SWAYNC_TOGGLE_STATE",
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/vpn pick",
           "update-command": "$HOME/.local/bin/vpn swaync"
-        },
-        {
-          "label": "󰒍  VPN server",
-          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/vpn pick"
         },
         {
           "label": "󰖩  Wi-Fi",
