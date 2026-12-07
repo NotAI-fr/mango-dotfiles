@@ -296,6 +296,14 @@ These are agreed. Don't reopen them without new evidence.
   instant: if budslink isn't running it shows the last mode set
   (`~/.local/state/buds-ambient`). Why this way: no new package, no
   reverse-engineered Sony protocol to maintain, nothing polls.
+  Level fix (2026-12-07, David live: Ambient worked but was quieter than
+  he likes): budslink is started fresh per press and resends the level it
+  last heard from the buds, which came out low. So `buds on` now also sets
+  budslink's "Ambient Level" slider (`box1SliderValue`, 0-100) and its
+  "Focus on Voice" box (`box1CheckButton1State`), right after pressing
+  Ambient. Defaults are David's choice, 70% with Focus on Voice on;
+  `buds level N` and `buds voice on|off` change them
+  (`~/.local/state/buds-level`, `buds-voice`).
 - The toggle buttons run the same scripts as the Waybar buttons and keys
   (`mango/cli/night-light`, `mango/cli/caffeine`); SwayNC asks each script
   "on or off?" every time the panel opens, so the buttons never drift.
@@ -1916,6 +1924,18 @@ live, and what is left.
   notes in untouched lines. theme 825 passed; dots and install skipped
   (no stow here).
   Not checked: everything live (see SwayNC live checks).
+  Verified live by David: the tile switches Ambient on (2026-12-07), but
+  quieter than he likes; fixed below.
+
+- **2026-12-07 (Earbuds ambient level and Focus on Voice):** `buds on`
+  now sets level 70 and Focus on Voice on after pressing Ambient (read in
+  budslink's `sonyDevice.js`: the slider and check box go through the same
+  `UiAction`; the slider only sends when its value changes, so it is sent
+  after the mode). New `buds level`, `buds voice`. Tests: scripts 417
+  passed (fake busctl: defaults, order, level applied while on, choices
+  remembered, bad input refused); shellcheck step only the same 4 old notes.
+  Not checked live: that 70 on budslink's slider sounds like 70 in the app,
+  and that Focus on Voice really switches on.
   Verified live by David: not yet.
 
 - **2026-12-07 (Luciole a little more solid):** David: Luciole "just a lil

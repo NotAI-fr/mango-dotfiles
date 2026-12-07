@@ -870,6 +870,8 @@ case "$*" in
     *" ListDevices") if [[ -e $f/connected ]]; then echo "ao 1 \"$dev\""; else echo "ao 0"; fi ;;
     *" get-property "*" State") printf 's "{\\"battery1Level\\":80,\\"toggle1State\\":%s}"\n' "$(cat "$f/mode")" ;;
     *" UiAction si toggle1State "*) echo "${*: -1}" >"$f/mode" ;;
+    *" UiAction si box1SliderValue "*) echo "${*: -1}" >"$f/level" ;;
+    *" UiAction si box1CheckButton1State "*) echo "${*: -1}" >"$f/voice" ;;
 esac
 exit 0
 FAKE
@@ -892,6 +894,18 @@ touch "$bd/fake/connected"
 buds toggle true >/dev/null
 check "buds: on presses Ambient (2)" test "$(cat "$bd/fake/mode")" = 2
 check "buds: SwayNC sees true" test "$(buds swaync)" = true
+check "buds: on sets ambient level 70 by default" test "$(cat "$bd/fake/level")" = 70
+check "buds: on ticks Focus on Voice by default" test "$(cat "$bd/fake/voice")" = 1
+check "buds: level after Ambient (budslink resends its own)" eval "grep -n 'toggle1State 2' '$bd/fake/log' | tail -1 | cut -d: -f1 | xargs -I{} awk 'NR>{} && /box1SliderValue/' '$bd/fake/log' | grep -q ."
+buds level 40 >/dev/null
+check "buds: level while on applies now" test "$(cat "$bd/fake/level")" = 40
+check "buds: level remembered" test "$(buds level)" = 40
+check "buds: bad level refused" not buds level 101
+buds voice off >/dev/null
+buds on >/dev/null
+check "buds: Focus on Voice off when chosen" test "$(cat "$bd/fake/voice")" = 0
+check "buds: bad voice word refused" not buds voice maybe
+buds level 70 >/dev/null; buds voice on >/dev/null
 buds toggle false >/dev/null
 check "buds: off presses Off (1)" test "$(cat "$bd/fake/mode")" = 1
 check "buds: status off" test "$(buds status)" = off
