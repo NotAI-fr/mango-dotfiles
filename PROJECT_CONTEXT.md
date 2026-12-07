@@ -169,15 +169,15 @@ These are agreed. Don't reopen them without new evidence.
 ### Wallpaper picker
 
 - A rofi menu that shows `~/Pictures/Wallpapers/<active theme>/` as a
-  carousel (2026-12-06; was a 4-column grid): one big, sharp, screen-shaped
-  preview of the picture you are on (rofi's `icon-current-entry`), and
-  under it a row of small dots, one per picture, the current one in the
-  accent colour. Left/Right or the mouse wheel slide to the next picture;
-  it wraps around. Typing filters by name. Previews are 1280x720 copies
-  cached in `~/.cache/wallpaper-previews` (Super+W, `rofi-wallpaper.sh`;
-  was Super+Shift+W until 2026-12-02). Side cards were tried and rejected
-  the same day: they pulled the eye from the middle and were too narrow to
-  show the wallpaper.
+  filmstrip (2026-12-07): one big, sharp preview of the picture you are on
+  (rofi's `icon-current-entry`) and under it a strip of 6 small previews
+  with names; the current one has an accent frame and stays in the middle
+  while the strip slides (Left/Right, mouse wheel; wraps around). Typing
+  filters by name. Previews are 964x542 copies cached in
+  `~/.cache/wallpaper-film` (Super+W, `rofi-wallpaper.sh`; was
+  Super+Shift+W until 2026-12-02). Turned down on the way: shrinking side
+  cards (too visible, narrow), one big picture with dots (one wall at a
+  time, flickered), a plain grid (what he had before, boring).
 - No favourites and no random option. Fast and simple.
 - Under Material You, picking a wallpaper re-themes everything.
 
@@ -717,10 +717,10 @@ at the result.
 
 - At login the wallpaper shows (Mango runs `~/.local/bin/wallpaper`). If not,
   run `wallpaper` in a terminal and read its message.
-- Super+W: the carousel opens quickly (previews come from the cache; the
+- Super+W: the filmstrip opens quickly (previews come from the cache; the
   first opening after this change makes them, a few seconds), the big
-  preview is sharp and fills its space, the dots follow Left/Right, lists
-  only the active
+  preview and the small ones are sharp, the strip slides with Left/Right
+  and the big preview does not blink badly, lists only the active
   theme's folder, the current wallpaper is preselected, and picking one
   changes it without the screen flashing black (the new swaybg starts before
   the old one stops).
@@ -1968,6 +1968,27 @@ live, and what is left.
   Tests: scripts 409 passed (menu order, one VPN tile, nine buttons); its
   shellcheck step failed only on the same 4 old notes in untouched lines.
   Not checked live: everything, as above.
+  Verified live by David: not yet.
+
+- **2026-12-07 (filmstrip picker):** David, live: the big-picture-with-dots
+  carousel flickered between walls, and seeing one at a time was slow and
+  left him "in the dark" about his walls. A plain grid was "what I had
+  before ... a bit boring". He picked a filmstrip: big preview on top, a
+  strip of 6 small previews under it. Small previews are sharp because
+  each asks for 144px (rofi loads a picture no wider than that) and a
+  negative gap (`spacing: -60px`, accepted by rofi's theme parser) pulls
+  the name up into the empty part of the box. Flicker: the big preview
+  still loads when you land on a picture (rofi has no preloading), so the
+  previews are cut to exactly 964x542 to make that load short; rofi caches
+  each, so revisits are instant. Old caches (`wallpaper-cards`,
+  `wallpaper-previews`) are no longer used.
+  Tests: scripts 417 passed (strip settings, 964x542 preview made and
+  re-made; the shellcheck step fails only on the same 4 old warnings);
+  previews rendered by running the script with rofi 1.7.5 under Xvfb,
+  fed the 6 pictures around the current one (rofi 2.x centres, 1.7.5 does
+  not).
+  Not checked: how much the big preview still blinks on the PC, the
+  negative gap on rofi 2.x.
   Verified live by David: not yet.
 
 ## 9. Where things live
