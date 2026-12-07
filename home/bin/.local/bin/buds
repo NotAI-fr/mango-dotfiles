@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# buds: switch the earbuds' ambient sound (transparency) on and off without
+# opening the budslink window.
+#
+#   buds                       flip ambient sound (same as `buds toggle`)
+#   buds toggle [true|false]   switch on or off (the SwayNC Ambient button)
+#   buds on | off              ambient sound on / off (off = the buds' "Off" mode)
+#   buds status                print on or off
+#   buds swaync                print true or false (the SwayNC Ambient button)
+#
+# How it works: budslink (AUR budslink-git) has a small remote control on the
+# session D-Bus, made for panel widgets. Asking it for anything starts budslink
+# with no window (D-Bus starts it from its .service file), it connects to the
+# earbuds, and this script presses its "Noise Control" buttons:
+# 1 = Off, 2 = Ambient (the WF-C510 has no noise cancelling, so no 3).
+# This script asks budslink to stay up for about two minutes, then it quits
+# again by itself. Nothing runs in the background and nothing polls.
+#
+#   ~/.local/state/buds-ambient   last mode set or seen (on/off), shown on the
+#                                 tile when budslink is not running
+set -euo pipefail
+
+readonly bus=io.github.maniacx.BudsLink
+readonly manager_path=/io/github/maniacx/BudsLink
+readonly manager=io.github.maniacx.BudsLink.DeviceManager
+readonly device=io.github.maniacx.BudsLink.Device
+readonly last_file=$HOME/.local/state/buds-ambient
+# How long to wait for budslink to reach the earbuds after starting it.
+readonly wait_steps=${BUDS_WAIT_STEPS:-30}   # x 0.5 s = 15 s
+
+say() { notify-send -a Earbuds "Earbuds" "$1" 2>/dev/null || true; echo "$1"; }
+remember() { mkdir -p "${last_file%/*}"; echo "$1" >"$last_file"; }
+
+# The first earbuds budslink has a remote control for, or nothing.
+# busctl prints: ao 1 "/io/github/maniacx/BudsLink/Devices/hci0/dev_..."
+first_device() {
+    busctl --user "$@" call "$bus" "$manager_path" "$manager" ListDevices 2>/dev/null |
+        grep -oE '"/[^"]+"' | head -n1 | tr -d '"'
+}
+
+# Start budslink if needed, ask it to stay up, and wait until it has reached
+# the earbuds. Prints the earbuds' D-Bus path.
+connect() {
+    if ! busctl --user call "$bus" "$manager_path" "$manager" HoldService s mango-buds >/dev/null 2>&1; then
+        say "budslink is not installed (AUR budslink-git)"
+        exit 1
+    fi
+    local path i
+    for ((i = 0; i < wait_steps; i++)); do
+        path=$(first_device)
+        [[ -n $path ]] && { echo "$path"; return; }
+        sleep 0.5
+    done
+    say "Earbuds not found. Are they connected?"
+    exit 1
+}
+
+# 1 (Off) or 2 (Ambient) from budslink's State, which is JSON in a string:
+#   s "{\"toggle1State\":2,...}"
+mode_of() {
+    busctl --user "${@:2}" get-property "$bus" "$1" "$device" State 2>/dev/null |
+        grep -oE 'toggle1State\\?":[0-9]+' | grep -oE '[0-9]+$' || true
+}
+
+status() {
+    # Only ask budslink if it is already running: never start it just to look
+    # (the SwayNC panel would freeze while it starts).
+    local path mode
+    path=$(first_device --auto-start=no)
+    if [[ -n $path ]]; then
+        mode=$(mode_of "$path" --auto-start=no)
+        case $mode in
+            2) remember on; echo on; return ;;
+            1) remember off; echo off; return ;;
+        esac
+    fi
+    cat "$last_file" 2>/dev/null || echo off
+}
+
+set_mode() {
+    local want=$1 path=${2:-}
+    [[ -n $path ]] || path=$(connect)
+    if [[ $want == on ]]; then
+        busctl --user call "$bus" "$path" "$device" UiAction si toggle1State 2 >/dev/null
+        remember on
+        say "Ambient sound on"
+    else
+        busctl --user call "$bus" "$path" "$device" UiAction si toggle1State 1 >/dev/null
+        remember off
+        say "Ambient sound off"
+    fi
+}
+
+case ${1:-toggle} in
+    on) set_mode on ;;
+    off) set_mode off ;;
+    status) status ;;
+    swaync) if [[ $(status) == on ]]; then echo true; else echo false; fi ;;
+    toggle)
+        want=${2:-}
+        path=
+        if [[ -z $want ]]; then
+            # A plain flip asks the earbuds what they are on now (the mode
+            # can also be changed with a long press on the buds).
+            path=$(connect)
+            case $(mode_of "$path") in
+                2) want=false ;;
+                1) want=true ;;
+                *) if [[ $(cat "$last_file" 2>/dev/null) == on ]]; then want=false; else want=true; fi ;;
+            esac
+        fi
+        case $want in
+            true) set_mode on "$path" ;;
+            false) set_mode off "$path" ;;
+            *) echo "usage: buds toggle [true|false]" >&2; exit 1 ;;
+        esac
+        ;;
+    *)
+        echo "usage: buds {toggle [true|false]|on|off|status|swaync}" >&2
+        exit 1
+        ;;
+esac

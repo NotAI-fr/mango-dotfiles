@@ -78,6 +78,13 @@
         {
           "label": "󰄀  Screenshot",
           "command": "swaync-client --close-panel >/dev/null; $HOME/.config/mango/cli/screenshot"
+        },
+        {
+          "label": "󱡏  Ambient",
+          "type": "toggle",
+          "active": false,
+          "command": "$HOME/.local/bin/buds toggle $SWAYNC_TOGGLE_STATE",
+          "update-command": "$HOME/.local/bin/buds swaync"
         }
       ]
     },
