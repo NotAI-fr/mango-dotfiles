@@ -250,19 +250,21 @@ These are agreed. Don't reopen them without new evidence.
   through `pipewire-pulse`), the night-light warmth slider, a media player
   (SwayNC's MPRIS widget; hidden when nothing plays), then the notification
   list with "Clear all".
-- Proton VPN (2026-12-07, David asked; he is on the free plan): a "VPN"
-  toggle and a "VPN server" button, next to each other in the second row
-  (eight buttons now: rows of 3, 3, 2). No Proton app or service: each
+- Proton VPN (2026-12-07, David asked; he is on the free plan): one "VPN"
+  tile. Tapping it closes the panel and opens a rofi menu: the server used
+  last on top, then the others, then Disconnect (only while connected).
+  The tile is lit while a VPN is connected. (First version had two tiles,
+  a toggle and "VPN server"; David asked for one, same day.) No Proton app or service: each
   server is a WireGuard file David downloads from his Proton account, which
   `vpn add` saves in `~/.local/share/vpn/` (private, never in git; packed
   by `secrets-backup`) and turns into a NetworkManager connection, which
-  never connects by itself at login. The toggle connects to the server used
-  last (`~/.local/state/vpn-last`; until then a Netherlands `NL...` one);
-  "VPN server" opens a rofi list to switch server or disconnect. Why this
+  never connects by itself at login. "The server used last" is
+  `~/.local/state/vpn-last` (until then a Netherlands `NL...` one); `vpn`
+  in a terminal still toggles straight to it. Why this
   way: NetworkManager already runs Wi-Fi and has WireGuard built in, so
   nothing new is installed and nothing polls; SwayNC asks `vpn swaync`
-  only when the panel opens. SwayNC buttons have no right-click, hence the
-  second button for switching.
+  only when the panel opens. SwayNC buttons have no right-click, so one
+  tile can only do both jobs through a menu: connecting is two taps.
 - Mic off (2026-12-07, David asked: "completely denies mic access the whole
   pc"): a ninth button, so the grid is three full rows. While it is lit,
   every microphone is muted: the laptop's own, Bluetooth earbuds and
@@ -614,16 +616,19 @@ Nothing below has been seen on a real screen. The CSS could not be loaded
 by GTK 4 in the cloud, so a typo there would only show up live (SwayNC
 prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
 
-- Open the panel (Super+N): ten buttons, three per row (3, 3, 3, 1), sliders,
+- Open the panel (Super+N): nine buttons, three full rows, sliders,
   player, notification list. Do the button labels fit without wrapping?
 - Each toggle: Night light, Caffeine and Silent switch and light up; close
   and reopen the panel and check they still show the true state (also after
   using Super+Shift+N / Super+Shift+C instead).
-- VPN (after `vpn add ~/Downloads/*.conf`): the toggle connects (a
-  "Connected to NL-..." notification, and a check site shows a Dutch
-  address), lights up, and turns off again; "VPN server" lists the
-  servers, switching leaves one tunnel (`nmcli connection show --active`),
-  and after a reboot the VPN is off and the toggle still works. Untested
+- VPN (after `vpn add ~/Downloads/*.conf`): tapping the tile opens the
+  menu with the last server on top; picking it connects (a "Connected to
+  NL-..." notification, and a check site shows a Dutch address) and the
+  tile is lit next time the panel opens; Disconnect turns it off;
+  switching leaves one tunnel (`nmcli connection show --active`), and
+  after a reboot the VPN is off. Unknown live: whether SwayNC briefly
+  flips the tile's light on tap before the panel closes (harmless; it
+  re-reads `vpn swaync` on the next open). Untested
   live: the real `nmcli import` on Proton's files (names, DNS, IPv6).
 - Mic off: tap it, it lights up and a "every microphone is muted"
   notification shows; `pactl list sources short` then `wpctl status`
@@ -1934,6 +1939,15 @@ live, and what is left.
   guard and unmutes all, restore at login, nine buttons. Not tested: real
   PipeWire, the earbuds' call-mode mic, the jack, the guard's CPU use, the
   button on screen. See "SwayNC panel: still to check live".
+  Verified live by David: not yet.
+
+- **2026-12-07 (one VPN tile):** David asked for one VPN tile instead of
+  two. The "VPN server" tile is gone; the "VPN" tile now opens `vpn pick`
+  (last server on top, then the others, then Disconnect) and stays lit
+  from `vpn swaync`. Grid: nine buttons in three full rows.
+  Tests: scripts 409 passed (menu order, one VPN tile, nine buttons); its
+  shellcheck step failed only on the same 4 old notes in untouched lines.
+  Not checked live: everything, as above.
   Verified live by David: not yet.
 
 ## 9. Where things live

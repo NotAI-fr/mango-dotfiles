@@ -5,13 +5,14 @@
 #
 #   vpn add FILE...         save downloaded .conf files and set them up
 #   vpn                     flip on/off (same as `vpn toggle`)
-#   vpn toggle [true|false] switch on or off (the SwayNC VPN button)
+#   vpn toggle [true|false] switch on or off
 #   vpn on [NAME]           connect: to NAME, or to the server used last
 #   vpn off                 disconnect
-#   vpn pick                rofi list of servers, to switch (SwayNC "VPN server")
+#   vpn pick                rofi menu: the server used last on top, then the
+#                           others, then Disconnect (the SwayNC VPN button)
 #   vpn list                print the servers
 #   vpn status              print on or off
-#   vpn swaync              print true or false (the SwayNC VPN button)
+#   vpn swaync              print true or false (lights the SwayNC VPN button)
 #
 # Where things are:
 #   ~/.local/share/vpn/NAME.conf   your downloaded files (they hold a private
@@ -135,7 +136,7 @@ on() {
         echo "$name" >"$last_file"
         say "Connected to $name"
     else
-        say "Could not connect to $name. Try another one with the VPN server button."
+        say "Could not connect to $name. Tap VPN again and pick another server."
         exit 1
     fi
 }
@@ -150,13 +151,16 @@ off() {
 
 pick() {
     restore_saved
-    local current list choice
+    local current first list choice
     current=$(active | head -n1)
     if [[ -z $(servers) ]]; then
         say "No servers yet. Download WireGuard files from your Proton account, then run: vpn add ~/Downloads/*.conf"
         exit 1
     fi
-    list=$(servers | awk -v cur="$current" '{ print "󰖂  " $0 ($0 == cur ? "  (connected)" : "") }')
+    # The server used last first, so connecting is two quick taps.
+    first=$(default_server)
+    list=$({ echo "$first"; servers | grep -vxF "$first"; } |
+        awk -v cur="$current" '{ print "󰖂  " $0 ($0 == cur ? "  (connected)" : "") }')
     [[ -n $current ]] && list+=$'\n'"󰖪  Disconnect"
     choice=$(rofi -dmenu -i -p "VPN server" <<<"$list") || exit 0
     case $choice in
