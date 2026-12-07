@@ -60,11 +60,12 @@ echo "new picture" >"$home/Pictures/Wallpapers/gruvbox/b.jpg"        # new wallp
 mkdir -p "$home/.config/other"; echo x >"$home/.config/other/x.conf" # not managed: skip
 echo x >"$home/.config/mimeapps.list"                                # shared folder: skip
 echo x >"$home/.local/share/applications/webapp.desktop"             # app's own launcher: skip
+echo x >"$home/.config/kitty/savedState.conf"                        # qimgv-style window state: skip
 status=$(dots status)
 for want in .config/kitty/keys.conf .local/bin/hello Pictures/Wallpapers/gruvbox/b.jpg; do
     check "status does not list new $want" grep -qF "~/$want" <<<"$status"
 done
-for unwanted in colors.conf old.conf.bak discord-token compiled other/x.conf mimeapps.list webapp.desktop; do
+for unwanted in colors.conf old.conf.bak discord-token compiled other/x.conf mimeapps.list webapp.desktop savedState.conf; do
     check "status wants to adopt $unwanted" not grep -qF "$unwanted" <<<"$status"
 done
 
