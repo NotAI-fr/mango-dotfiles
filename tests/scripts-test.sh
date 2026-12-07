@@ -620,7 +620,7 @@ swaync_config="$repo/home/swaync/.config/swaync/config.json"
 if command -v jq >/dev/null; then
     check "SwayNC config.json is not valid JSON" jq -e . "$swaync_config" >/dev/null
     check "SwayNC panel has its widgets in order" eval "jq -e '.widgets == [\"buttons-grid\",\"volume\",\"slider\",\"mpris\",\"title\",\"notifications\"]' '$swaync_config' >/dev/null"
-    check "SwayNC has 10 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 10' '$swaync_config' >/dev/null"
+    check "SwayNC has 9 quick-settings buttons" eval "jq -e '.\"widget-config\".\"buttons-grid\".actions | length == 9' '$swaync_config' >/dev/null"
 fi
 while read -r path; do
     rel=${path#\$HOME/}
@@ -789,7 +789,7 @@ exit 0
 FAKE
 printf '#!/bin/sh\nexit 0\n' >"$vp/bin/notify-send"
 # shellcheck disable=SC2016  # $VPN_NM is for the fake to expand
-printf '#!/bin/sh\ncat >/dev/null\nhead -n1 "$VPN_NM/answer"\n' >"$vp/bin/rofi"
+printf '#!/bin/sh\ncat >"$VPN_NM/menu"\nhead -n1 "$VPN_NM/answer"\n' >"$vp/bin/rofi"
 chmod +x "$vp/bin/"*
 wg='[Interface]
 PrivateKey = secret
@@ -830,6 +830,7 @@ check "vpn: picking a server connects to it" test "$(cat "$vp/nm/active")" = CH-
 echo "󰖂  NL-FREE-12" >"$vp/nm/answer"
 vpn pick >/dev/null
 check "vpn: switching leaves one tunnel" test "$(cat "$vp/nm/active")" = NL-FREE-12
+check "vpn: menu has the server used last on top, the rest, then Disconnect" test "$(tr '\n' '|' <"$vp/nm/menu")" = "󰖂  CH-FREE-3  (connected)|󰖂  A-really-long-s|󰖂  NL-FREE-12|󰖪  Disconnect|"
 vpn off >/dev/null
 vpn >/dev/null
 check "vpn: plain toggle reconnects to the last one" test "$(cat "$vp/nm/active")" = NL-FREE-12
@@ -906,8 +907,10 @@ check "buds: bad toggle word refused" not buds toggle maybe
 # shellcheck disable=SC2016  # the literal text SwayNC expands
 check "SwayNC: Ambient button runs buds" grep -qF 'buds toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
 
+check "SwayNC: one VPN tile, which opens the menu" test "$(grep -c 'vpn pick' "$repo/home/swaync/.config/swaync/config.json")" -eq 1
 # shellcheck disable=SC2016  # the literal text SwayNC expands
-check "SwayNC: VPN button runs vpn" grep -qF 'vpn toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
+check "SwayNC: VPN tile lights up from vpn swaync" grep -qF '"update-command": "$HOME/.local/bin/vpn swaync"' "$repo/home/swaync/.config/swaync/config.json"
+check "SwayNC: no separate VPN server tile" not grep -q 'VPN server' "$repo/home/swaync/.config/swaync/config.json"
 check "no WireGuard file in the repo" not grep -rlq --exclude-dir=.git --exclude=scripts-test.sh '^PrivateKey' "$repo"
 
 # Mic mute. A fake PipeWire (pactl) that keeps inputs in a file, one
