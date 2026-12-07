@@ -113,7 +113,7 @@ check "hyprlock accent is wrong" grep -qxF "\$accent = rgb(FFFFFF)" "$home/.conf
 check "rofi panel is not 85% see-through glass" grep -qE '^ *background: +#1C1C1CD9;' "$home/.config/rofi/colors.rasi"
 check "rofi search field is not 88% glass" grep -qE '^ *background-alt: +#2E2E2EE0;' "$home/.config/rofi/colors.rasi"
 check "vesktop base layer is not solid" grep -qE -- '--background-base-lower: #[0-9A-F]{6};' "$home/.config/vesktop/themes/mango.theme.css"
-check "luciole is not light glass (0.9)" grep -qx 'background_opacity = 0.9' "$repo/home/luciole/.config/luciole/config.toml"
+check "luciole is not light glass (0.95)" grep -qx 'background_opacity = 0.95' "$repo/home/luciole/.config/luciole/config.toml"
 check "qt6ct line does not have 21 colours" same "$(grep '^active_colors=' "$home/.config/qt6ct/colors/theme.conf" | tr ',' '\n' | grep -c '#ff[0-9A-F]\{6\}')" 21
 
 # 5. GTK 3 and GTK 4 templates stay identical.
