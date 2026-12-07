@@ -57,6 +57,17 @@
           "update-command": "swaync-client --get-dnd"
         },
         {
+          "label": "󰖂  VPN",
+          "type": "toggle",
+          "active": false,
+          "command": "$HOME/.local/bin/vpn toggle $SWAYNC_TOGGLE_STATE",
+          "update-command": "$HOME/.local/bin/vpn swaync"
+        },
+        {
+          "label": "󰒍  VPN server",
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/vpn pick"
+        },
+        {
           "label": "󰖩  Wi-Fi",
           "command": "swaync-client --close-panel >/dev/null; $HOME/.config/rofi/rofi-wifi.sh"
         },

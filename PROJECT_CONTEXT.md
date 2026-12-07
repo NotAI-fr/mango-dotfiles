@@ -250,6 +250,19 @@ These are agreed. Don't reopen them without new evidence.
   through `pipewire-pulse`), the night-light warmth slider, a media player
   (SwayNC's MPRIS widget; hidden when nothing plays), then the notification
   list with "Clear all".
+- Proton VPN (2026-12-07, David asked; he is on the free plan): a "VPN"
+  toggle and a "VPN server" button, next to each other in the second row
+  (eight buttons now: rows of 3, 3, 2). No Proton app or service: each
+  server is a WireGuard file David downloads from his Proton account, which
+  `vpn add` saves in `~/.local/share/vpn/` (private, never in git; packed
+  by `secrets-backup`) and turns into a NetworkManager connection, which
+  never connects by itself at login. The toggle connects to the server used
+  last (`~/.local/state/vpn-last`; until then a Netherlands `NL...` one);
+  "VPN server" opens a rofi list to switch server or disconnect. Why this
+  way: NetworkManager already runs Wi-Fi and has WireGuard built in, so
+  nothing new is installed and nothing polls; SwayNC asks `vpn swaync`
+  only when the panel opens. SwayNC buttons have no right-click, hence the
+  second button for switching.
 - The toggle buttons run the same scripts as the Waybar buttons and keys
   (`mango/cli/night-light`, `mango/cli/caffeine`); SwayNC asks each script
   "on or off?" every time the panel opens, so the buttons never drift.
@@ -570,11 +583,17 @@ Nothing below has been seen on a real screen. The CSS could not be loaded
 by GTK 4 in the cloud, so a typo there would only show up live (SwayNC
 prints CSS warnings when started from a terminal: `pkill swaync; swaync`).
 
-- Open the panel (Super+N): six buttons in two rows of three, sliders,
+- Open the panel (Super+N): eight buttons in rows of three (3, 3, 2), sliders,
   player, notification list. Do the button labels fit without wrapping?
 - Each toggle: Night light, Caffeine and Silent switch and light up; close
   and reopen the panel and check they still show the true state (also after
   using Super+Shift+N / Super+Shift+C instead).
+- VPN (after `vpn add ~/Downloads/*.conf`): the toggle connects (a
+  "Connected to NL-..." notification, and a check site shows a Dutch
+  address), lights up, and turns off again; "VPN server" lists the
+  servers, switching leaves one tunnel (`nmcli connection show --active`),
+  and after a reboot the VPN is off and the toggle still works. Untested
+  live: the real `nmcli import` on Proton's files (names, DNS, IPv6).
 - Wi-Fi, Bluetooth, Screenshot: the panel closes and the rofi menu opens;
   the screenshot must not contain the panel.
 - Volume slider moves the system volume (needs `pipewire-pulse`; SwayNC's
@@ -1808,6 +1827,29 @@ live, and what is left.
   again. Tests: theme suite passes (Vesktop base layer solid).
   Verified live by David: not yet.
 
+- **2026-12-07 (Proton VPN in SwayNC):** David wanted a VPN switch in the
+  quick settings; he uses Proton VPN (free plan) to avoid UK online
+  verification and doesn't care about servers, only switching when one
+  misbehaves. New `vpn` script (`home/bin/.local/bin/vpn`), SwayNC "VPN"
+  toggle and "VPN server" button, `secrets-backup` packs
+  `~/.local/share/vpn/*.conf`, `install.sh --secrets` accepts and restores
+  them (folder 700, files 600); the first `vpn on` after a reinstall
+  re-imports them into NetworkManager. No package added (NetworkManager
+  has WireGuard built in).
+  Tests: scripts 364 passed with a fake NetworkManager (add cleans names
+  to 15 characters, skips non-WireGuard and duplicate files, undoes the
+  import's auto-connect, Netherlands first, last-used remembered, one
+  tunnel at a time, failed connect not remembered, re-import after
+  reinstall, no `PrivateKey` anywhere in the repo); its shellcheck step
+  failed only on the same 4 old notes in untouched lines (shellcheck
+  0.11 here). install 108 passed as a normal user (VPN file backed up and
+  restored private). dots 80, theme 826 passed.
+  Not checked: everything live, above all the real `nmcli` import of
+  Proton's files and whether the free plan's servers keep working from a
+  downloaded file. If the Proton app is also installed, use one or the
+  other, not both at once.
+  Verified live by David: not yet.
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -1855,7 +1897,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, and the package-cache cleaner (`cc`) | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/vpn` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), and `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
