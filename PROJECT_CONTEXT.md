@@ -377,7 +377,7 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
 ### Apps
 
 kitty, fish, starship, zoxide, fastfetch, btop, ox, kate, rmpc + mpd,
-syncthing, gthumb, luciole (main file manager, also used as the file-chooser
+syncthing, qimgv (image viewer and quick editor; replaced gthumb), luciole (main file manager, also used as the file-chooser
 dialog through the desktop portal), helium, proton-pass, vesktop, fragments,
 budslink, pipewire.
 
@@ -548,8 +548,8 @@ fallback and the "dark mode" answer for browsers), `xorg-xwayland`,
 `qt6-wayland`, `mesa`, `xdg-user-dirs`, `noto-fonts`, `noto-fonts-emoji`,
 `gsettings-desktop-schemas`, `bluez`, `curl`, `pipewire`, `wireplumber`,
 `mpv`, the apps from section 2 (`fish`, `starship`, `zoxide`, `fastfetch`,
-`btop`, `kate`, `syncthing`, `gthumb`, `fragments`), and in the AUR list
-`luciole-git`, `ox-bin`, `helium-browser-bin`, `proton-pass-bin`, `vesktop`,
+`btop`, `kate`, `syncthing`, `fragments`), and in the AUR list
+`qimgv`, `luciole-git`, `ox-bin`, `helium-browser-bin`, `proton-pass-bin`, `vesktop`,
 `budslink`. The cursor is `bibata-cursor-theme-bin` (ready-made).
 
 **The names were not checked against Arch or the AUR** (the cloud machine
@@ -1970,6 +1970,32 @@ live, and what is left.
   Not checked live: everything, as above.
   Verified live by David: not yet.
 
+- **2026-12-07 (qimgv replaces gThumb):** David: gThumb looks nice but
+  "takes ages to open", which an image viewer shouldn't; he still needs
+  rename, compress, resize and crop, in one app. Weighed swayimg (instant
+  but view-only; a swayimg + "E opens gThumb" version was built, then
+  dropped), Loupe (GTK 4, slower start), imv (bare), nomacs (bigger, slower
+  start) and qimgv; David picked qimgv. It is a small Qt 6 viewer with crop
+  (X), resize (R), rename (F2), save (Ctrl+S, JPEG quality 85 so saving
+  also compresses; change it under Settings, P) and a folder grid.
+  AUR `qimgv` (the tagged 1.0.3-alpha release: fewest dependencies, no mpv
+  or OpenCV), not `qimgv-git`. Theme: `useSystemColorScheme=true` in
+  `home/qimgv/.config/qimgv/qimgv.conf` makes it take the Qt palette that
+  qt6ct gets from the theme, so no new template. qimgv rewrites that file
+  (through the stow link, like qt6ct.conf) when settings change; its
+  `savedState.conf` (window size, last folder) is skipped by `dots`.
+  `mimeapps.list` sends png, jpeg, webp, gif, bmp, tiff, avif and svg to
+  `qimgv.desktop`. gthumb is out of pacman.txt; it stays installed on the
+  PC until removed by hand (`sudo pacman -Rns gthumb`).
+  Tests: theme 850 passed (new: qimgv uses the system colours, every image
+  type opens in qimgv); dots 81 passed (new: savedState.conf not adopted);
+  scripts and install have the same failures as on main in this container
+  (shellcheck-version notes; install-test's AUR fakes).
+  Not checked live: the AUR build, startup speed on the PC, whether the
+  qt6ct colours reach qimgv in all 4 themes, the edit tools, the
+  defaults in Luciole.
+  Verified live by David: not yet.
+
 - **2026-12-07 (filmstrip picker):** David, live: the big-picture-with-dots
   carousel flickered between walls, and seeing one at a time was slow and
   left him "in the dark" about his walls. A plain grid was "what I had
@@ -2020,6 +2046,7 @@ stay out of the repo.
 | | `layouts/minimal/config.jsonc` | Where the minimal layout puts each module | modelled on the old Polybar |
 | | `layouts/minimal/style.css` | The minimal layout's look | modelled on the old Polybar |
 | | `current-layout` | **Not in the repo:** the layout picked last, written by `bar-layout` | generated |
+| `home/qimgv/` | `~/.config/qimgv/qimgv.conf` | Image viewer settings: Qt (qt6ct) colours, JPEG save quality. qimgv rewrites it when you change settings | new 2026-12-07 |
 | `home/swaync/` | `~/.config/swaync/` | Notifications and the quick-settings panel: `config.json` (what is in the panel and what each button runs), `style.css` (the look; colours from `colors.css`, written by `theme`) | rebuilt 2026-12-02 |
 | `home/rofi/` | `~/.config/rofi/` | Launcher look (`config.rasi`, `fonts.rasi`) and the menus: `rofi-bluetooth.sh`, `rofi-wifi.sh` (new), `rofi-clipboard.sh`, `rofi-record.sh`, `rofi-bar-layout.sh` (new), `rofi-wallpaper.sh` and `rofi-theme.sh` (new) | old `dotfiles` repo |
 | `home/kitty/` | `~/.config/kitty/` | Terminal settings (`kitty.conf`) | old `dotfiles` repo |
