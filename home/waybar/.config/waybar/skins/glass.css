@@ -14,15 +14,17 @@
  *                          are the accent mixed into the text colour, so
  *                          they follow the palette instead of going grey
  *                          (David, 2026-12-03).
- * A skin never changes sizes or positions. */
+ * A skin never changes sizes or positions.
+ * 2026-12-08 (David: bars "not visible or defined enough" on light
+ * wallpapers): bar 45% -> 60%, pills 50% -> 65%, empty workspaces 60% -> 80%. */
 
-@define-color bar_bg alpha(@surface, 0.45);
+@define-color bar_bg alpha(@surface, 0.6);
 @define-color bar_line @primary;
 @define-color group_bg alpha(@surface, 0);
 @define-color group_line alpha(@surface, 0);
-@define-color pill_bg alpha(@surface, 0.5);
+@define-color pill_bg alpha(@surface, 0.65);
 @define-color pill_line @primary;
 @define-color sep_line alpha(@primary, 0.8);
 @define-color fg @on_surface;
 @define-color fg_soft mix(@primary, @on_surface, 0.55);
-@define-color fg_dim alpha(mix(@primary, @on_surface, 0.4), 0.6);
+@define-color fg_dim alpha(mix(@primary, @on_surface, 0.4), 0.8);
