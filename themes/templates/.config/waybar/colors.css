@@ -9,6 +9,7 @@
 @define-color primary {{colors.primary.default.hex}};
 @define-color secondary {{colors.secondary.default.hex}};
 @define-color error {{colors.error.default.hex}};
+@define-color shadow {{colors.shadow.default.hex}};
 
 /* Mixed from the colours above (alpha = see-through). */
 @define-color panel_surface alpha(@surface, 0.80);
