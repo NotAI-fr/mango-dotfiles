@@ -26,6 +26,13 @@ window#waybar {
     color: @fg;
 }
 
+/* A soft dark shadow under all bar text, so it stays readable over a bright
+ * wallpaper (David, 2026-12-08). Drawn once per text change: no cost while
+ * idle. The tooltip is its own window, so it does not get it. */
+window#waybar label {
+    text-shadow: 0 1px 2px alpha(@shadow, 0.6);
+}
+
 /* Every module: plain text with a little room either side, and a short
  * "|" line on its left (from the old Polybar bar). */
 #workspaces,

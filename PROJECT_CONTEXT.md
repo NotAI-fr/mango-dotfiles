@@ -205,17 +205,19 @@ These are agreed. Don't reopen them without new evidence.
   - A **skin** names nine colours from the theme's roles (`@bar_bg
     @bar_line @group_bg @group_line @pill_bg @pill_line @sep_line @fg
     @fg_dim`); shapes use only those names. Two skins: *default* (the
-    theme's `surface_container` at 60%: tinted and see-through; the old 75%
-    `surface` "often looks like a black bg") and *glass* (`surface` at
-    45-50% with the accent at about half strength for its edge and "|"
+    theme's `surface_container` at 72%, pills 80%: tinted and see-through;
+    the old 75% `surface` "often looks like a black bg"; 60% was too faint
+    on bright wallpapers, 2026-12-08) and *glass* (`surface` at
+    60-65%, was 45-50% until 2026-12-08, with the accent at about half strength for its edge and "|"
     lines; until 2026-12-03 the edge was a faint `on_surface`, which
     looked grey on every wallpaper). Both skins also name `@fg_soft`
     (paused music, muted volume: the accent mixed 45% into the text
-    colour) and `@fg_dim` (empty workspaces, stopped music: 60% of the
-    accent mixed 40% into the text colour); before, these were `outline`
+    colour) and `@fg_dim` (empty workspaces, stopped music: 80% of the
+    accent mixed 40% into the text colour; 60% until 2026-12-08); before, these were `outline`
     and `on_surface_variant`, plain greys.
   - `common.css`: what every bar shares (font, room, "|" lines, workspace
-    and state colours, tooltip). The workspaces open every bar and never
+    and state colours, tooltip, a soft text shadow so text reads over
+    bright wallpapers). The workspaces open every bar and never
     get a "|" line: named in common.css, and a test checks every layout
     puts them first (the line came back twice).
   - Bars: *minimal* + default (slim strip, accent line underneath;
@@ -2021,6 +2023,25 @@ live, and what is left.
   Noted, not changed: comments in `keybinds.conf` and `launch.conf` (and
   section 2 here) still say Super+Shift+B for the bar menu and Super+Shift+V
   for the clipboard; the real keys are Super+Shift+T and Super+V.
+
+- **2026-12-08 (bars easier to see):** David: the bars and other parts are
+  "not visible or defined enough", but he did not want the look ruined.
+  Over a bright wallpaper the see-through backgrounds turned washed-out
+  grey, empty workspace numbers were drawn at 60%, and text had nothing
+  lifting it off the background. Mockups (Now / A / B, every theme and bar,
+  light and dark wallpapers) in the project's `visibility-preview/`; David
+  was offered A (a touch firmer, recommended) or B (firmer). Applied A:
+  default skin bar 60% -> 72% and pills 70% -> 80%; glass skin bar 45% ->
+  60% and pills 50% -> 65%; empty workspaces 60% -> 80% in both; a soft
+  `text-shadow` (the theme's `shadow` colour at 60%, 1px down, 2px soft)
+  on all bar text in `common.css` (Waybar draws it only when text changes,
+  so no idle cost). Waybar's colour template now also writes `shadow`.
+  Colours, shapes, borders and "|" lines unchanged. On dark wallpapers it
+  looks almost the same as before.
+  Tests: theme 846, scripts 417 pass; dots and install skip in the cloud
+  (no stow). Not tested: Waybar itself is not in the cloud, so the CSS was
+  not loaded by a real Waybar; the mockups are HTML with a stand-in font.
+  Verified live by David: not yet.
 
 ## 9. Where things live
 
