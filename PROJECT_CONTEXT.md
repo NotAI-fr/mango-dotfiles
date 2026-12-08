@@ -360,8 +360,9 @@ they are: fish, ox, rmpc, starship and the rofi scripts.
   words (wttr's own icons are emoji).
   Reason: on a blurred white web page the white text vanished.
 - Light glass (2026-12-06, David: "just a lil" glass so the PC looks
-  consistent, no blur, no glassy mess): rofi (every menu) 85% solid with
-  an 88% search field; Luciole `background_opacity = 0.95` (0.9 until 2026-12-07; its menus and
+  consistent, no blur, no glassy mess): rofi (every menu) 94% solid with
+  a 96% search field (85%/88% until 2026-12-08: washed out over light
+  wallpapers); Luciole `background_opacity = 0.95` (0.9 until 2026-12-07; its menus and
   dialogs stay solid). Vesktop stays solid: its glass was tried and
   dropped the same day (no visible change for David, slower to load).
   Same idea as SwayNC (72% panel, 88-90% cards) and the glass bars. Plain
@@ -2021,6 +2022,19 @@ live, and what is left.
   Noted, not changed: comments in `keybinds.conf` and `launch.conf` (and
   section 2 here) still say Super+Shift+B for the bar menu and Super+Shift+V
   for the clipboard; the real keys are Super+Shift+T and Super+V.
+
+- **2026-12-08 (rofi easier to see):** David: rofi "a bit too transparent
+  on lighter backgrounds i cant rly see it". Rofi colours: `background`
+  D9 → F0 (85% → 94%), `background-alt` E0 → F5 (88% → 96%); accent
+  border, text and selected row unchanged, so the look stays the same,
+  just less of the wallpaper shows through. Applies to every rofi menu
+  (launcher, wallpaper picker, Wi-Fi, ...) in all four themes (one
+  template). Luciole (95%) left alone. Tests: theme suite passes (new
+  values land in the generated file). Before/after rendered with rofi
+  1.7.5 under Xvfb over the lightest wallpaper of monochrome, catppuccin
+  and gruvbox.
+  Not checked: Material You (no matugen here), the PC itself.
+  Verified live by David: not yet.
 
 ## 9. Where things live
 
