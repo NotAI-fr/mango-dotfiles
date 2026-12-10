@@ -118,3 +118,4 @@ rust                    # builds the patched mpd-discord-rpc (album art)
 cloudflared             # the art tunnel mpd-discord-rpc's supervisor starts
 umu-launcher
 gamemode
+python-gobject
