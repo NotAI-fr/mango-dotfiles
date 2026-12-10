@@ -439,3 +439,24 @@ lines). It was replaced by this summary to keep the file readable. Every
 earlier version, with the reasons and test evidence for each change, is in
 git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
 (PRs 1-66).
+- **2026-12-10 (Radeon works; fullscreen games and the GPU 0%):** After the
+  on-PC thread set amdgpu runpm=0 (the Radeon kept failing to wake from
+  its power-off), Ultrakill (DXVK) runs on "AMD Radeon HD 8600M Series".
+  Two follow-ups from David:
+  - In Ultrakill's fullscreen he couldn't switch workspaces; Balatro
+    (borderless) was fine. Wine's exclusive fullscreen grabs the keyboard
+    through Xwayland, which uses the keyboard-shortcuts-inhibit protocol,
+    and Mango honours it by default (`allow_shortcuts_inhibit`, default 1,
+    found in mangowc's source and docs/window-management/rules.md). Now
+    `allow_shortcuts_inhibit=0` in settings.conf: no program can take
+    Mango's shortcuts. Cost: a VM or remote-desktop viewer couldn't pass
+    Super+keys through (none installed).
+  - MangoHud's GPU load reads 0% on the Radeon: MangoHud reads AMD load
+    only from gpu_metrics or gpu_busy_percent (amdgpu.cpp), and the SI
+    power code doesn't provide a load reading for this GCN 1 chip. Can't
+    be fixed in config. The load can't be hidden without hiding the GPU
+    temperature too (both are in MangoHud's gpu_stats block), so the
+    strip keeps it, adds `gpu_core_clock` (MHz: rises when working), and
+    the config explains the 0%.
+  Tests: games 120 pass (unchanged). Not checked live: workspace switching
+  in Ultrakill's fullscreen after a Mango reload, the MHz reading.
