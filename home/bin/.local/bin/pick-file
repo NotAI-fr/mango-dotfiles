@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""pick-file: open the desktop's "Open file" window and print what you chose.
+
+    pick-file                                  any file
+    pick-file --title "Pick the installer" --folder ~/Downloads --filter "Windows programs:*.exe"
+    pick-file --directory                      a folder instead of a file
+
+It asks the desktop portal (xdg-desktop-portal) for a file chooser, the same
+way a sandboxed app does. The portal file (~/.config/xdg-desktop-portal/
+mango-portals.conf) sends that to Luciole, with GTK's dialog as the backup.
+
+Prints the chosen path and exits 0. Exits 1 if you cancel, 2 if there's no
+portal to ask (no desktop session): scripts then ask in the terminal instead.
+Needs python-gobject (the Gio library talks to the portal over D-Bus).
+"""
+
+import argparse
+import os
+import sys
+
+try:
+    import gi
+
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+except (ImportError, ValueError) as error:
+    print(f"pick-file: python-gobject is missing ({error})", file=sys.stderr)
+    sys.exit(2)
+
+PORTAL = "org.freedesktop.portal.Desktop"
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="pick-file", description="Choose a file in the desktop's file chooser.")
+    parser.add_argument("--title", default="Choose a file")
+    parser.add_argument("--folder", help="folder to start in")
+    parser.add_argument("--filter", action="append", default=[],
+                        help='"Name:*.a;*.b", can be given more than once (lower and upper case both match)')
+    parser.add_argument("--directory", action="store_true", help="choose a folder")
+    args = parser.parse_args()
+
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    except GLib.Error as error:
+        print(f"pick-file: no desktop session ({error.message})", file=sys.stderr)
+        return 2
+
+    options = {
+        # The token fixes the name of the request, so the answer can be matched.
+        "handle_token": GLib.Variant("s", f"pickfile{os.getpid()}"),
+        "modal": GLib.Variant("b", True),
+    }
+    if args.directory:
+        options["directory"] = GLib.Variant("b", True)
+    if args.folder and os.path.isdir(os.path.expanduser(args.folder)):
+        folder = os.path.abspath(os.path.expanduser(args.folder))
+        options["current_folder"] = GLib.Variant("ay", os.fsencode(folder) + b"\0")
+    if args.filter:
+        filters = []
+        for spec in args.filter:
+            name, _, patterns = spec.partition(":")
+            globs = [p.strip() for p in (patterns or name).split(";") if p.strip()]
+            # *.exe and *.EXE both: simple patterns every file chooser understands.
+            filters.append((name, [(0, v) for g in globs for v in dict.fromkeys((g.lower(), g.upper()))]))
+        filters.append(("All files", [(0, "*")]))
+        options["filters"] = GLib.Variant("a(sa(us))", filters)
+        options["current_filter"] = GLib.Variant("(sa(us))", filters[0])
+
+    loop = GLib.MainLoop()
+    answer = {"handle": None, "code": 2, "uris": []}
+
+    def on_response(_conn, _sender, path, _iface, _signal, params, _data):
+        if answer["handle"] is not None and path != answer["handle"]:
+            return
+        code, results = params.unpack()
+        answer["code"] = code
+        answer["uris"] = results.get("uris", [])
+        loop.quit()
+
+    # Listen before asking, so the answer can't be missed.
+    bus.signal_subscribe(PORTAL, "org.freedesktop.portal.Request", "Response", None, None,
+                         Gio.DBusSignalFlags.NONE, on_response, None)
+    try:
+        reply = bus.call_sync(PORTAL, "/org/freedesktop/portal/desktop", "org.freedesktop.portal.FileChooser",
+                              "OpenFile", GLib.Variant("(ssa{sv})", ("", args.title, options)),
+                              GLib.VariantType("(o)"), Gio.DBusCallFlags.NONE, -1, None)
+    except GLib.Error as error:
+        print(f"pick-file: the desktop portal didn't answer ({error.message})", file=sys.stderr)
+        return 2
+    answer["handle"] = reply.unpack()[0]
+    loop.run()
+
+    # 0 = chosen, 1 = cancelled, 2 = something went wrong in the dialog.
+    if answer["code"] != 0 or not answer["uris"]:
+        return 1 if answer["code"] == 1 else 2
+    path = Gio.File.new_for_uri(answer["uris"][0]).get_path()
+    if not path:
+        return 2
+    print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

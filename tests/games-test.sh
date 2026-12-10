@@ -55,6 +55,15 @@ if [[ ${1,,} == *setup*.exe ]]; then
 fi
 exit "${FAKE_UMU_EXIT:-0}"'
 fake gamemoderun 'echo "gamemoderun $*" >>"$FAKE_LOG"; exec "$@"'
+# pick-file (the file window) answers with the next line of $FAKE_PICK:
+# a path, CANCEL (exit 1) or NONE (no desktop: exit 2). No file = not installed.
+fake pick-file '
+echo "pick-file $*" >>"$FAKE_LOG"
+n=$(( $(cat "$FAKE_PICK.n" 2>/dev/null || echo 0) + 1 ))
+echo "$n" >"$FAKE_PICK.n"
+answer=$(sed -n "${n}p" "$FAKE_PICK")
+case $answer in CANCEL) exit 1 ;; NONE | "") exit 2 ;; esac
+echo "$answer"'
 fake xdg-open 'echo "xdg-open $*" >>"$FAKE_LOG"'
 fake setsid '[[ $1 == -f ]] && shift; exec "$@"'
 fake fzf '
@@ -88,11 +97,11 @@ g() {
     local input=$1
     shift
     : >"$home/fzf"
-    rm -f "$home/fzf.n" "$home"/fzf.list*
+    rm -f "$home/fzf.n" "$home"/fzf.list* "$home/picks.n"
     while [[ $1 != -- ]]; do echo "$1" >>"$home/fzf"; shift; done
     shift
     HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" \
-        XDG_STATE_HOME="$home/.local/state" PATH="$fakes:$PATH" FAKE_LOG="$log" FAKE_FZF="$home/fzf" \
+        XDG_STATE_HOME="$home/.local/state" PATH="$fakes:$PATH" FAKE_LOG="$log" FAKE_FZF="$home/fzf" FAKE_PICK="$home/picks" \
         "$games" "$@" >"$out" 2>&1 <<<"$input"
 }
 shown() { grep -qF -- "$2" "$home/fzf.list$1"; }        # fzf call N listed TEXT
@@ -194,11 +203,33 @@ check "name taken: no Radeon when answered n" conf_has dead-cells-2 "flags = "
 # 8. Cancelling the exe pick saves nothing and can delete the prefix.
 new_home
 echo installer >"$home/Downloads/setup_thing.exe"
-g $'Thing\ny\n' '|setup_thing' 'ESC' -- install
-check "setup picked from Downloads" logged "umu-run $home/Downloads/setup_thing.exe"
+echo "$home/Downloads/setup_thing.exe" >"$home/picks"
+g $'Thing\ny\n' 'ESC' -- install
+check "file window: opened for the installer" logged "pick-file --title Pick the installer (setup .exe) --folder $home/Downloads --filter Windows programs:*.exe"
+check "file window: picked installer is run" logged "umu-run $home/Downloads/setup_thing.exe"
 check "cancel: nothing saved" not test -e "$home/.config/games/thing.conf"
 check "cancel: no launcher file" not test -e "$home/.local/share/applications/games-thing.desktop"
 check "cancel: prefix deleted when asked" not test -e "$home/Games/thing"
+
+# File window cancelled: nothing happens.
+: >"$log"
+echo CANCEL >"$home/picks"
+g '' -- install
+check "file window cancelled: no installer run" not logged "umu-run"
+check "file window cancelled: no terminal question" not said "type the path"
+# No desktop (pick-file exits 2): asks in the terminal; quotes and file:// work.
+: >"$log"
+echo NONE >"$home/picks"
+g $'\'/nowhere.exe\'\nfile://'"$home"$'/Downloads/setup_thing.exe\nOther\nn\n' 'ESC' -- install
+check "no desktop: falls back to typing" said "type the path"
+check "no desktop: says when a path is wrong" said "There's no file at /nowhere.exe"
+check "no desktop: file:// path accepted" logged "umu-run $home/Downloads/setup_thing.exe"
+# pick-file not installed at all: also typing.
+: >"$log"
+mv "$fakes/pick-file" "$work/pick-file.off"
+g $'~/Downloads/setup_thing.exe\nOther 2\nn\n' 'ESC' -- install
+check "no pick-file: ~ path typed" logged "umu-run $home/Downloads/setup_thing.exe"
+mv "$work/pick-file.off" "$fakes/pick-file"
 
 # 9. "Show every exe" fallback finds a hidden one.
 g $'Thing\n\n\n' '|^\+all' '|unins000' -- install "$home/Downloads/setup_thing.exe"
@@ -218,6 +249,28 @@ check "add: Radeon off when answered n" conf_has celeste "flags = "
 g '' -- play celeste
 check "add: plays the exe outside the prefix" logged "umu-run $home/Downloads/Celeste/Celeste.exe"
 check "add: with its own prefix" logged "WINEPREFIX=$home/Games/celeste "
+
+# add with no path opens the file window in the home folder.
+mkdir -p "$home/Games-unpacked/Tunic"
+touch "$home/Games-unpacked/Tunic/Tunic.exe"
+echo "$home/Games-unpacked/Tunic/Tunic.exe" >"$home/picks"
+g $'\n\n\n' -- add
+check "add: file window starts in home" logged "pick-file --title Pick the game's .exe --folder $home "
+check "add: picked exe saved" conf_has tunic "exe = ~/Games-unpacked/Tunic/Tunic.exe"
+# The exe list's "choose" row opens the file window in the prefix.
+mkdir -p "$home/Games/tunic/drive_c/Other"
+touch "$home/Games/tunic/drive_c/Other/Real.exe"
+echo "$home/Games/tunic/drive_c/Other/Real.exe" >"$home/picks"
+g '' '|^exe' '|^\+type' 'ESC' -- edit tunic
+check "edit exe: file window starts in drive_c" logged "--folder $home/Games/tunic/drive_c"
+check "edit exe: chosen exe saved inside the prefix" conf_has tunic "exe = drive_c/Other/Real.exe"
+# Proton folder chosen in the file window (folder mode).
+mkdir -p "$home/Protons/GE-Custom"
+touch "$home/Protons/GE-Custom/proton"
+echo "$home/Protons/GE-Custom" >"$home/picks"
+g '' '|^proton' '|^\+type' 'ESC' -- edit tunic
+check "proton folder: file window in folder mode" logged "--directory"
+check "proton folder: saved with ~" conf_has tunic "proton = ~/Protons/GE-Custom"
 
 # An exe already inside a prefix (made by Lutris, say) keeps that prefix.
 mkdir -p "$work/elsewhere/old-prefix/drive_c/Games/Hades"
