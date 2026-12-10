@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bar layout menu (Super+Shift+B). Lists the Waybar layouts, with the one in
+# Bar layout menu (Super+Shift+T). Lists the Waybar layouts, with the one in
 # use highlighted, and switches to the one you pick. The work is done by
 # ~/.local/bin/bar-layout; this is only the menu.
 

@@ -367,10 +367,9 @@ check "night-light: off by default" grep -qx false "$home/out"
 run "$nl" toggle
 check "night-light: toggle starts wlsunset at 3500" logged "setsid -f wlsunset -t 3500 -T 3501"
 check "night-light: toggle saves on" grep -qx "true 3500" "$home/.config/mango/cli/night-light.state"
-check "night-light: toggle redraws Waybar" logged "pkill -RTMIN+8 -x waybar"
 nlhome=$home
 nl_again() { HOME="$nlhome" XDG_CONFIG_HOME="$nlhome/.config" PATH="$work/fakebin:$PATH" FAKE_LOG="$nlhome/calls.log" "$nl" "$@" 2>/dev/null; }
-check "night-light: waybar shows on" eval 'nl_again waybar | grep -q "\"class\":\"on\""'
+check "night-light: status shows on" eval 'nl_again status | grep -qx true'
 nl_again set 4200 >/dev/null 2>&1
 check "night-light: set restarts at 4200" logged "setsid -f wlsunset -t 4200 -T 4201"
 check "night-light: get" test "$(nl_again get)" = 4200
@@ -392,12 +391,11 @@ cf="$cli_dir/caffeine"
 RUNNING="hypridle"
 run "$cf" toggle
 check "caffeine: on stops hypridle" logged "pkill -x hypridle"
-check "caffeine: redraws Waybar" logged "pkill -RTMIN+9 -x waybar"
 RUNNING=""
 run "$cf" toggle
 check "caffeine: off starts hypridle" logged "setsid -f hypridle"
-run "$cf" waybar
-check "caffeine: waybar on when hypridle is not running" grep -q '"class":"on"' "$home/out"
+run "$cf" status
+check "caffeine: status on when hypridle is not running" grep -qx on "$home/out"
 RUNNING="hypridle"
 run "$cf" status
 check "caffeine: status off when hypridle runs" grep -qx off "$home/out"
@@ -673,8 +671,6 @@ if command -v jq >/dev/null; then
     check "music left = previous" eval "jsonc '$modules' | jq -e '.\"custom/music\".\"on-click\" == \"playerctl previous\"' >/dev/null"
     check "music middle = play/pause" eval "jsonc '$modules' | jq -e '.\"custom/music\".\"on-click-middle\" == \"playerctl play-pause\"' >/dev/null"
     check "music right = next" eval "jsonc '$modules' | jq -e '.\"custom/music\".\"on-click-right\" == \"playerctl next\"' >/dev/null"
-    check "night-light signal matches the script" eval "jsonc '$modules' | jq -e '.\"custom/night-light\".signal == 8' >/dev/null"
-    check "caffeine signal matches the script" eval "jsonc '$modules' | jq -e '.\"custom/caffeine\".signal == 9' >/dev/null"
 else
     echo "skip: jq not installed"
 fi

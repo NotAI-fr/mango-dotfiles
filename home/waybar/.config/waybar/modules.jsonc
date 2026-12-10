@@ -26,21 +26,6 @@
     "on-click-middle": "playerctl play-pause",
     "on-click-right": "playerctl next"
   },
-  "custom/night-light": {
-    "exec": "~/.config/mango/cli/night-light waybar",
-    "return-type": "json",
-    "interval": "once",
-    "signal": 8,
-    "on-click": "~/.config/mango/cli/night-light toggle"
-  },
-
-  "custom/caffeine": {
-    "exec": "~/.config/mango/cli/caffeine waybar",
-    "return-type": "json",
-    "interval": "once",
-    "signal": 9,
-    "on-click": "~/.config/mango/cli/caffeine toggle"
-  },
   "network": {
     "format-wifi": "󰤨",
     "format-ethernet": "󰈀",
