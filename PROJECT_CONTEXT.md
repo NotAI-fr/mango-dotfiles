@@ -415,4 +415,4 @@ Until 2026-12-10 this file also kept a day-by-day progress log (about 1,900
 lines). It was replaced by this summary to keep the file readable. Every
 earlier version, with the reasons and test evidence for each change, is in
 git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
-(PRs 1-65).
+(PRs 1-66).
