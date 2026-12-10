@@ -17,7 +17,7 @@
 # configs become links pointing into it, so moving it breaks them.
 #
 # The steps:
-#   1. Official packages from packages/pacman.txt, with pacman.
+#   1. Official packages from packages/pacman.txt, with pacman (multilib on).
 #   2. paru, the helper that builds AUR packages, if it is missing.
 #   3. AUR packages from packages/aur.txt, with paru, after showing the list.
 #   4. Link every config into your home folder with GNU Stow.
@@ -93,6 +93,13 @@ step "1/7 Official packages (packages/pacman.txt)"
 # Update the whole system first. This also refreshes pacman's package lists,
 # so the name check below is up to date. (Never refresh the lists without
 # updating: Arch doesn't support mixing old and new packages.)
+# The multilib repo holds the 32-bit drivers (lib32-...) that older,
+# 32-bit Windows games need under Proton. Arch ships it switched off: its two
+# lines in /etc/pacman.conf are commented out. This uncomments them once.
+if ! grep -q '^\[multilib\]' /etc/pacman.conf 2>/dev/null; then
+    info "Turning on the multilib repo (32-bit drivers for games) in /etc/pacman.conf"
+    run sudo sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf
+fi
 run sudo pacman -Syu
 
 mapfile -t wanted < <(read_list "$repo/packages/pacman.txt")

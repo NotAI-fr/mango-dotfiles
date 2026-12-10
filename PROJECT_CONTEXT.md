@@ -2638,3 +2638,25 @@ live yet**; it is what the script does and what each app is expected to do.
   unchanged (450 pass, the same 1 old shellcheck failure as on main).
   Not checked live: Luciole opening as the dialog, and whether it honours
   the start folder and the .exe filter. Verified live by David: not yet.
+- **2026-12-10 (games: MangoHud, gamemode, 32-bit drivers):** David said
+  yes to the 32-bit drivers, wants MangoHud on in games with its
+  horizontal layout, and gamemode on by default.
+  - New stow package `home/mangohud/` → `~/.config/MangoHud/MangoHud.conf`:
+    `preset=2` (MangoHud's horizontal view: one strip with FPS, frame-time
+    graph, CPU/GPU load and power, RAM, VRAM, battery), top-centre,
+    numbers updated twice a second (the default, light), Right Shift+F12
+    hides it. Applies to anything run with MangoHud, not only games.
+  - `games`: new games get `flags = ... mangohud`, which sets MANGOHUD=1
+    (Vulkan layer: DXVK/VKD3D games; old OpenGL-only games through wined3d
+    won't show it). On/off per game in `games edit`. The gamemode question
+    now defaults to yes ([Y/n]).
+  - 32-bit: `install.sh` uncomments `[multilib]` and its Include line in
+    `/etc/pacman.conf` (once, before `pacman -Syu`); pacman.txt gains
+    lib32-mesa, lib32-vulkan-radeon, lib32-vulkan-intel, lib32-mangohud.
+    mangohud itself was already in pacman.txt.
+  Tests: games 113 pass (new: MangoHud flag and env, gamemode default,
+  the packages, the preset, multilib switched on before -Syu); the sed
+  was also run on a sample pacman.conf (multilib-testing stays off).
+  `install-test.sh` skipped here (no stow). Not checked live: the HUD's
+  look, MangoHud inside umu's container, 32-bit games. Verified live by
+  David: not yet.

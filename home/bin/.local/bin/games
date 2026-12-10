@@ -22,7 +22,7 @@
 #       name = Dead Cells
 #       prefix = ~/Games/dead-cells
 #       exe = drive_c/GOG Games/Dead Cells/DeadCells.exe
-#       flags = gpu gamemode
+#       flags = gpu gamemode mangohud
 #       proton = GE-Proton
 #       env = DXVK_HUD=fps
 #       args = -windowed
@@ -207,6 +207,8 @@ game_env() {   # fills the array named env_vars
     [[ ${env_vars[1]} == "GAMEID=" ]] && env_vars[1]=GAMEID=umu-default
     # The gpu command just sets DRI_PRIME=1 (draw on the Radeon); this is the same.
     has_flag "$slug" gpu && env_vars+=(DRI_PRIME=1)
+    # MangoHud's overlay (its look: ~/.config/MangoHud/MangoHud.conf).
+    has_flag "$slug" mangohud && env_vars+=(MANGOHUD=1)
     # shellcheck disable=SC2046  # env is a list of NAME=value words
     for kv in $(get "$slug" env); do
         if [[ $kv =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then env_vars+=("$kv")
@@ -369,7 +371,8 @@ ask_name() {
 ask_flags() {   # prints the flags line
     local flags=""
     ask "Play it on the Radeon (faster)?" y && flags+="gpu "
-    ask "Use gamemode (keeps the CPU at full speed while playing)?" n && flags+="gamemode"
+    ask "Use gamemode (keeps the CPU at full speed while playing)?" y && flags+="gamemode "
+    flags+="mangohud"   # the overlay is on for every game; games edit turns it off
     printf '%s\n' "${flags% }"
 }
 
@@ -471,6 +474,7 @@ edit_game() {
         rows="name"$'\t'"$(printf '%-16s %s' Name "$(get "$slug" name)")"
         rows+=$'\n'"gpu"$'\t'"$(printf '%-16s %s' "Radeon (gpu)" "$(has_flag "$slug" gpu && echo on || echo off)")"
         rows+=$'\n'"gamemode"$'\t'"$(printf '%-16s %s' gamemode "$(has_flag "$slug" gamemode && echo on || echo off)")"
+        rows+=$'\n'"mangohud"$'\t'"$(printf '%-16s %s' "MangoHud" "$(has_flag "$slug" mangohud && echo on || echo off)")"
         rows+=$'\n'"proton"$'\t'"$(printf '%-16s %s' Proton "$(get "$slug" proton)")"
         rows+=$'\n'"env"$'\t'"$(printf '%-16s %s' "Extra settings" "$(get "$slug" env)")"
         rows+=$'\n'"args"$'\t'"$(printf '%-16s %s' "Launch options" "$(get "$slug" args)")"
@@ -483,7 +487,7 @@ edit_game() {
                 read -rep "New name: " -i "$(get "$slug" name)" value || continue
                 value=$(echo "$value" | tr -d '\t')
                 [[ -n ${value// /} ]] && set_key "$slug" name "$value" ;;
-            gpu | gamemode) toggle_flag "$slug" "${pick%%$'\t'*}" ;;
+            gpu | gamemode | mangohud) toggle_flag "$slug" "${pick%%$'\t'*}" ;;
             proton) value=$(pick_proton) && set_key "$slug" proton "$value" ;;
             env)
                 say "Extra settings, as NAME=value separated by spaces. Examples:"
@@ -584,7 +588,7 @@ preview() {
         say "Played    not yet"
     fi
     flags=$(get "$slug" flags)
-    say "Radeon    $([[ " $flags " == *" gpu "* ]] && echo on || echo off)    gamemode $([[ " $flags " == *" gamemode "* ]] && echo on || echo off)"
+    say "Radeon    $([[ " $flags " == *" gpu "* ]] && echo on || echo off)   gamemode $([[ " $flags " == *" gamemode "* ]] && echo on || echo off)   MangoHud $([[ " $flags " == *" mangohud "* ]] && echo on || echo off)"
     say "Proton    $(get "$slug" proton)"
     [[ -n $(get "$slug" env) ]] && say "Settings  $(get "$slug" env)"
     [[ -n $(get "$slug" args) ]] && say "Options   $(get "$slug" args)"
