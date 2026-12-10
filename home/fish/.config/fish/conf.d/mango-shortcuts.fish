@@ -38,6 +38,20 @@ function r --description 'Remove packages, their unneeded dependencies and saved
     end
 end
 
+# rf: "remove, find". A search list of every package you installed yourself
+# (pacman -Qqe: official and AUR, not the dependencies they pulled in).
+# Type to filter, Tab picks several, the right pane shows `pacman -Qi` for
+# the highlighted one, Enter removes the picked ones with r above (same
+# paru -Rns, same package-list cleanup). paru still lists them and asks
+# [Y/n] before anything goes. `rf disc` starts with "disc" typed in.
+function rf --description 'Search your installed packages and remove the picked ones with r'
+    set -l picked (pacman -Qqe | fzf --multi --query "$argv" \
+        --header 'Type to search   Tab: pick   Enter: remove picked   Esc: cancel' \
+        --preview 'pacman -Qi {}')
+    test -n "$picked"; or return
+    r $picked
+end
+
 function c --description 'Clear the terminal'
     clear $argv
 end

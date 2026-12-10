@@ -342,6 +342,7 @@ These are agreed. Don't reopen them without new evidence.
 | Power menu | wlogout |
 | Launcher, Bluetooth, Wi-Fi | rofi (launcher, Bluetooth script, new Wi-Fi menu) |
 | Adding new walls | `walls-add`: moves the pictures in `~/Pictures/new-walls` into the Material You walls as numbered JPGs (ImageMagick), then runs `dots save`. Shows the plan, asks once; `--dry-run` only shows |
+| Removing apps | fish `r NAME...` (paru -Rns, then the names leave packages/pacman.txt / aur.txt); `rf` opens a search list (fzf) of every package you installed yourself, Tab picks several, Enter hands them to `r` |
 | Package caches | `cache-clean` (fish: `cc`): pacman cache via paccache (keeps the newest 2 versions), paru/yay build leftovers, picture previews. Shows space, asks once; `--dry-run` only shows |
 | Folder sync (music to USB and others) | `folder-sync`: an rsync script that makes one folder an exact copy of another, deleting removed files after asking. Pick the two folders each time (Tab completes, plugged-in sticks are listed) and save them as a named preset; presets are plain lines in `~/.config/folder-sync/presets`. Replaces FolderSync and the earlier `music-sync` |
 
@@ -2128,6 +2129,22 @@ live, and what is left.
   on the PC swapping the links, previews being remade (they should be,
   since every changed file gets a new date on pull), and the order in
   Super+W. Verified live by David: not yet.
+- **2026-12-10 (rf):** David wanted a search screen over every package he
+  installed himself, removing the picked ones "using the same logic as r".
+  New fish function `rf` ("remove, find") next to `r` in
+  `home/fish/.config/fish/conf.d/mango-shortcuts.fish`: `pacman -Qqe`
+  (official and AUR, without the dependencies they pulled in) goes into
+  fzf with `--multi` (Tab picks several) and a `pacman -Qi` preview; the
+  picked names go straight to `r`, so the removal (`paru -Rns`) and the
+  package-list cleanup are not repeated anywhere. `rf WORD` starts with
+  WORD typed in. Esc or no pick removes nothing, and paru still lists the
+  packages and asks [Y/n]. No new dependency (fzf is already in
+  pacman.txt for `dots undo`). Taking removed apps out of pacman.txt /
+  aur.txt needed no new work: `r` already does it.
+  Tests: scripts 463 pass (8 new `rf` checks with fake pacman/fzf/paru;
+  fish 3.7 in the cloud test box). Not checked live: the fzf screen
+  itself, the preview pane's look, and a real removal. Verified live by
+  David: not yet. Try `rf`, press Esc to leave without removing.
 
 
 ## 9. Where things live
