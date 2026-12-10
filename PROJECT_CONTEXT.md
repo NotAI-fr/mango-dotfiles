@@ -2603,3 +2603,12 @@ live yet**; it is what the script does and what each app is expected to do.
   games need the multilib repo with lib32-mesa and lib32-vulkan-radeon,
   which this install doesn't enable yet. No icons (generic game icon).
   Verified live by David: not yet.
+- **2026-12-10 (games, first live look):** David's screenshot: the list's
+  key help was cut off at Ctrl-D, and the "+" before Install/Add showed as
+  empty boxes (it was a full-width ＋, which FiraMono doesn't have). Now
+  `games` uses plain ASCII only (`+`, `-`, "Saved", "Warning:"), and every
+  fzf header in `games`, `rf` and `sf` is two short lines (what the list is
+  / its keys), so it fits beside the preview pane. Tests: games 90 pass
+  (new: no non-ASCII characters in the script, header on two lines).
+  Not checked: the fish header strings in a real fish (no fish in this
+  cloud box). Verified live by David: not yet.

@@ -69,7 +69,7 @@ function rf --description 'Search your installed packages and remove the picked 
     set -l query "$argv"
     while true
         set -l picked (pacman -Qqe | fzf --multi --query "$query" \
-            --header 'Remove   Type to search   Tab: pick   Enter: remove picked   Esc: leave' \
+            --header 'Remove: type to search'\n'Tab: pick   Enter: remove picked   Esc: leave' \
             --preview 'pacman -Qi {}')
         test -n "$picked"; or return 0
         r $picked
@@ -85,7 +85,7 @@ function sf --description 'Search the official repos and the AUR and install the
     set -l query "$argv"
     while true
         set -l picked (paru -Sl | fzf --multi --query "$query" \
-            --header 'Install   Type to search   Tab: pick   Enter: install picked   Esc: leave' \
+            --header 'Install: type to search'\n'Tab: pick   Enter: install picked   Esc: leave' \
             --preview 'paru -Si {2}')
         test -n "$picked"; or return 0
         s (string split -f2 ' ' -- $picked)

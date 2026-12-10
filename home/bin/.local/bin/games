@@ -294,11 +294,11 @@ pick_exe() {
                 "$(basename "$path")" "$(dirname "$(windows_path "$path" "$prefix")")/")$'\n'
         done < <(if ((show_all)); then all_exes "$prefix"; else printf '%s\n' "$new"; fi)
         rows=$(printf '%s' "$rows" | sort -t$'\t' -k1,1nr | cut -f2-)
-        ((show_all)) || rows+=$'\n'"+all"$'\t'"…  Show every exe in this prefix$( ((hidden)) && echo " ($hidden hidden: uninstallers, redistributables)")"
-        rows+=$'\n'"+again"$'\t'"…  Look again (if the installer was still running)"
-        rows+=$'\n'"+type"$'\t'"…  Type the exe's path myself"
+        ((show_all)) || rows+=$'\n'"+all"$'\t'"- Show every exe in this prefix$( ((hidden)) && echo " ($hidden hidden: uninstallers, redistributables)")"
+        rows+=$'\n'"+again"$'\t'"- Look again (if the installer was still running)"
+        rows+=$'\n'"+type"$'\t'"- Type the exe's path myself"
         pick=$(printf '%s\n' "$rows" | sed '/^$/d' | SHELL=bash fzf --delimiter '\t' --with-nth 2 \
-            --header "Pick the game's exe (the one you'd double-click on Windows)   Esc: cancel" \
+            --header $'Pick the game\'s exe (what you\'d double-click)\nEnter: pick   Esc: cancel' \
             --no-sort) || return 1
         case ${pick%%$'\t'*} in
             +all) show_all=1 ;;
@@ -344,9 +344,9 @@ pick_setup() {
     local found pick path
     found=$(find "$HOME/Downloads" -maxdepth 2 -type f -iname '*.exe' -printf '%p\t%f\n' 2>/dev/null | sort -t$'\t' -k2 -f)
     if [[ -n $found ]]; then
-        pick=$( { printf '%s\n' "$found"; printf '+type\t…  Type the path myself\n'; } | SHELL=bash fzf \
+        pick=$( { printf '%s\n' "$found"; printf '+type\t- Type the path myself\n'; } | SHELL=bash fzf \
             --delimiter '\t' --with-nth 2 --no-sort \
-            --header 'Pick the installer (setup .exe) from Downloads   Esc: cancel') || return 1
+            --header $'Pick the installer (setup .exe) from Downloads\nEnter: pick   Esc: cancel') || return 1
         pick=${pick%%$'\t'*}
         [[ $pick != +type ]] && { printf '%s' "$pick"; return 0; }
     fi
@@ -371,12 +371,12 @@ install_game() {
     before=$(mktemp)
     all_exes "$prefix" >"$before"
     log="$state_dir/$slug-install.log"
-    say "→ prefix $(shorten "$prefix")"
-    say "→ running the installer. Click through it, and keep the folder it suggests."
+    say "- prefix $(shorten "$prefix")"
+    say "- running the installer. Click through it, and keep the folder it suggests."
     say "  (The very first time, umu downloads Proton and Steam's runtime first, about 1 GB.)"
     WINEPREFIX=$prefix GAMEID=umu-default PROTONPATH=$default_proton umu-run "$setup" >"$log" 2>&1 || err=$?
     ((err == 0)) || say "The installer stopped with an error ($err); its log: $(shorten "$log")"
-    say "→ installer closed. Looking for the game's exe..."
+    say "- installer closed. Looking for the game's exe..."
 
     if ! exe=$(pick_exe "$prefix" "$before"); then
         rm -f "$before"
@@ -389,7 +389,7 @@ install_game() {
     # Inside the prefix: store the path relative to it, so moving ~/Games is easy.
     [[ $exe == "$prefix/"* ]] && exe=${exe#"$prefix/"} || exe=$(shorten "$exe")
     save_game "$slug" "$name" "$prefix" "$exe" "$flags"
-    say "✓ Saved $name. It's in the app launcher, and in: $me"
+    say "Saved $name. It's in the app launcher, and in: $me"
     say "  You can delete the installer now: $(shorten "$setup")"
 }
 
@@ -407,16 +407,16 @@ add_game() {
     if [[ $exe == */drive_c/* ]]; then
         prefix=${exe%%/drive_c/*}
         exe=${exe#"$prefix/"}
-        say "→ it's already inside a prefix; using $(shorten "$prefix")"
+        say "- it's already inside a prefix; using $(shorten "$prefix")"
     else
         prefix="$games_dir/$slug"
         mkdir -p "$prefix"
         exe=$(shorten "$exe")
-        say "→ new prefix $(shorten "$prefix") (umu fills it the first time you play)"
+        say "- new prefix $(shorten "$prefix") (umu fills it the first time you play)"
     fi
     flags=$(ask_flags)
     save_game "$slug" "$name" "$prefix" "$exe" "$flags"
-    say "✓ Saved $name. It's in the app launcher, and in: $me"
+    say "Saved $name. It's in the app launcher, and in: $me"
 }
 
 # --- Changing and removing --------------------------------------------------
@@ -430,9 +430,9 @@ pick_proton() {
         d=$(basename "$d")
         rows+=$'\n'"$d"$'\t'"$(printf '%-13s stays this version' "$d")"
     done
-    rows+=$'\n'"+type"$'\t'"…  Another Proton folder (type its path)"
+    rows+=$'\n'"+type"$'\t'"- Another Proton folder (type its path)"
     pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
-        --header 'Pick a Proton version   Esc: keep the current one') || return 1
+        --header $'Pick a Proton version\nEnter: pick   Esc: keep the current one') || return 1
     pick=${pick%%$'\t'*}
     if [[ $pick == +type ]]; then
         read -rep "Proton folder: " path || return 1
@@ -455,7 +455,7 @@ edit_game() {
         rows+=$'\n'"gameid"$'\t'"$(printf '%-16s %s' "umu fixes id" "$(get "$slug" gameid)")"
         rows+=$'\n'"exe"$'\t'"$(printf '%-16s %s' "Game exe" "$(windows_path "$(exe_of "$slug")" "$(prefix_of "$slug")")")"
         pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
-            --header "Edit $(get "$slug" name)   Enter: change   Esc: done") || break
+            --header "Edit $(get "$slug" name)"$'\nEnter: change   Esc: done') || break
         case ${pick%%$'\t'*} in
             name)
                 read -rep "New name: " -i "$(get "$slug" name)" value || continue
@@ -570,14 +570,14 @@ preview() {
     prefix=$(prefix_of "$slug")
     say "Game      $(windows_path "$exe" "$prefix")"
     say "Prefix    $(shorten "$prefix")"
-    [[ -f $exe ]] || { say ""; say "⚠ The exe is missing. Ctrl-E, then Game exe, to pick it again."; }
+    [[ -f $exe ]] || { say ""; say "Warning: the exe is missing. Ctrl-E, then Game exe, to pick it again."; }
 }
 
 rows() {
     local s
     for s in $(slugs); do printf '%s\t%s\n' "$s" "$(get "$s" name)"; done | sort -t$'\t' -k2 -f
-    printf '+install\t＋ Install a game from its setup.exe\n'
-    printf '+add\t＋ Add a game that is already unpacked\n'
+    printf '+install\t+ Install a game from its setup.exe\n'
+    printf '+add\t+ Add a game that is already unpacked\n'
 }
 
 menu() {
@@ -586,7 +586,7 @@ menu() {
     while true; do
         out=$(rows | SHELL=bash fzf --query "$query" --delimiter '\t' --with-nth 2 --no-sort \
             --expect ctrl-e,ctrl-w,ctrl-o,ctrl-d \
-            --header 'Games   Enter: play   Ctrl-E: edit   Ctrl-W: winetricks   Ctrl-O: folder   Ctrl-D: remove   Esc: leave' \
+            --header $'Enter: play  Ctrl-E: edit  Ctrl-W: winetricks\nCtrl-O: folder  Ctrl-D: remove  Esc: leave' \
             --preview "$(printf '%q' "$self") preview {1}" --preview-window 'right,50%,wrap') || return 0
         query=''
         key=$(head -n1 <<<"$out")
