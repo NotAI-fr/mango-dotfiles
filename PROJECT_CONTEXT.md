@@ -165,6 +165,16 @@ These are agreed. Don't reopen them without new evidence.
   per theme (about 200 MB). The install script puts them in
   `~/Pictures/Wallpapers/` (renamed from `Walls` on 2026-12-02 at David's
   request).
+- **New walls are tried outside the repo first**, in `~/Pictures/new-walls`
+  (never under `~/Pictures/Wallpapers`, because `dots save` adopts every
+  file there into the public repo and git keeps it forever). Try one with
+  `wallpaper FILE`; delete the ones you don't want. `walls-add` then moves
+  the keepers into `material-you`: each becomes a JPG (quality 92; a JPG is
+  moved unchanged) named with the next number after the highest one there
+  (Material You walls are plain numbers since 2026-12-10, because the
+  picker shows pictures, not names), the original is deleted only after its
+  JPG is written, and `dots save` pushes them. It asks once; `walls-add -n`
+  only shows the plan.
 
 ### Wallpaper picker
 
@@ -326,6 +336,7 @@ These are agreed. Don't reopen them without new evidence.
 | Idle | hypridle, plus a caffeine toggle to stop the screen locking |
 | Power menu | wlogout |
 | Launcher, Bluetooth, Wi-Fi | rofi (launcher, Bluetooth script, new Wi-Fi menu) |
+| Adding new walls | `walls-add`: moves the pictures in `~/Pictures/new-walls` into the Material You walls as numbered JPGs (ImageMagick), then runs `dots save`. Shows the plan, asks once; `--dry-run` only shows |
 | Package caches | `cache-clean` (fish: `cc`): pacman cache via paccache (keeps the newest 2 versions), paru/yay build leftovers, picture previews. Shows space, asks once; `--dry-run` only shows |
 | Folder sync (music to USB and others) | `folder-sync`: an rsync script that makes one folder an exact copy of another, deleting removed files after asking. Pick the two folders each time (Tab completes, plugged-in sticks are listed) and save them as a named preset; presets are plain lines in `~/.config/folder-sync/presets`. Replaces FolderSync and the earlier `music-sync` |
 
@@ -742,6 +753,11 @@ at the result.
   colour, delete `~/.local/share/icons/Papirus-Dark` and tell Claude.
 - Kate: its icon cache (`~/.cache/icon-cache.kcache`) is deleted on each
   switch so it looks again; check its folder icons follow.
+
+- `walls-add` (2026-12-10): run `walls-add -n` with a few walls in
+  `~/Pictures/new-walls`, check the numbers follow the highest one, then
+  `walls-add` and check the new walls open in Super+W under Material You.
+  Needs `sudo pacman -S imagemagick` first if `magick` is missing.
 
 ### Known loose ends (not broken, just noted)
 
@@ -2056,6 +2072,37 @@ live, and what is left.
   not loaded by a real Waybar; the mockups are HTML with a stand-in font.
   Verified live by David: not yet.
 
+- **2026-12-10 (walls-add):** David agreed to stop naming walls (the picker
+  shows pictures, not names) and to a small command that adds keepers from
+  the test folder. New `home/bin/.local/bin/walls-add`: takes every picture
+  (jpg, jpeg, png, webp, avif, jxl, gif, bmp, tif, tiff) directly in
+  `~/Pictures/new-walls`, finds the highest `N.ext` in
+  `~/Pictures/Wallpapers/material-you` (any extension counts), and gives
+  each the next number as `N.jpg`. Non-JPGs go through `magick FILE[0]
+  -auto-orient -quality 92` (first frame only, so a GIF makes one
+  picture), written under a hidden temporary name and renamed when
+  complete; JPGs are moved unchanged, since re-encoding a JPG only loses
+  quality. The original is deleted only once its JPG exists; a failed
+  conversion leaves the original in the test folder and makes the command
+  exit with an error. It never overwrites an existing number. Shows the
+  plan, asks once, then runs `dots save "Material You: N new walls"`;
+  `-n`/`--dry-run` only shows the plan. No timer, nothing in the
+  background. `imagemagick` added to `packages/pacman.txt`.
+  Tests: scripts suite gains 28 walls-add checks with fake `magick` and
+  `dots` (numbering after 23 with gaps and a named wall present, dry run and
+  "no" change nothing, spaces in names, JPG not re-encoded, failure keeps
+  the original and leaves no half-written file, second run continues the
+  numbering), plus 2 checks that run the real ImageMagick when the PC has
+  it (in the cloud they ran through ImageMagick 6's `convert` as a stand-in
+  and wrote a real JPEG). Scripts 446 pass; one existing failure,
+  "shellcheck found problems", comes from 4 notes in older test lines that
+  the newer shellcheck (0.11) installed here reports; `walls-add` itself is
+  clean. Theme 847 pass; dots and install skip in the cloud (no stow).
+  Not tested: the real `magick` 7 on the PC, and the real `dots save`
+  adopting the new files (its adoption of new walls in theme folders is
+  tested in the dots suite). Verified live by David: not yet.
+
+
 ## 9. Where things live
 
 Every folder inside `home/` is one **stow package**: a small copy of your home
@@ -2104,7 +2151,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls-add`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls-add` (new Material You walls from the test folder, numbered, as JPGs), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |

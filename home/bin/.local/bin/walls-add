@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# walls-add: move the walls you liked into your Material You wallpapers.
+#
+#   walls-add            show the plan, ask once, then add and save
+#   walls-add --dry-run  only show the plan (also: -n); changes nothing
+#
+# How to use it: keep new walls you are trying out in ~/Pictures/new-walls
+# (try one with `wallpaper FILE`). Delete the ones you don't like. When only
+# keepers are left, run walls-add. For each picture there it:
+#   1. turns it into a JPG (quality 92) with ImageMagick's `magick`; a
+#      picture that is already a JPG is moved as it is, so it loses nothing,
+#   2. names it with the next free number after the highest number already
+#      in ~/Pictures/Wallpapers/material-you (so after 23.jpg comes 24.jpg),
+#   3. puts it in that folder, and deletes the original only once the JPG
+#      was written without an error.
+# Then it runs `dots save`, which puts the new walls in the repo and pushes
+# them to GitHub, so they show up in the wallpaper picker (Super+W).
+#
+# Why a separate test folder: `dots save` adopts every file under
+# ~/Pictures/Wallpapers into the public repo, and git keeps old files
+# forever. Walls you are only trying stay out of the repo this way.
+#
+# Nothing runs in the background: it only does something when you run it.
+
+set -uo pipefail
+
+from="$HOME/Pictures/new-walls"
+to="$HOME/Pictures/Wallpapers/material-you"
+dry_run=0
+case ${1:-} in
+    -n | --dry-run) dry_run=1 ;;
+    -h | --help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    '') ;;
+    *) echo "walls-add: unknown option $1 (try --dry-run or --help)" >&2; exit 1 ;;
+esac
+
+[[ -d $from ]] || { echo "walls-add: no test folder yet. Put new walls in ~/Pictures/new-walls first."; exit 1; }
+[[ -d $to ]] || { echo "walls-add: can't find ~/Pictures/Wallpapers/material-you" >&2; exit 1; }
+
+# The pictures waiting in the test folder (not hidden files, not subfolders).
+walls=()
+for f in "$from"/*; do
+    [[ -f $f ]] || continue
+    case ${f,,} in
+        *.jpg | *.jpeg | *.png | *.webp | *.avif | *.jxl | *.gif | *.bmp | *.tif | *.tiff) walls+=("$f") ;;
+        *) echo "Skipping ${f##*/}: not a picture." ;;
+    esac
+done
+if ((${#walls[@]} == 0)); then
+    echo "No pictures in ~/Pictures/new-walls. Nothing to do."
+    exit 0
+fi
+
+# Highest number already used, whatever the file type (24.png counts too).
+last=0
+for f in "$to"/*; do
+    name=${f##*/}
+    [[ $name =~ ^([0-9]+)\.[^.]+$ ]] || continue
+    n=$((10#${BASH_REMATCH[1]}))
+    ((n > last)) && last=$n
+done
+
+echo "Adding ${#walls[@]} walls to ~/Pictures/Wallpapers/material-you (highest number now: $last):"
+n=$last
+for f in "${walls[@]}"; do
+    n=$((n + 1))
+    case ${f,,} in
+        *.jpg | *.jpeg) how="moved as it is" ;;
+        *) how="made into a JPG" ;;
+    esac
+    printf '   %s  ->  %s.jpg  (%s)\n' "${f##*/}" "$n" "$how"
+done
+echo
+
+if ((dry_run)); then
+    echo "Dry run: nothing was changed."
+    exit 0
+fi
+
+if ! command -v magick >/dev/null; then
+    echo "walls-add: ImageMagick is missing. Install it with  sudo pacman -S imagemagick" >&2
+    exit 1
+fi
+
+read -r -p "Add them and save to GitHub? The originals are deleted once each JPG is made. [y/N] " answer || answer=
+if [[ ! $answer =~ ^[Yy] ]]; then
+    echo "Nothing was changed."
+    exit 0
+fi
+
+added=0
+failed=0
+n=$last
+for f in "${walls[@]}"; do
+    n=$((n + 1))
+    out="$to/$n.jpg"
+    if [[ -e $out ]]; then   # never overwrite a wall
+        echo "   $n.jpg already exists, so ${f##*/} stays where it is."
+        failed=$((failed + 1))
+        continue
+    fi
+    case ${f,,} in
+        *.jpg | *.jpeg)
+            mv -n -- "$f" "$out" ;;
+        *)
+            # [0]: only the first frame of a GIF. The JPG is written next to
+            # the others under a temporary name, then renamed when complete.
+            if magick "${f}[0]" -auto-orient -quality 92 "$to/.$n.jpg.part.jpg" &&
+                [[ -s $to/.$n.jpg.part.jpg ]]; then
+                mv -n -- "$to/.$n.jpg.part.jpg" "$out" && rm -f -- "$f"
+            else
+                rm -f -- "$to/.$n.jpg.part.jpg"
+            fi
+            ;;
+    esac
+    if [[ -s $out && ! -e $f ]]; then
+        echo "   ${f##*/} -> $n.jpg"
+        added=$((added + 1))
+    else
+        echo "   ${f##*/}: could not be converted, so it stays in ~/Pictures/new-walls."
+        failed=$((failed + 1))
+    fi
+done
+echo
+
+if ((added == 0)); then
+    echo "No walls were added, so there is nothing to save."
+    exit 1
+fi
+echo "Added $added walls. Saving them with dots save..."
+dots save "Material You: $added new walls"
+((failed == 0))

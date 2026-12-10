@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/bin/.local/bin/walls-add" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -724,6 +724,81 @@ check "cache-clean: other app caches kept" test -f "$home/.cache/helium/keep-me"
 cc_run "" --bogus
 check "cache-clean: unknown option refused" grep -q "unknown option" "$home/out"
 check "cache-clean: unknown option changes nothing" test -f "$home/.cache/paru/clone/budslink-git/src/source.tar"
+
+# walls-add. magick and dots are fakes: magick copies the picture to the
+# file name it was given (or fails for pictures named bad.*), dots writes
+# down how it was called. One extra run uses the real ImageMagick when this
+# PC has it.
+wa_script="$repo/home/bin/.local/bin/walls-add"
+mkdir -p "$work/wabin"
+cat >"$work/wabin/magick" <<'EOF'
+#!/usr/bin/env bash
+echo "magick $*" >>"$FAKE_LOG"
+src=${1%\[0\]}
+[[ ${src##*/} == bad.* ]] && exit 1
+cp "$src" "${!#}"
+EOF
+# shellcheck disable=SC2016  # $* and $FAKE_LOG belong to the fake
+printf '#!/bin/sh\necho "dots $*" >>"$FAKE_LOG"\n' >"$work/wabin/dots"
+chmod +x "$work/wabin/"*
+my="Pictures/Wallpapers/material-you"
+wa_run() {   # wa_run ANSWER ARGS...: fresh home with walls 4, 9, 23 and Kita.png, plus four test files
+    local answer=$1 f
+    shift
+    home="$work/home$((++runs))"
+    mkdir -p "$home/Pictures/new-walls" "$home/$my"
+    for f in 4.jpg 9.jpg 23.jpg Kita.png; do echo old >"$home/$my/$f"; done
+    for f in a-sky.png b-sea.JPG "c city.webp" d-notes.txt; do echo "$f" >"$home/Pictures/new-walls/$f"; done
+    log="$home/calls.log"
+    : >"$log"
+    echo "$answer" | HOME="$home" PATH="$work/wabin:$PATH" FAKE_LOG="$log" "$wa_script" "$@" >"$home/out" 2>&1
+}
+wa_run "" --dry-run
+check "walls-add: dry run numbers after the highest wall" grep -q "a-sky.png  ->  24.jpg" "$home/out"
+check "walls-add: dry run keeps counting up" grep -q "c city.webp  ->  26.jpg" "$home/out"
+check "walls-add: says a JPG is moved as it is" grep -q "b-sea.JPG  ->  25.jpg  (moved as it is)" "$home/out"
+check "walls-add: skips files that are not pictures" grep -q "Skipping d-notes.txt" "$home/out"
+check "walls-add: dry run converts nothing" not logged "magick"
+check "walls-add: dry run does not save" not logged "dots"
+check "walls-add: dry run keeps the originals" test -f "$home/Pictures/new-walls/a-sky.png"
+check "walls-add: dry run adds nothing" not test -e "$home/$my/24.jpg"
+wa_run "n"
+check "walls-add: answering no converts nothing" not logged "magick"
+check "walls-add: answering no keeps the originals" test -f "$home/Pictures/new-walls/c city.webp"
+wa_run "y"
+check "walls-add: converts at quality 92" logged "magick $home/Pictures/new-walls/a-sky.png[0] -auto-orient -quality 92"
+check "walls-add: PNG becomes 24.jpg" test "$(cat "$home/$my/24.jpg")" = a-sky.png
+check "walls-add: JPG moved unchanged to 25.jpg" test "$(cat "$home/$my/25.jpg")" = b-sea.JPG
+check "walls-add: file name with a space works" test "$(cat "$home/$my/26.jpg")" = "c city.webp"
+check "walls-add: JPG is not re-encoded" not logged "b-sea.JPG"
+check "walls-add: originals deleted after success" not test -e "$home/Pictures/new-walls/a-sky.png"
+check "walls-add: non-pictures left alone" test -f "$home/Pictures/new-walls/d-notes.txt"
+check "walls-add: no half-written files left" test -z "$(find "$home/$my" -name '.*')"
+check "walls-add: old walls untouched" test "$(cat "$home/$my/23.jpg")" = old
+check "walls-add: saves with dots" logged "dots save Material You: 3 new walls"
+echo bad >"$home/Pictures/new-walls/bad.png"
+: >"$log"
+echo y | HOME="$home" PATH="$work/wabin:$PATH" FAKE_LOG="$log" "$wa_script" >"$home/out" 2>&1
+wa_status=$?
+check "walls-add: second run continues at 27" logged "magick $home/Pictures/new-walls/bad.png[0] -auto-orient -quality 92 $home/$my/.27.jpg.part.jpg"
+check "walls-add: a failed conversion keeps its original" test -f "$home/Pictures/new-walls/bad.png"
+check "walls-add: a failed conversion leaves no JPG" not test -e "$home/$my/27.jpg"
+check "walls-add: a failed conversion leaves no half-written file" test -z "$(find "$home/$my" -name '.*')"
+check "walls-add: a failed conversion is reported" grep -q "bad.png: could not be converted" "$home/out"
+check "walls-add: a failure makes it exit with an error" test "$wa_status" -ne 0
+check "walls-add: nothing to save when nothing was added" not logged "dots"
+check "walls-add: earlier walls kept" test -f "$home/$my/26.jpg"
+if command -v magick >/dev/null; then   # the real ImageMagick (on David's PC)
+    home="$work/home$((++runs))"
+    mkdir -p "$home/Pictures/new-walls" "$home/$my"
+    magick -size 40x30 xc:red "$home/Pictures/new-walls/red.png"
+    log="$home/calls.log"
+    mkdir -p "$work/wabin-real"
+    cp "$work/wabin/dots" "$work/wabin-real/dots"
+    echo y | HOME="$home" PATH="$work/wabin-real:$PATH" FAKE_LOG="$log" "$wa_script" >"$home/out" 2>&1
+    check "walls-add: real ImageMagick writes a JPEG" test "$(od -An -tx1 -N3 "$home/$my/1.jpg" | tr -d ' ')" = ffd8ff
+    check "walls-add: real ImageMagick run deletes the PNG" not test -e "$home/Pictures/new-walls/red.png"
+fi
 check "fish: cc runs cache-clean" grep -q "cache-clean \$argv" "$repo/home/fish/.config/fish/conf.d/mango-shortcuts.fish"
 check "pacman-contrib (paccache) is in the package list" grep -qE "^pacman-contrib( |$)" "$repo/packages/pacman.txt"
 
