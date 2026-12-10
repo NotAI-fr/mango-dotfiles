@@ -1,3 +1,0 @@
-com.github.finefindus.eyedropper
-com.obsproject.Studio
-org.vinegarhq.Sober

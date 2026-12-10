@@ -1,18 +1,15 @@
 #!/usr/bin/env bash
 # caffeine: stop the screen from locking by itself.
 #
-#   caffeine toggle              flip on/off (the Waybar button and Super+Shift+C)
+#   caffeine toggle              flip on/off (Super+Shift+C)
 #   caffeine toggle true|false   switch on or off (the SwayNC button)
 #   caffeine status              print on or off
 #   caffeine swaync              print true or false (the SwayNC button)
-#   caffeine waybar              one line of JSON for the Waybar button
 #
 # hypridle is what locks the screen after 5 minutes idle. Caffeine "on" simply
 # means hypridle is not running; "off" starts it again. Nothing is saved, so
 # after a log-in Mango starts hypridle and caffeine is off.
 set -euo pipefail
-
-readonly waybar_signal=9 # matches "signal" in waybar/modules.jsonc
 
 status() {
     if pgrep -x hypridle >/dev/null 2>&1; then echo off; else echo on; fi
@@ -41,18 +38,9 @@ case ${1:-} in
             setsid -f hypridle >/dev/null 2>&1
             notify-send "Caffeine" "󰛊 Off: the screen locks after 5 minutes idle." || true
         fi
-        sleep 0.3 # give hypridle a moment to stop or start
-        pkill -RTMIN+"$waybar_signal" -x waybar 2>/dev/null || true
-        ;;
-    waybar)
-        if [[ $(status) == on ]]; then
-            echo '{"text":"󰅶","class":"on","tooltip":"Caffeine on: the screen will not lock by itself"}'
-        else
-            echo '{"text":"󰛊","class":"off","tooltip":"Caffeine off"}'
-        fi
         ;;
     *)
-        echo "usage: caffeine {toggle [true|false]|status|swaync|waybar}" >&2
+        echo "usage: caffeine {toggle [true|false]|status|swaync}" >&2
         exit 1
         ;;
 esac

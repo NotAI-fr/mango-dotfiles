@@ -39,7 +39,6 @@ swaybg                  # draws the wallpaper
 adw-gtk-theme
 qt6ct
 otf-firamono-nerd
-ttf-jetbrains-mono-nerd # second coding font (installed on this PC)
 noto-fonts              # normal fonts for web pages
 noto-fonts-emoji
 papirus-icon-theme
@@ -117,6 +116,3 @@ power-profiles-daemon   # power profiles; Mango sets "performance" at login
 python-pipx             # installs juice-lyrics (and its `999` command)
 rust                    # builds the patched mpd-discord-rpc (album art)
 cloudflared             # the art tunnel mpd-discord-rpc's supervisor starts
-umu-launcher
-gamemode
-python-gobject

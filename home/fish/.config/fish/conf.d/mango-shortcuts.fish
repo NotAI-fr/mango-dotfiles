@@ -26,10 +26,6 @@ function s --description 'Install packages with paru and add them to the package
     end
 end
 
-function ss --description 'Search for packages with paru'
-    paru -Ss $argv
-end
-
 function syu --description 'Upgrade the system with paru'
     paru -Syu $argv
 end
