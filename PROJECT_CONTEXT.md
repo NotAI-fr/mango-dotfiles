@@ -2219,7 +2219,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls-add`, `~/.local/bin/games`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls-add` (new Material You walls from the test folder, numbered, as JPGs), `games` (the umu game manager), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls-add`, `~/.local/bin/games`, `~/.local/bin/pick-file`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls-add` (new Material You walls from the test folder, numbered, as JPGs), `games` (the umu game manager), `pick-file` (opens the desktop's "Open file" window through the XDG portal and prints the chosen path), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
@@ -2612,3 +2612,29 @@ live yet**; it is what the script does and what each app is expected to do.
   (new: no non-ASCII characters in the script, header on two lines).
   Not checked: the fish header strings in a real fish (no fish in this
   cloud box). Verified live by David: not yet.
+- **2026-12-10 (games: file window):** David wanted every "where is the
+  file" step to open the desktop's file chooser (Luciole answers the
+  portal's FileChooser on his PC; we don't choose the picker, we only call
+  the standard portal). New `home/bin/.local/bin/pick-file` (python, Gio):
+  calls `org.freedesktop.portal.FileChooser.OpenFile` on the session bus,
+  waits for the Request's Response signal, prints the path. Options:
+  `--title`, `--folder` (start folder), `--filter "Name:*.exe"` (lower and
+  upper case both added, plus "All files"), `--directory`. Exit 0 chosen, 1
+  cancelled, 2 no portal/session. Python rather than `gdbus call` because
+  the answer arrives later as a signal on the caller's own connection;
+  rather than zenity because zenity's GTK dialog only goes through the
+  portal when forced. New package: `python-gobject` (pacman.txt).
+  `games` uses it for: the installer (starts in ~/Downloads; the fzf list of
+  Downloads is gone), `games add` with no path (starts in ~), "Choose the
+  exe in the file window" in the exe list (starts in the prefix's drive_c),
+  and another Proton folder (folder mode). Without a desktop or pick-file
+  it asks in the terminal (bash readline: Tab completes paths like after
+  cd; fish's own completion can't be borrowed by a bash script); quotes,
+  file:// and ~ are accepted, a wrong path asks again, Enter cancels.
+  Tests: games 103 pass (fake pick-file: chosen, cancelled, no desktop,
+  not installed), new `tests/pick-file-test.sh` 13 pass against a fake
+  portal on a private D-Bus (title, start folder, filters, folder mode,
+  %20 in the returned URI, cancel, no portal, no bus). Scripts suite
+  unchanged (450 pass, the same 1 old shellcheck failure as on main).
+  Not checked live: Luciole opening as the dialog, and whether it honours
+  the start folder and the .exe filter. Verified live by David: not yet.
