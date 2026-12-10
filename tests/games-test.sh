@@ -3,7 +3,7 @@
 # Checks the `games` command (home/bin/.local/bin/games) in a throwaway home.
 # Run from anywhere:  bash tests/games-test.sh
 #
-# umu-run, fzf, gamemoderun, xdg-open and setsid are fakes:
+# umu-run, fzf, mangohud, gamemoded, xdg-open and setsid are fakes:
 # - umu-run writes down how it was called (arguments, folder, the variables
 #   umu reads) and, when handed an installer, "installs" a pretend game into
 #   the prefix: a big game exe, a small launcher, an uninstaller, a
@@ -41,7 +41,8 @@ fake umu-run '
 {
     echo "umu-run $*"
     echo "  cwd=$PWD"
-    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-} MANGOHUD_CONFIG=${MANGOHUD_CONFIG:-}"
+    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-} HUDFILE=${MANGOHUD_CONFIGFILE:-}"
+    if [[ -n ${MANGOHUD_CONFIGFILE:-} ]]; then sed "s/^/  hud: /" "$MANGOHUD_CONFIGFILE"; fi
 } >>"$FAKE_LOG"
 if [[ ${1,,} == *setup*.exe ]]; then
     c=$WINEPREFIX/drive_c
@@ -54,7 +55,15 @@ if [[ ${1,,} == *setup*.exe ]]; then
     head -c 9000 /dev/zero >"$c/GOG Games/Dead Cells/redist/vcredist_x64.exe"
 fi
 exit "${FAKE_UMU_EXIT:-0}"'
-fake gamemoderun 'echo "gamemoderun $*" >>"$FAKE_LOG"; exec "$@"'
+fake mangohud 'echo "mangohud $*" >>"$FAKE_LOG"; exec "$@"'
+# gamemoded -r holds gamemode until it is stopped; the fake notes both.
+cat >"$fakes/gamemoded" <<'EOF2'
+#!/usr/bin/env bash
+echo "gamemoded $*" >>"$FAKE_LOG"
+trap 'echo "gamemoded stopped" >>"$FAKE_LOG"; exit 0' TERM
+while :; do /usr/bin/sleep 0.05; done
+EOF2
+chmod +x "$fakes/gamemoded"
 # pick-file (the file window) answers with the next line of $FAKE_PICK:
 # a path, CANCEL (exit 1) or NONE (no desktop: exit 2). No file = not installed.
 fake pick-file '
@@ -93,6 +102,8 @@ new_home() {
     home="$work/home$((++homes))"
     mkdir -p "$home/Downloads" "$home/.local/bin"
     ln -s "$games" "$home/.local/bin/games"
+    mkdir -p "$home/.config/MangoHud"
+    ln -s "$repo/home/mangohud/.config/MangoHud/MangoHud.conf" "$home/.config/MangoHud/MangoHud.conf"
     log="$home/calls.log"
     out="$home/out"
     : >"$log"
@@ -128,6 +139,7 @@ check "games: only plain characters (fancy glyphs showed as boxes in kitty)" not
 check "games: list header fits two short lines" eval 'grep -F "Enter: play" "$games" | grep -q "\\\\nCtrl-O"'
 check "mangohud is in pacman.txt" grep -qE '^mangohud([[:space:]]|$)' "$repo/packages/pacman.txt"
 check "MangoHud: horizontal strip" grep -qx "horizontal" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
+check "MangoHud: shows which chip" grep -q "^gpu_name" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
 check "MangoHud: no power readings (0 W without root)" not grep -qE "^(cpu|gpu)_power" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
 check "gamemode is in pacman.txt" grep -qE '^gamemode([[:space:]]|$)' "$repo/packages/pacman.txt"
 
@@ -166,9 +178,13 @@ check "play: finds a game by its name, any case" logged "umu-run $prefix/drive_c
 check "play: starts in the game's folder" logged "cwd=$prefix/drive_c/GOG Games/Dead Cells"
 check "play: Radeon via DRI_PRIME" logged "DRI_PRIME=1"
 check "play: same prefix and Proton" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton GAMEID=umu-default"
-check "play: gamemode wraps umu-run" logged "gamemoderun umu-run"
-check "play: MangoHud on" logged "MANGOHUD=1"
-check "play: MangoHud reports the Radeon when the game runs on it" logged "MANGOHUD_CONFIG=read_cfg,pci_dev=0000:0a:00.0"
+check "play: gamemode requested from its service" logged "gamemoded -r"
+check "play: no gamemoderun (its library fails inside umu)" not logged "gamemoderun"
+check "play: MangoHud wraps umu-run (Vulkan and OpenGL games)" logged "mangohud umu-run"
+check "play: MangoHud gets its own config copy" logged "HUDFILE=$home/.local/state/games/mangohud.conf"
+check "play: the copy keeps your MangoHud settings" logged "hud: horizontal"
+check "play: MangoHud reports the Radeon when the game runs on it" logged "hud: pci_dev=0000:0a:00.0"
+check "play: pci_dev not passed through MANGOHUD_CONFIG" not logged "MANGOHUD_CONFIG="
 check "play: playtime written" test -s "$home/.local/state/games/dead-cells.played"
 check "play: says how long" said "Played "
 check "play: log kept" test -f "$home/.local/state/games/dead-cells.log"
@@ -182,10 +198,12 @@ conf="$home/.config/games/dead-cells.conf"
 sed -i 's/^flags = .*/flags = gamemode/; s/^env = .*/env = DXVK_HUD=fps $(touch PWNED) not-a-setting/; s/^args = .*/args = -windowed -nosplash/' "$conf"
 : >"$log"
 g '' -- play dead-cells
-check "settings: gamemode wraps umu-run" logged "gamemoderun umu-run"
+check "settings: gamemode requested" logged "gamemoded -r"
+sleep 0.3
+check "settings: gamemode let go after the game" logged "gamemoded stopped"
 check "settings: env passed on" logged "DXVK_HUD=fps"
 check "settings: Radeon off when not in flags" logged "DRI_PRIME= "
-check "settings: MangoHud off when not in flags" eval 'tail -n1 "$log" | grep -q "MANGOHUD= MANGOHUD_CONFIG=$"'
+check "settings: MangoHud off when not in flags" not logged "mangohud umu-run"
 check "settings: launch options passed" logged "DeadCells.exe -windowed -nosplash"
 check "settings: bad env words skipped" said 'skipping "not-a-setting"'
 check "settings: nothing in the file is run" not test -e "$home/PWNED"
@@ -203,7 +221,7 @@ check "edit: MangoHud toggled on" conf_has dead-cells "flags = gamemode gpu mang
 sed -i 's/^flags = .*/flags = mangohud/' "$conf"
 : >"$log"
 g '' -- play dead-cells
-check "MangoHud reports the Intel chip when the game runs on it" logged "MANGOHUD_CONFIG=read_cfg,pci_dev=0000:00:02.0"
+check "MangoHud reports the Intel chip when the game runs on it" logged "hud: pci_dev=0000:00:02.0"
 sed -i 's/^flags = .*/flags = gamemode gpu mangohud/' "$conf"
 g 'Dead Cells GOTY' '|^name' 'ESC' -- edit dead-cells
 check "edit: new name saved" conf_has dead-cells "name = Dead Cells GOTY"
@@ -294,6 +312,18 @@ echo "$home/Protons/GE-Custom" >"$home/picks"
 g '' '|^proton' '|^\+type' 'ESC' -- edit tunic
 check "proton folder: file window in folder mode" logged "--directory"
 check "proton folder: saved with ~" conf_has tunic "proton = ~/Protons/GE-Custom"
+
+# A game unpacked to ~/Games/Balatro: its prefix must not be ~/Games/balatro
+# (the same name apart from case) or that very folder.
+mkdir -p "$home/Games/Balatro"
+touch "$home/Games/Balatro/Balatro.exe"
+g $'\n\n\n' -- add "$home/Games/Balatro/Balatro.exe"
+check "unpacked in ~/Games: prefix kept apart from the game" conf_has balatro "prefix = ~/Games/balatro-prefix"
+check "unpacked in ~/Games: no look-alike folder made" not test -e "$home/Games/balatro"
+mkdir -p "$home/Games/hollow-knight"
+touch "$home/Games/hollow-knight/hollow_knight.exe"
+g $'Hollow Knight\n\n\n' -- add "$home/Games/hollow-knight/hollow_knight.exe"
+check "same name: prefix not inside the game folder" conf_has hollow-knight "prefix = ~/Games/hollow-knight-prefix"
 
 # An exe already inside a prefix (made by Lutris, say) keeps that prefix.
 mkdir -p "$work/elsewhere/old-prefix/drive_c/Games/Hades"

@@ -2669,6 +2669,38 @@ live yet**; it is what the script does and what each app is expected to do.
   Tests: games 111 pass (pretend /sys/class/drm with both chips).
   Not checked live: the strip itself, and the Radeon's load/temperature
   readings on amdgpu for this SI chip. Verified live by David: not yet.
+- **2026-12-10 (first live game: Balatro):** David added Balatro (unpacked
+  to ~/Games/Balatro) and it opened and played. umu fetched GE-Proton11-17
+  and steamrt4 by itself. His log showed three problems, now fixed:
+  - MangoHud: `MANGOHUD_CONFIG=read_cfg,pci_dev=0000:06:00.0` was split at
+    the colons ("Unknown option '06'", "Failed to parse PCI device ID"), so
+    the chip pin did nothing. Now `games` writes
+    `~/.local/state/games/mangohud.conf` (a copy of MangoHud.conf plus
+    `pci_dev=...`) and points `MANGOHUD_CONFIGFILE` at it; the config file
+    reader doesn't split on colons. It also starts the game with the
+    `mangohud` command instead of MANGOHUD=1, because MANGOHUD=1 only
+    reaches Vulkan games and Balatro (LOVE engine) draws with OpenGL; this
+    is the same as Steam's `mangohud %command%`. `gpu_name` added to the
+    strip so it says which chip the numbers are for.
+  - gamemode: `gamemoderun` preloads libgamemodeauto into every process,
+    and inside umu's steamrt4 container it can't load libgamemode.so (the
+    log filled with "gamemodeauto: dlopen failed"). Now `games` runs
+    `gamemoded -r` (asks the gamemode service directly, outside the
+    container) for as long as the game runs, then stops it.
+  - Prefix next to the game: adding an exe unpacked to ~/Games/Balatro made
+    the prefix ~/Games/balatro, a look-alike folder (and an exe in
+    ~/Games/balatro itself would have put the fake Windows among the game's
+    files). New games whose folder is ~/Games/SLUG (any case) get
+    ~/Games/SLUG-prefix. His existing Balatro entry keeps ~/Games/balatro;
+    it works as is.
+  Harmless log lines, left alone: "MESA-INTEL: Haswell Vulkan support is
+  incomplete" (every Vulkan program loads both chips' drivers, DRI_PRIME=1
+  still puts the Radeon first), "unable to use parent for game drive"
+  (Proton's note for an exe outside the prefix), "Game title not found"
+  (no umu fixes id).
+  Tests: games 120 pass. Not checked live: the HUD in Balatro, gamemoded
+  -r on his PC (`gamemoded -s` while playing should say active), and
+  whether the GPU number moves (the proof it runs on the Radeon).
 - **2026-12-10 (Claude app keeps its login):** David: the Claude desktop
   app asks "Approve Claude on this computer" after every reboot. Seen on
   his PC (read only): the app's own log (`~/.config/Claude/logs/main.log`)
