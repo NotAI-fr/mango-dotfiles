@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2088  # fakes are single-quoted code; ~ is literal text in .conf files
+# Checks the `games` command (home/bin/.local/bin/games) in a throwaway home.
+# Run from anywhere:  bash tests/games-test.sh
+#
+# umu-run, fzf, gamemoderun, xdg-open and setsid are fakes:
+# - umu-run writes down how it was called (arguments, folder, the variables
+#   umu reads) and, when handed an installer, "installs" a pretend game into
+#   the prefix: a big game exe, a small launcher, an uninstaller, a
+#   redistributable and Windows' own files.
+# - fzf picks the first line matching the next answer in $FAKE_FZF
+#   ("KEY|PATTERN"; PATTERN ESC means Esc). It saves the list it was shown.
+# No Proton runs and no window opens. Passing here does NOT prove a game
+# installs or plays on the real PC.
+
+set -uo pipefail
+unset WAYLAND_DISPLAY DISPLAY
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+games="$repo/home/bin/.local/bin/games"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+passes=0
+failures=0
+check() {
+    local message=$1
+    shift
+    if "$@"; then passes=$((passes + 1)); else failures=$((failures + 1)); echo "FAIL: $message"; fi
+}
+not() { ! "$@"; }
+logged() { grep -qF -- "$1" "$log"; }
+said() { grep -qF -- "$1" "$out"; }
+conf_has() { grep -qxF -- "$2" "$home/.config/games/$1.conf"; }
+
+fakes="$work/fakes"
+mkdir -p "$fakes"
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$fakes/$1"; chmod +x "$fakes/$1"; }
+
+fake umu-run '
+{
+    echo "umu-run $*"
+    echo "  cwd=$PWD"
+    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-}"
+} >>"$FAKE_LOG"
+if [[ ${1,,} == *setup*.exe ]]; then
+    c=$WINEPREFIX/drive_c
+    mkdir -p "$c/windows/system32" "$c/Program Files/Internet Explorer" "$c/GOG Games/Dead Cells/redist"
+    head -c 900 /dev/zero >"$c/windows/system32/notepad.exe"
+    head -c 900 /dev/zero >"$c/Program Files/Internet Explorer/iexplore.exe"
+    head -c 5000 /dev/zero >"$c/GOG Games/Dead Cells/DeadCells.exe"
+    head -c 300 /dev/zero >"$c/GOG Games/Dead Cells/Launcher.exe"
+    head -c 9000 /dev/zero >"$c/GOG Games/Dead Cells/unins000.exe"
+    head -c 9000 /dev/zero >"$c/GOG Games/Dead Cells/redist/vcredist_x64.exe"
+fi
+exit "${FAKE_UMU_EXIT:-0}"'
+fake gamemoderun 'echo "gamemoderun $*" >>"$FAKE_LOG"; exec "$@"'
+fake xdg-open 'echo "xdg-open $*" >>"$FAKE_LOG"'
+fake setsid '[[ $1 == -f ]] && shift; exec "$@"'
+fake fzf '
+n=$(( $(cat "$FAKE_FZF.n" 2>/dev/null || echo 0) + 1 ))
+echo "$n" >"$FAKE_FZF.n"
+cat >"$FAKE_FZF.list$n"
+echo "fzf $*" >>"$FAKE_LOG"
+answer=$(sed -n "${n}p" "$FAKE_FZF")
+key=${answer%%|*}
+pattern=${answer#*|}
+[[ $pattern == ESC || -z $answer ]] && exit 130
+[[ " $* " == *" --expect "* ]] && echo "$key"
+grep -m1 -E -- "$pattern" "$FAKE_FZF.list$n" || exit 1'
+
+# A fresh home for each scenario.
+new_home() {
+    home="$work/home$((++homes))"
+    mkdir -p "$home/Downloads" "$home/.local/bin"
+    ln -s "$games" "$home/.local/bin/games"
+    log="$home/calls.log"
+    out="$home/out"
+    : >"$log"
+    : >"$home/fzf"
+    rm -f "$home/fzf.n"
+}
+homes=0
+
+# g INPUT FZF_ANSWERS... -- ARGS: run games with typed INPUT (one answer per
+# line) and fzf answers.
+g() {
+    local input=$1
+    shift
+    : >"$home/fzf"
+    rm -f "$home/fzf.n" "$home"/fzf.list*
+    while [[ $1 != -- ]]; do echo "$1" >>"$home/fzf"; shift; done
+    shift
+    HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" \
+        XDG_STATE_HOME="$home/.local/state" PATH="$fakes:$PATH" FAKE_LOG="$log" FAKE_FZF="$home/fzf" \
+        "$games" "$@" >"$out" 2>&1 <<<"$input"
+}
+shown() { grep -qF -- "$2" "$home/fzf.list$1"; }        # fzf call N listed TEXT
+
+# 1. shellcheck, executable bit, packages.
+if command -v shellcheck >/dev/null; then
+    check "shellcheck found problems" shellcheck "$games" "$repo/tests/games-test.sh"
+else
+    echo "skip: shellcheck not installed"
+fi
+check "games is not executable" test -x "$games"
+check "umu-launcher is in pacman.txt" grep -qE '^umu-launcher([[:space:]]|$)' "$repo/packages/pacman.txt"
+check "gamemode is in pacman.txt" grep -qE '^gamemode([[:space:]]|$)' "$repo/packages/pacman.txt"
+
+# 2. Install from a setup.exe (the Dead Cells mock).
+new_home
+setup="$home/Downloads/setup_dead_cells.exe"
+echo installer >"$setup"
+g $'Dead Cells\n\n\n' '|DeadCells.exe' -- install "$setup"
+prefix="$home/Games/dead-cells"
+check "install: ran the installer in a new prefix" logged "umu-run $setup"
+check "install: prefix ~/Games/dead-cells" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton GAMEID=umu-default"
+check "install: biggest new exe is first" eval 'head -n1 "$home/fzf.list1" | grep -qF "DeadCells.exe"'
+check "install: small launcher is still offered" shown 1 "Launcher.exe"
+check "install: uninstaller hidden" not shown 1 "unins000"
+check "install: redistributable hidden" not shown 1 "vcredist"
+check "install: Windows' own exes hidden" not shown 1 "notepad.exe"
+check "install: Internet Explorer hidden" not shown 1 "iexplore"
+check "install: says how many are hidden" shown 1 "(2 hidden"
+check "install: shows the Windows-style folder" shown 1 "C:/GOG Games/Dead Cells/"
+check "install: saved the name" conf_has dead-cells "name = Dead Cells"
+check "install: saved the prefix with ~" conf_has dead-cells "prefix = ~/Games/dead-cells"
+check "install: saved the exe inside the prefix" conf_has dead-cells "exe = drive_c/GOG Games/Dead Cells/DeadCells.exe"
+check "install: Radeon on by default" conf_has dead-cells "flags = gpu"
+check "install: GE-Proton by default" conf_has dead-cells "proton = GE-Proton"
+desktop="$home/.local/share/applications/games-dead-cells.desktop"
+check "install: launcher file written" grep -qx "Name=Dead Cells" "$desktop"
+check "install: launcher runs games play" grep -qxF "Exec=\"$home/.local/bin/games\" play dead-cells" "$desktop"
+check "install: launcher is a Game" grep -qx "Categories=Game;" "$desktop"
+check "install: the installer was not saved as a game" not grep -rq "setup_dead_cells" "$home/.config/games"
+check "install: only one game saved" test "$(find "$home/.config/games" -name '*.conf' | wc -l)" -eq 1
+check "install: says the installer can go" said "You can delete the installer now"
+
+# 3. Playing.
+g '' -- play "dead cells"
+check "play: finds a game by its name, any case" logged "umu-run $prefix/drive_c/GOG Games/Dead Cells/DeadCells.exe"
+check "play: starts in the game's folder" logged "cwd=$prefix/drive_c/GOG Games/Dead Cells"
+check "play: Radeon via DRI_PRIME" logged "DRI_PRIME=1"
+check "play: same prefix and Proton" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton GAMEID=umu-default"
+check "play: no gamemode unless asked" not logged "gamemoderun"
+check "play: playtime written" test -s "$home/.local/state/games/dead-cells.played"
+check "play: says how long" said "Played "
+check "play: log kept" test -f "$home/.local/state/games/dead-cells.log"
+g '' -- preview dead-cells
+check "preview: name" said "Dead Cells"
+check "preview: played and last date" said "last on"
+check "preview: Windows-style exe" said "Game      C:/GOG Games/Dead Cells/DeadCells.exe"
+
+# 4. Hand-edited settings are used, and nothing in them is run.
+conf="$home/.config/games/dead-cells.conf"
+sed -i 's/^flags = .*/flags = gamemode/; s/^env = .*/env = DXVK_HUD=fps $(touch PWNED) not-a-setting/; s/^args = .*/args = -windowed -nosplash/' "$conf"
+: >"$log"
+g '' -- play dead-cells
+check "settings: gamemode wraps umu-run" logged "gamemoderun umu-run"
+check "settings: env passed on" logged "DXVK_HUD=fps"
+check "settings: Radeon off when not in flags" logged "DRI_PRIME= "
+check "settings: launch options passed" logged "DeadCells.exe -windowed -nosplash"
+check "settings: bad env words skipped" said 'skipping "not-a-setting"'
+check "settings: nothing in the file is run" not test -e "$home/PWNED"
+check "settings: nothing run in the game folder" not test -e "$prefix/drive_c/GOG Games/Dead Cells/PWNED"
+
+# 5. Edit through the menu: Radeon back on, a fixed Proton version, a new name.
+mkdir -p "$home/.local/share/Steam/compatibilitytools.d/GE-Proton9-20"
+touch "$home/.local/share/Steam/compatibilitytools.d/GE-Proton9-20/proton"
+g '' '|^gpu' '|^proton' '|^GE-Proton9-20' 'ESC' -- edit dead-cells
+check "edit: Radeon toggled back on" conf_has dead-cells "flags = gamemode gpu"
+check "edit: installed Proton versions offered" shown 3 "GE-Proton9-20"
+check "edit: Proton version saved" conf_has dead-cells "proton = GE-Proton9-20"
+g 'Dead Cells GOTY' '|^name' 'ESC' -- edit dead-cells
+check "edit: new name saved" conf_has dead-cells "name = Dead Cells GOTY"
+check "edit: launcher file follows the name" grep -qx "Name=Dead Cells GOTY" "$desktop"
+
+# 6. Winetricks and the folder.
+: >"$log"
+g '' -- winetricks dead-cells vcrun2019 d3dx9
+check "winetricks: runs in the game's prefix" logged "umu-run winetricks vcrun2019 d3dx9"
+check "winetricks: with the game's Proton" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton9-20"
+g '' -- folder dead-cells
+check "folder: opens the game's folder" logged "xdg-open $prefix/drive_c/GOG Games/Dead Cells"
+
+# 7. A taken name is refused and asked again.
+g $'Dead Cells GOTY\nDead Cells 2\nn\nn\n' '|DeadCells.exe' -- install "$setup"
+check "name taken: asked again" said "already on your list"
+check "name taken: second name used" test -f "$home/.config/games/dead-cells-2.conf"
+check "name taken: no Radeon when answered n" conf_has dead-cells-2 "flags = "
+
+# 8. Cancelling the exe pick saves nothing and can delete the prefix.
+new_home
+echo installer >"$home/Downloads/setup_thing.exe"
+g $'Thing\ny\n' '|setup_thing' 'ESC' -- install
+check "setup picked from Downloads" logged "umu-run $home/Downloads/setup_thing.exe"
+check "cancel: nothing saved" not test -e "$home/.config/games/thing.conf"
+check "cancel: no launcher file" not test -e "$home/.local/share/applications/games-thing.desktop"
+check "cancel: prefix deleted when asked" not test -e "$home/Games/thing"
+
+# 9. "Show every exe" fallback finds a hidden one.
+g $'Thing\n\n\n' '|^\+all' '|unins000' -- install "$home/Downloads/setup_thing.exe"
+check "show all: hidden exes listed" shown 2 "unins000.exe"
+check "show all: picked exe saved" conf_has thing "exe = drive_c/GOG Games/Dead Cells/unins000.exe"
+
+# 10. Adding a game that's already unpacked.
+new_home
+mkdir -p "$home/Downloads/Celeste"
+touch "$home/Downloads/Celeste/Celeste.exe"
+g $'\nn\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
+check "add: name suggested from the folder" conf_has celeste "name = Celeste"
+check "add: exe kept where it is" conf_has celeste "exe = ~/Downloads/Celeste/Celeste.exe"
+check "add: fresh prefix of its own" conf_has celeste "prefix = ~/Games/celeste"
+check "add: Radeon off when answered n" conf_has celeste "flags = "
+: >"$log"
+g '' -- play celeste
+check "add: plays the exe outside the prefix" logged "umu-run $home/Downloads/Celeste/Celeste.exe"
+check "add: with its own prefix" logged "WINEPREFIX=$home/Games/celeste "
+
+# An exe already inside a prefix (made by Lutris, say) keeps that prefix.
+mkdir -p "$work/elsewhere/old-prefix/drive_c/Games/Hades"
+touch "$work/elsewhere/old-prefix/drive_c/Games/Hades/Hades.exe"
+g $'Hades\n\n\n' -- add "$work/elsewhere/old-prefix/drive_c/Games/Hades/Hades.exe"
+check "add in a prefix: uses that prefix" conf_has hades "prefix = $work/elsewhere/old-prefix"
+check "add in a prefix: exe inside it" conf_has hades "exe = drive_c/Games/Hades/Hades.exe"
+
+# 11. The list: Enter plays, then Enter brings the list back, Esc leaves.
+: >"$log"
+g $'\n' '|Celeste' 'ESC' -- ''
+check "list: shows games by name" shown 1 "Celeste"
+check "list: offers install" shown 1 "Install a game from its setup.exe"
+check "list: offers add" shown 1 "Add a game that is already unpacked"
+check "list: Enter plays" logged "umu-run $home/Downloads/Celeste/Celeste.exe"
+check "list: came back after playing" test -f "$home/fzf.list2"
+check "list: has keys for edit, winetricks, folder, remove" logged "--expect ctrl-e,ctrl-w,ctrl-o,ctrl-d"
+check "list: preview calls games preview" eval "grep -qF -- 'preview {1}' \"\$log\""
+g '' -- '' 2>/dev/null
+g '' 'ESC' -- cel
+check "list: games WORD starts with WORD typed" logged "--query cel"
+
+# 12. Removing.
+touch "$home/Games/celeste/save.dat"
+g $'y\nn\n' -- remove celeste
+check "remove: .conf gone" not test -e "$home/.config/games/celeste.conf"
+check "remove: launcher file gone" not test -e "$home/.local/share/applications/games-celeste.desktop"
+check "remove: prefix kept when answered n" test -f "$home/Games/celeste/save.dat"
+check "remove: game's own folder untouched" test -f "$home/Downloads/Celeste/Celeste.exe"
+check "remove: says the folder is untouched" said "Its own folder is untouched"
+g $'y\ny\n' -- remove hades
+check "remove: a prefix outside ~/Games is never deleted" test -f "$work/elsewhere/old-prefix/drive_c/Games/Hades/Hades.exe"
+check "remove: says it left it" said "Left "
+g $'\n' -- remove nothing-here
+check "remove: unknown name refused" said 'no game called "nothing-here"'
+new_home
+g $'Dead Cells\n\n\n' '|DeadCells.exe' -- install "$setup"
+g $'n\n' -- remove dead-cells
+check "remove: n keeps the game" test -f "$home/.config/games/dead-cells.conf"
+g $'y\ny\n' -- remove dead-cells
+check "remove: y y deletes the prefix in ~/Games" not test -e "$home/Games/dead-cells"
+check "remove: ~/Games itself stays" test -d "$home/Games"
+
+# 13. Without umu-run it says what to install.
+nofakes="$work/no-umu"
+mkdir -p "$nofakes"
+cp "$fakes/fzf" "$nofakes/"
+HOME="$home" PATH="$nofakes:/usr/bin:/bin" "$games" install "$setup" >"$work/no-umu.out" 2>&1 </dev/null
+check "no umu: says to install umu-launcher" grep -qF "s umu-launcher" "$work/no-umu.out"
+
+echo "$passes passed, $failures failed"
+[[ $failures -eq 0 ]]

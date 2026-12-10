@@ -344,6 +344,7 @@ These are agreed. Don't reopen them without new evidence.
 | Adding new walls | `walls-add`: moves the pictures in `~/Pictures/new-walls` into the Material You walls as numbered JPGs (ImageMagick), then runs `dots save`. Shows the plan, asks once; `--dry-run` only shows |
 | Installing and removing apps | fish `s NAME...` (paru -S, then new names go into packages/pacman.txt, or aur.txt for AUR ones) and `r NAME...` (paru -Rns, then the names leave those lists). `sf` and `rf` are search lists (fzf) over every repo + AUR package / every package you installed yourself: Tab picks several, Enter hands them to `s` / `r`, then Enter brings the list back; Esc leaves |
 | Package caches | `cache-clean` (fish: `cc`): pacman cache via paccache (keeps the newest 2 versions), paru/yay build leftovers, picture previews. Shows space, asks once; `--dry-run` only shows |
+| Windows games | `games` (`~/.local/bin/games`): an fzf list in the same style as `rf`/`sf`. Enter plays, Ctrl-E edits (Radeon, gamemode, Proton version, extra settings, launch options, umu fixes id, exe), Ctrl-W winetricks, Ctrl-O opens the folder, Ctrl-D removes. `games install SETUP.exe` makes a prefix in `~/Games/NAME`, runs the installer in it through `umu-run`, then lists only the exes that appeared, biggest first, without uninstallers or redistributables, so the installer is never saved as the game. `games add GAME.exe` adds an unpacked game. Each game is `~/.config/games/NAME.conf` plus `~/.local/share/applications/games-NAME.desktop` (shows in rofi); playtime and logs in `~/.local/state/games`. Neither is in the repo. No background process |
 | Folder sync (music to USB and others) | `folder-sync`: an rsync script that makes one folder an exact copy of another, deleting removed files after asking. Pick the two folders each time (Tab completes, plugged-in sticks are listed) and save them as a named preset; presets are plain lines in `~/.config/folder-sync/presets`. Replaces FolderSync and the earlier `music-sync` |
 
 ### Reused configs
@@ -400,7 +401,9 @@ syncthing, qimgv (image viewer and quick editor; replaced gthumb), luciole (main
 dialog through the desktop portal), helium, proton-pass, vesktop, fragments,
 budslink, pipewire.
 
-Not migrating: Lutris and games.
+Not migrating: Lutris. Windows games (DRM-free installers such as GOG) run
+through umu-launcher, managed by the `games` command (added 2026-12-10 at
+David's request; see the Wayland tools table and the progress log).
 
 ## 3. Rejected approaches
 
@@ -2216,7 +2219,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls-add`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls-add` (new Material You walls from the test folder, numbered, as JPGs), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls-add`, `~/.local/bin/games`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls-add` (new Material You walls from the test folder, numbered, as JPGs), `games` (the umu game manager), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
@@ -2550,4 +2553,53 @@ live yet**; it is what the script does and what each app is expected to do.
   second; files written to a temp name and renamed. Tests: scripts 329.
   Not checked: on the PC. If it is still unreliable, fallback is title
   only, no buttons (media keys still work while locked).
+  Verified live by David: not yet.
+- **2026-12-10 (games):** David asked for a game manager for umu-launcher
+  (Windows games through Proton, no Steam), after Lutris saved a GOG
+  installer as the game itself. He approved this design: an fzf script in
+  the `rf`/`sf` style, each game a small text file.
+  - New script `home/bin/.local/bin/games` (bash). `games` opens the list
+    (games by name, plus "Install a game from its setup.exe" and "Add a
+    game that is already unpacked"); the preview shows playtime, last
+    played, Radeon/gamemode, Proton, the exe as Windows sees it, and the
+    prefix. After each action "Press Enter to go back to the list".
+  - Install: asks a name, makes `~/Games/SLUG`, notes the exes already
+    there, runs `WINEPREFIX=... GAMEID=umu-default PROTONPATH=GE-Proton
+    umu-run setup.exe`, then offers only exes that appeared, biggest
+    first. Hidden (with a count): Windows' own folders, Internet
+    Explorer/Media Player/Wordpad, Proton's Steam folder, and names like
+    unins*, *install*, setup*, *redist*, vc_*, dxsetup, dotnet, physx,
+    *crash*, *updater*. Fallbacks in the same list: show every exe, look
+    again (if the installer was still running), type a path. Esc saves
+    nothing and asks whether to delete the half-made prefix. The exe is
+    stored relative to the prefix.
+  - Add: picks a name from the exe's folder; an exe already inside a
+    prefix (`.../drive_c/...`, e.g. one Lutris made) keeps that prefix,
+    otherwise it gets a fresh `~/Games/SLUG`.
+  - Play: runs in the exe's folder; Radeon = `DRI_PRIME=1` (what `gpu`
+    sets), gamemode = `gamemoderun` if installed. `env` words must look
+    like NAME=value (others are skipped); nothing in a .conf is run as a
+    command. Playtime = wall time until umu-run returns.
+  - Proton: GE-Proton by default (umu fetches the newest itself, so there
+    is no separate update step); UMU-Proton or any version folder in
+    `~/.local/share/Steam/compatibilitytools.d` can be pinned per game.
+  - Remove: asks, deletes the .conf, launcher file, playtime and logs,
+    then asks before deleting the prefix (saves are often there). Only
+    folders inside `~/Games` are ever deleted; a game's own folder outside
+    the prefix is never touched.
+  - Packages: `umu-launcher` and `gamemode` added to pacman.txt (both in
+    the official repos). Install now with `s umu-launcher gamemode`.
+  - Not in the repo on purpose: the game list (`~/.config/games` has no
+    stow package, and `dots save` skips `.local/share/applications`), so
+    the public repo doesn't list his games.
+  Tests: new `tests/games-test.sh`, 88 pass, with fake umu-run (it
+  "installs" a pretend GOG game with an uninstaller, a redist and
+  Windows' files), fzf, gamemoderun and xdg-open; shellcheck clean.
+  Not checked live (umu and Proton can't run in the cloud): a real GOG
+  installer under umu, whether umu-run waits for installers that restart
+  themselves (the "look again" row is there for that), the first-run
+  Proton download, DRI_PRIME reaching the game inside umu's container,
+  the fzf screens' look, and rofi listing the games. Known gap: 32-bit
+  games need the multilib repo with lib32-mesa and lib32-vulkan-radeon,
+  which this install doesn't enable yet. No icons (generic game icon).
   Verified live by David: not yet.
