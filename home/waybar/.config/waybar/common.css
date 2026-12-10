@@ -8,7 +8,7 @@
  *                           from the theme's roles
  *   ../../common.css        this file
  * and then gives the bar's own shape (strip or pills). You pick a bar with
- * Super+Shift+B; the skins are not picked on their own (David, 2026-12-03:
+ * Super+Shift+T; the skins are not picked on their own (David, 2026-12-03:
  * mixing every look with every shape gave odd results). */
 
 * {
@@ -45,8 +45,6 @@ window#waybar label {
 #temperature,
 #battery,
 #custom-weather,
-#custom-night-light,
-#custom-caffeine,
 #custom-recording,
 #custom-notification,
 #custom-power,
@@ -158,8 +156,6 @@ window#waybar label {
 }
 
 /* States worth noticing. */
-#custom-night-light.on,
-#custom-caffeine.on,
 #bluetooth.connected,
 #custom-notification.notification,
 #custom-notification.inhibited-notification {

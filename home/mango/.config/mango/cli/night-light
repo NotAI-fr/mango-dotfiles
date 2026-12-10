@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # night-light: warm the screen colours with wlsunset.
 #
-#   night-light toggle           flip on/off (the Waybar button)
+#   night-light toggle           flip on/off (Super+Shift+N)
 #   night-light toggle true|false  switch on or off (the SwayNC button)
 #   night-light set 3500         switch on at 3500 K (the SwayNC slider)
 #   night-light get              print the saved temperature
 #   night-light status           print true or false
 #   night-light restore          at login: switch on again if it was on
-#   night-light waybar           one line of JSON for the Waybar button
 #
 # wlsunset normally follows the sun. Here it is given a fixed temperature
 # (night = T, day = T+1, so every hour looks the same) and simply runs while
@@ -20,7 +19,6 @@ readonly min_temperature=2500
 readonly max_temperature=6500
 readonly config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mango/cli"
 readonly state_file="$config_dir/night-light.state"
-readonly waybar_signal=8 # matches "signal" in waybar/modules.jsonc
 
 fail() {
   printf 'night-light: %s\n' "$1" >&2
@@ -55,8 +53,6 @@ write_state() {
     rm -f -- "$temporary"
     fail "cannot replace $state_file"
   fi
-  # Ask Waybar to redraw the button.
-  pkill -RTMIN+"$waybar_signal" -x waybar 2>/dev/null || true
 }
 
 turn_on() {
@@ -97,14 +93,7 @@ case ${1:-} in
   restore)
     if [[ $enabled == true ]]; then turn_on "$temperature"; fi
     ;;
-  waybar)
-    if [[ $enabled == true ]]; then
-      printf '{"text":"󰖔","class":"on","tooltip":"Night light on (%sK)"}\n' "$temperature"
-    else
-      printf '{"text":"󰖨","class":"off","tooltip":"Night light off"}\n'
-    fi
-    ;;
   *)
-    fail "usage: night-light {status|get|set TEMPERATURE_K|toggle [true|false]|restore|waybar}"
+    fail "usage: night-light {status|get|set TEMPERATURE_K|toggle [true|false]|restore}"
     ;;
 esac
