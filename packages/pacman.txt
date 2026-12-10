@@ -27,6 +27,8 @@ vulkan-intel            # Vulkan on the Intel chip
 vulkan-radeon           # Vulkan on the Radeon (run with: gpu PROGRAM)
 mesa-utils              # glxinfo, to check which chip a program uses
 mangohud                # the in-game overlay (FPS, GPU and CPU load)
+umu-launcher            # runs Windows games through Proton without Steam (the `games` command)
+gamemode                # optional per game in `games`: CPU at full speed while playing
 libnotify               # notify-send, used by the scripts
 xdg-user-dirs           # creates ~/Music, ~/Pictures, ~/Downloads ...
 
