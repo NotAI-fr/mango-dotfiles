@@ -296,12 +296,14 @@ Claude app, power-profiles-daemon, umu-launcher, gamemode, MangoHud.
 
 ### Sound
 
-PipeWire + WirePlumber. Bluetooth earbuds stay in music mode (A2DP):
-`wireplumber/.../51-bluetooth-no-call-mode.conf` turns off WirePlumber's
-switch to call mode (HFP) when an app opens a mic. Call mode sounded like a
-phone line and its 16-step volume made the volume jump (40%, then 1%).
-David rarely calls from the PC; for a call, switch the profile by hand
-(pavucontrol, Configuration tab).
+PipeWire + WirePlumber on defaults. When an app opens a mic, the WF-C510
+earbuds switch to call mode (HFP): earbud mic works, but all sound is
+phone-line quality and the volume has only 16 steps (jumps like 40% to 1%).
+They return to music mode (A2DP) when the app lets go of the mic. David
+chose this over blocking the switch (laptop mic, always good music). Both
+at once is impossible here: it needs LE Audio, and the laptop's Intel 7260
+is Bluetooth 4.0 and the WF-C510 has no LE Audio. Stuck in call mode =
+some app still holds the mic.
 
 ## 3. Rejected approaches
 
@@ -352,7 +354,6 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `gtk`, `qt6ct` | `~/.config/...`, `~/.icons/default` | GTK and Qt look, default cursor |
 | `qimgv` | `~/.config/qimgv/` | Image viewer settings (qimgv rewrites it) |
 | `keyring` | `~/.config/*-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Keyring flags for Helium, Vesktop, Claude, Proton Pass |
-| `wireplumber` | `~/.config/wireplumber/wireplumber.conf.d/` | Keeps Bluetooth earbuds in music mode (see Sound) |
 | `paru`, `mangohud`, `folder-sync` | `~/.config/...` | paru settings, MangoHud strip, folder-sync presets |
 | `wallpapers` | `~/Pictures/Wallpapers/<theme>/` | The walls |
 
@@ -401,9 +402,7 @@ Not stowed:
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test
   failed"); the Claude app keeping
   its login after a reboot; `rf` / `sf` in a real fish; recordings through
-  the Intel encoder; WF-C510 earbuds staying in music mode while Vesktop
-  or the Claude app use a mic (setting confirmed loaded, earbuds not yet
-  reconnected).
+  the Intel encoder.
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:
