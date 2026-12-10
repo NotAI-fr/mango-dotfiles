@@ -252,6 +252,45 @@ duration() {
     else printf '%sh %sm' $((s / 3600)) $((s % 3600 / 60)); fi
 }
 
+# --- Choosing files ---------------------------------------------------------
+
+# choose TITLE START_FOLDER [file|folder] -> prints the chosen path.
+# Opens the desktop's "Open file" window (Luciole, through the portal; see
+# pick-file). Without a desktop session it asks in the terminal instead,
+# where Tab completes paths as it does after cd. Fails if you cancel.
+choose() {
+    local title=$1 start=$2 kind=${3:-file} picker path status opts=()
+    picker=$(command -v pick-file || echo "$HOME/.local/bin/pick-file")
+    if [[ -x $picker ]]; then
+        opts=(--title "$title" --folder "$start")
+        if [[ $kind == folder ]]; then opts+=(--directory)
+        else opts+=(--filter "Windows programs:*.exe"); fi
+        path=$("$picker" "${opts[@]}")
+        status=$?
+        ((status == 0)) && [[ -n $path ]] && { printf '%s' "$path"; return 0; }
+        ((status == 1)) && return 1
+    fi
+    say "(No file chooser window here; type the path. Tab completes.)" >&2
+    while true; do
+        read -rep "$title: " path || return 1
+        [[ -n $path ]] || return 1
+        path=$(clean_path "$path")
+        if [[ $kind == folder && -d $path ]] || [[ $kind == file && -f $path ]]; then
+            realpath -- "$path"; return 0
+        fi
+        say "There's no $kind at $path. Try again, or press Enter to cancel." >&2
+    done
+}
+
+# A path as typed or dragged in: 'quoted', file:///..., ~/...
+clean_path() {
+    local p=$1
+    p=${p#"${p%%[![:space:]]*}"}; p=${p%"${p##*[![:space:]]}"}
+    [[ $p == \'*\' || $p == \"*\" ]] && p=${p:1:-1}
+    if [[ $p == file://* ]]; then p=${p#file://}; p=$(printf '%b' "${p//%/\\x}"); fi
+    expand "$p"
+}
+
 # --- Finding the game's exe after an installer ------------------------------
 
 # Every exe in the prefix except Windows' own: "size<TAB>path" lines.
@@ -296,19 +335,14 @@ pick_exe() {
         rows=$(printf '%s' "$rows" | sort -t$'\t' -k1,1nr | cut -f2-)
         ((show_all)) || rows+=$'\n'"+all"$'\t'"- Show every exe in this prefix$( ((hidden)) && echo " ($hidden hidden: uninstallers, redistributables)")"
         rows+=$'\n'"+again"$'\t'"- Look again (if the installer was still running)"
-        rows+=$'\n'"+type"$'\t'"- Type the exe's path myself"
+        rows+=$'\n'"+type"$'\t'"- Choose the exe in the file window"
         pick=$(printf '%s\n' "$rows" | sed '/^$/d' | SHELL=bash fzf --delimiter '\t' --with-nth 2 \
             --header $'Pick the game\'s exe (what you\'d double-click)\nEnter: pick   Esc: cancel' \
             --no-sort) || return 1
         case ${pick%%$'\t'*} in
             +all) show_all=1 ;;
             +again) show_all=0 ;;
-            +type)
-                read -rep "Path to the game's .exe: " path || return 1
-                path=$(expand "$path")
-                [[ -f $path ]] && { realpath -- "$path"; return 0; }
-                say "There's no file at $path." >&2
-                ;;
+            +type) path=$(choose "Pick the game's .exe" "$prefix/drive_c") && { printf '%s' "$path"; return 0; } ;;
             *) printf '%s' "${pick%%$'\t'*}"; return 0 ;;
         esac
     done
@@ -339,28 +373,16 @@ ask_flags() {   # prints the flags line
     printf '%s\n' "${flags% }"
 }
 
-# A setup.exe from ~/Downloads, or a typed path. Prints the full path.
+# The installer, picked in the file window (starts in ~/Downloads).
 pick_setup() {
-    local found pick path
-    found=$(find "$HOME/Downloads" -maxdepth 2 -type f -iname '*.exe' -printf '%p\t%f\n' 2>/dev/null | sort -t$'\t' -k2 -f)
-    if [[ -n $found ]]; then
-        pick=$( { printf '%s\n' "$found"; printf '+type\t- Type the path myself\n'; } | SHELL=bash fzf \
-            --delimiter '\t' --with-nth 2 --no-sort \
-            --header $'Pick the installer (setup .exe) from Downloads\nEnter: pick   Esc: cancel') || return 1
-        pick=${pick%%$'\t'*}
-        [[ $pick != +type ]] && { printf '%s' "$pick"; return 0; }
-    fi
-    read -rep "Path to the installer (.exe), Tab completes: " path || return 1
-    path=$(expand "$path")
-    [[ -f $path ]] || die "there's no file at $path"
-    realpath -- "$path"
+    choose "Pick the installer (setup .exe)" "$HOME/Downloads"
 }
 
 install_game() {
     local setup=${1:-} picked slug name prefix before exe flags log err=0
     need_umu
     [[ -n $setup ]] || setup=$(pick_setup) || return 0
-    setup=$(realpath -- "$(expand "$setup")")
+    setup=$(realpath -- "$(clean_path "$setup")")
     [[ -f $setup ]] || die "there's no file at $setup"
     picked=$(ask_name) || return 0
     slug=${picked%%$'\t'*} name=${picked#*$'\t'}
@@ -396,9 +418,9 @@ install_game() {
 add_game() {
     local exe=${1:-} picked slug name prefix flags
     if [[ -z $exe ]]; then
-        read -rep "Path to the game's .exe, Tab completes: " exe || return 0
+        exe=$(choose "Pick the game's .exe" "$HOME") || return 0
     fi
-    exe=$(expand "$exe")
+    exe=$(clean_path "$exe")
     [[ -f $exe ]] || die "there's no file at $exe"
     exe=$(realpath -- "$exe")
     picked=$(ask_name "$(basename "$(dirname "$exe")")") || return 0
@@ -430,14 +452,14 @@ pick_proton() {
         d=$(basename "$d")
         rows+=$'\n'"$d"$'\t'"$(printf '%-13s stays this version' "$d")"
     done
-    rows+=$'\n'"+type"$'\t'"- Another Proton folder (type its path)"
+    rows+=$'\n'"+type"$'\t'"- Another Proton folder (choose it in the file window)"
     pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
         --header $'Pick a Proton version\nEnter: pick   Esc: keep the current one') || return 1
     pick=${pick%%$'\t'*}
     if [[ $pick == +type ]]; then
-        read -rep "Proton folder: " path || return 1
-        [[ -f $(expand "$path")/proton ]] || { say "That folder has no proton in it." >&2; return 1; }
-        pick=$(shorten "$(realpath -- "$(expand "$path")")")
+        path=$(choose "Pick a Proton folder" "$compat_dir" folder) || return 1
+        [[ -f $path/proton ]] || { say "That folder has no proton in it." >&2; return 1; }
+        pick=$(shorten "$path")
     fi
     printf '%s' "$pick"
 }
