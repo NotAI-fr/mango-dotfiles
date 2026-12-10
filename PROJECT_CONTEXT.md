@@ -171,19 +171,32 @@ These are agreed. Don't reopen them without new evidence.
   numbers (`sort -V`), so 2 comes before 10. If the saved wallpaper is gone
   (renamed or deleted), `wallpaper` at login uses the first picture of the
   same folder and saves that instead of starting with none.
-- **New walls are tried outside the repo first**, in `~/Pictures/new-walls`
-  (never under `~/Pictures/Wallpapers`, because `dots save` adopts every
-  file there into the public repo and git keeps it forever: on 2026-12-10
-  history was rewritten with git filter-repo to drop 13 test walls pushed by
-  accident to `Wallpapers/new-walls/` on 2026-12-09, about 94 MB; main's
-  files were unchanged, and every clone had to be reset). Try one with
-  `wallpaper FILE`; delete the ones you don't want. `walls-add` then moves
-  the keepers into `material-you`: each becomes a JPG (quality 92; a JPG is
-  moved unchanged) named with the next number after the highest one there
-  (all walls are plain numbered JPGs since 2026-12-10, because the
-  picker shows pictures, not names), the original is deleted only after its
-  JPG is written, and `dots save` pushes them. It asks once; `walls-add -n`
-  only shows the plan.
+- **One command looks after walls: `walls`** (replaced `walls-add` on
+  2026-12-10). It works on the folder of the theme you are on
+  (`--theme NAME` for another) and opens an fzf menu, like `rf` and `games`:
+  - *Try new walls*: the pictures in `~/Pictures/new-walls`, with a preview
+    (kitty draws it); Enter shows one on the desktop, Del throws it away.
+    New walls are tried there, never under `~/Pictures/Wallpapers`, because
+    `dots save` adopts every file there into the public repo and git keeps
+    it forever (on 2026-12-10 history was rewritten with git filter-repo to
+    drop 13 test walls pushed by accident to `Wallpapers/new-walls/` on
+    2026-12-09, about 94 MB; every clone had to be reset).
+  - *Add the new walls* (`walls add`) / *Add a picture …* (the portal file
+    window, `pick-file`; or `walls add FILE`): each becomes a JPG (quality
+    92; a JPG is kept as it is) named after the highest number, written
+    straight into the repo folder and linked with stow. Walls from
+    new-walls are moved; a picture from elsewhere is copied.
+  - *Remove walls* (`walls remove`): Tab picks several; they are deleted
+    and the walls after them move down, so numbers stay 1, 2, 3 with no
+    gaps. If the wall on the desktop was removed, the one that takes its
+    number is shown (the one before, if it was the last); if it was only
+    renamed, just `~/.config/current-wallpaper` is updated (no
+    re-colouring). The picker's previews of that folder are deleted, since
+    a number can now be another picture. It refuses while the folder holds
+    walls not saved yet (real files, not links).
+  Add and Remove show the plan, ask once, then run `dots save`. After a
+  removal `dots save` lists every renumbered wall as changed: expected, and
+  it costs no repo space (git already has those pictures).
 
 ### Wallpaper picker
 
@@ -345,7 +358,7 @@ These are agreed. Don't reopen them without new evidence.
 | Idle | hypridle, plus a caffeine toggle to stop the screen locking |
 | Power menu | wlogout |
 | Launcher, Bluetooth, Wi-Fi | rofi (launcher, Bluetooth script, new Wi-Fi menu) |
-| Adding new walls | `walls-add`: moves the pictures in `~/Pictures/new-walls` into the Material You walls as numbered JPGs (ImageMagick), then runs `dots save`. Shows the plan, asks once; `--dry-run` only shows |
+| Managing walls | `walls`: fzf menu to try new walls (in `~/Pictures/new-walls`), add them (numbered JPGs via ImageMagick, or any picture through the file window), and remove walls (numbers close up, the desktop wall is replaced if it went); add/remove then run `dots save` |
 | Installing and removing apps | fish `s NAME...` (paru -S, then new names go into packages/pacman.txt, or aur.txt for AUR ones) and `r NAME...` (paru -Rns, then the names leave those lists). `sf` and `rf` are search lists (fzf) over every repo + AUR package / every package you installed yourself: Tab picks several, Enter hands them to `s` / `r`, then Enter brings the list back; Esc leaves |
 | Package caches | `cache-clean` (fish: `cc`): pacman cache via paccache (keeps the newest 2 versions), paru/yay build leftovers, picture previews. Shows space, asks once; `--dry-run` only shows |
 | Windows games | `games` (`~/.local/bin/games`): an fzf list in the same style as `rf`/`sf`. Enter plays, Ctrl-E edits (Radeon, gamemode, Proton version, extra settings, launch options, umu fixes id, exe), Ctrl-W winetricks, Ctrl-O opens the folder, Ctrl-D removes. `games install SETUP.exe` makes a prefix in `~/Games/NAME`, runs the installer in it through `umu-run`, then lists only the exes that appeared, biggest first, without uninstallers or redistributables, so the installer is never saved as the game. `games add GAME.exe` adds an unpacked game. Each game is `~/.config/games/NAME.conf` plus `~/.local/share/applications/games-NAME.desktop` (shows in rofi); playtime and logs in `~/.local/state/games`. Neither is in the repo. No background process |
@@ -767,10 +780,11 @@ at the result.
 - Kate: its icon cache (`~/.cache/icon-cache.kcache`) is deleted on each
   switch so it looks again; check its folder icons follow.
 
-- `walls-add` (2026-12-10): run `walls-add -n` with a few walls in
-  `~/Pictures/new-walls`, check the numbers follow the highest one, then
-  `walls-add` and check the new walls open in Super+W under Material You.
-  Needs `sudo pacman -S imagemagick` first if `magick` is missing.
+- `walls` (2026-12-10): run `walls`, check the menu, that the preview
+  shows the picture in kitty under *Try* and *Remove*, that *Add a picture*
+  opens Luciole's file window, and that removing a wall closes the gap and
+  Super+W shows the right previews afterwards. Needs `magick`
+  (imagemagick) for adding non-JPGs.
 
 ### Known loose ends (not broken, just noted)
 
@@ -2223,7 +2237,7 @@ stay out of the repo.
 | `home/fish/` | `~/.config/fish/conf.d/` | `config.fish` (prompt, zoxide, PATH), `conf.d/`: `start-mango.fish` (logging in on tty1 starts Mango, the spare to ly), `local-bin.fish` (`~/.local/bin` on the PATH), `mango-shortcuts.fish` (f, s, ss, syu, r, c, cc), `termplay.env.fish` (Rust tools, if installed); `functions/`: `backup` (commit and push the repo) | David's PC, plus new |
 | `home/btop/` | `~/.config/btop/btop.conf` | btop settings (colours: `color_theme = "mango"`, the file `theme` writes) | David's PC, 2026-12-02 |
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
-| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls-add`, `~/.local/bin/games`, `~/.local/bin/pick-file`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls-add` (new Material You walls from the test folder, numbered, as JPGs), `games` (the umu game manager), `pick-file` (opens the desktop's "Open file" window through the XDG portal and prints the chosen path), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
+| `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls`, `~/.local/bin/games`, `~/.local/bin/pick-file`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls` (try, add and remove walls; numbers stay 1, 2, 3), `games` (the umu game manager), `pick-file` (opens the desktop's "Open file" window through the XDG portal and prints the chosen path), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
 | `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.config/claude-desktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop, the Claude app and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
@@ -2722,4 +2736,31 @@ live yet**; it is what the script does and what each app is expected to do.
   with `XDG_CURRENT_DESKTOP=GNOME`. Note: `~/.local/share/applications`
   has its own `com.anthropic.Claude.desktop` (not in the repo); if its
   Exec skips `claude-desktop`, the flag is skipped too.
+  Verified live by David: not yet.
+
+- **2026-12-10 (walls):** David found the wall tools convoluted ("what if
+  i remove a wall … a single update command that does everything"). New
+  `home/bin/.local/bin/walls` replaces `walls-add` (deleted): one fzf menu
+  with Try (new-walls, preview, Enter shows, Del throws away), Add (from
+  new-walls, or any picture through `pick-file`, or `walls add FILE`) and
+  Remove (multi-pick, renumber down, fix the current wallpaper), working
+  on the current theme's folder (`--theme NAME` for another). Unlike
+  `walls-add` it writes into the repo folder and re-links with `stow
+  --no-folding --restow wallpapers` at once, so the picker is right even if
+  `dots save` is declined, and it deletes that folder's cached previews
+  (renumbered files keep old dates, so the picker would have kept stale
+  previews; new files are also touched). Previews in fzf use `kitten icat`
+  when running in kitty, else name and size. `imagemagick` comment in
+  pacman.txt updated.
+  Tests: new `tests/walls-test.sh`, 60 checks with fake fzf, stow, magick,
+  dots, wallpaper and pick-file (renumbering, current wall renamed vs
+  removed vs last, Esc and "no" change nothing, unsaved walls refused,
+  other themes untouched, add numbering/conversion/failure, copy vs move,
+  menu and try loop). The walls-add checks left `tests/scripts-test.sh`
+  (422 pass); dots 81 pass. Also run once against a clone of the real repo
+  with real stow 2.3 and the real `dots`: removing 3 and 37 of 38
+  material-you walls left 1-36 linked with no dead links, the current wall
+  (37) became the old 38 now called 36, and `dots save` listed the moves.
+  shellcheck clean. Not checked live: fzf 0.44 here vs Arch's newer fzf,
+  kitty image previews, the portal window, real `magick` 7.
   Verified live by David: not yet.

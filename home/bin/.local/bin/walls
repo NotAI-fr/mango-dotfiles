@@ -1,0 +1,360 @@
+#!/usr/bin/env bash
+# walls: look after your wallpapers from one place.
+#
+#   walls              a menu: try, add or remove walls
+#   walls try          go through the walls waiting in ~/Pictures/new-walls
+#   walls add [FILE…]  add the walls waiting in ~/Pictures/new-walls (or the
+#                      FILEs given) as the next numbers, then save to GitHub
+#   walls remove       pick walls to delete, close up the numbers, save
+#   --theme NAME       work on another theme's folder (any of the above)
+#
+# Where walls live:
+#   ~/Pictures/new-walls            walls you are trying. Never uploaded.
+#   ~/Pictures/Wallpapers/<theme>/  your walls, 1.jpg, 2.jpg … Super+W shows
+#                                   the folder of the theme you are on. They
+#                                   are links into ~/mango-dotfiles, which is
+#                                   public on GitHub.
+#
+# Try: Enter shows the highlighted wall on the desktop, Delete throws it away
+#      (it was only a test file), Esc leaves. The right side shows it.
+# Add: each picture becomes a JPG (ImageMagick, quality 92; a JPG is kept as
+#      it is) named after the highest number, so after 23.jpg comes 24.jpg.
+#      Walls from new-walls are moved; a picture picked in the file window
+#      is copied, so the original stays where it was.
+# Remove: Tab picks several. The picked walls are deleted and the ones after
+#      them move down, so the numbers stay 1, 2, 3 … with no gaps. If one of
+#      them was on your desktop, the wall that takes its number replaces it.
+# Add and Remove ask once, then run `dots save`, which uploads the change.
+#
+# Nothing runs in the background: it only does something when you run it.
+
+set -uo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+repo=$(cd "$here/../../../.." && pwd)   # this file is home/bin/.local/bin/walls
+package="$repo/home/wallpapers"
+new="$HOME/Pictures/new-walls"
+thumbs="$HOME/.cache/wallpaper-strip"
+saved="$HOME/.config/current-wallpaper"
+
+say() { printf '%s\n' "$*"; }
+fail() { say "walls: $*" >&2; exit 1; }
+ask() {   # ask "question": true on y/yes
+    local answer
+    printf '%s [y/N] ' "$1"
+    read -r answer || return 1
+    [[ ${answer,,} == y || ${answer,,} == yes ]]
+}
+is_picture() {
+    case ${1,,} in
+        *.jpg | *.jpeg | *.png | *.webp | *.avif | *.jxl | *.gif | *.bmp | *.tif | *.tiff) return 0 ;;
+    esac
+    return 1
+}
+
+# The picture on the right of the fzf lists. kitty draws it in the terminal;
+# anywhere else it says the size instead. ({} is filled in by fzf.)
+# shellcheck disable=SC2016
+preview='f={}; if [[ -n ${KITTY_WINDOW_ID:-} ]] && command -v kitten >/dev/null; then
+kitten icat --clear --transfer-mode=memory --stdin=no --place="${FZF_PREVIEW_COLUMNS}x${FZF_PREVIEW_LINES}@0x0" "$f" 2>/dev/null
+else echo "${f##*/}"; magick identify -format "%wx%h\n" "$f[0]" 2>/dev/null; fi'
+
+theme=""
+args=()
+while (($#)); do
+    case $1 in
+        --theme) theme=${2:-}; shift 2 || fail "--theme needs a name" ;;
+        --theme=*) theme=${1#--theme=}; shift ;;
+        -h | --help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) args+=("$1"); shift ;;
+    esac
+done
+set -- "${args[@]}"
+[[ -n $theme ]] || theme=$("$here/theme" --current 2>/dev/null)
+theme=${theme:-material-you}
+folder="$HOME/Pictures/Wallpapers/$theme"     # what you see (links)
+stored="$package/Pictures/Wallpapers/$theme"  # the files in the repo
+[[ -d $stored ]] || fail "no wallpaper folder for the theme \"$theme\" in the repo"
+
+# The theme's walls in the repo, in number order (2 before 10).
+walls_in_repo() {
+    find "$stored" -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort -V
+}
+highest() {
+    local name last=0 n
+    while IFS= read -r name; do
+        [[ $name =~ ^([0-9]+)\.[^.]+$ ]] || continue
+        n=$((10#${BASH_REMATCH[1]}))
+        ((n > last)) && last=$n
+    done < <(walls_in_repo; find "$folder" -maxdepth 1 ! -name '.*' -printf '%f\n' 2>/dev/null)
+    echo "$last"
+}
+# Pictures in the theme folder that are not links into the repo yet (put
+# there by hand and not saved): renumbering around them could clash.
+unsaved_here() {
+    find "$folder" -maxdepth 1 -type f ! -type l ! -name '.*' -printf '  %f\n' 2>/dev/null
+}
+# Link the repo's walls into ~/Pictures/Wallpapers again, and forget the
+# picker's previews of this folder: a number can now be a different picture.
+relink() {
+    stow --no-folding -d "$repo/home" -t "$HOME" --restow wallpapers ||
+        fail "stow could not link the walls; they are in $stored"
+    rm -f "$thumbs/Pictures%Wallpapers%$theme%"* 2>/dev/null
+}
+save() {
+    say ""
+    "$here/dots" save "$1"
+}
+
+# --- Try ----------------------------------------------------------------------
+
+cmd_try() {
+    local pick key file files
+    command -v fzf >/dev/null || fail "fzf is missing (s fzf)"
+    while true; do
+        files=()
+        while IFS= read -r file; do
+            is_picture "$file" && files+=("$file")
+        done < <(find "$new" -maxdepth 1 -type f ! -name '.*' 2>/dev/null | sort -V)
+        if ((${#files[@]} == 0)); then
+            say "No walls to try in ~/Pictures/new-walls. Put some there first."
+            return 0
+        fi
+        pick=$(printf '%s\n' "${files[@]}" | SHELL=bash fzf --delimiter / --with-nth -1 --no-sort \
+            --expect del --header $'Try new walls ('"${#files[@]}"$' waiting)\nEnter: show on the desktop   Del: throw away   Esc: leave' \
+            --preview "$preview" --preview-window 'right,65%') || return 0
+        key=$(head -n 1 <<<"$pick")
+        file=$(sed -n 2p <<<"$pick")
+        [[ -f $file ]] || continue
+        if [[ $key == del ]]; then
+            rm -f -- "$file" && say "Threw away ${file##*/}."
+        else
+            "$here/wallpaper" "$file" && say "Showing ${file##*/}. When you have kept the ones you like, use Add."
+        fi
+    done
+}
+
+# --- Add ----------------------------------------------------------------------
+
+# add_walls MODE FILE…: MODE is move (from new-walls) or copy (picked elsewhere).
+add_walls() {
+    local mode=$1 f n last out how added=0 failed=0
+    shift
+    (($#)) || { say "Nothing to add."; return 0; }
+    last=$(highest)
+    say "Adding $# wall(s) to ~/Pictures/Wallpapers/$theme (highest number now: $last):"
+    n=$last
+    for f in "$@"; do
+        n=$((n + 1))
+        case ${f,,} in *.jpg | *.jpeg) how="kept as it is" ;; *) how="made into a JPG" ;; esac
+        printf '   %s  ->  %s.jpg  (%s)\n' "${f##*/}" "$n" "$how"
+    done
+    if [[ $mode == move ]]; then say "They leave ~/Pictures/new-walls."; else say "The originals stay where they are."; fi
+    say ""
+    command -v magick >/dev/null || fail "ImageMagick is missing. Install it with  s imagemagick"
+    ask "Add them and save to GitHub?" || { say "Nothing was changed."; return 1; }
+
+    n=$last
+    for f in "$@"; do
+        n=$((n + 1))
+        out="$stored/$n.jpg"
+        if [[ -e $out || -e $folder/$n.jpg ]]; then   # never overwrite a wall
+            say "   $n.jpg already exists, so ${f##*/} was left out."
+            failed=$((failed + 1)); continue
+        fi
+        case ${f,,} in
+            *.jpg | *.jpeg) cp -- "$f" "$stored/.$n.part" ;;
+            # [0]: only the first frame of a GIF.
+            *) magick "${f}[0]" -auto-orient -quality 92 "jpg:$stored/.$n.part" ;;
+        esac
+        # Written under a hidden name first, renamed once it is complete.
+        if [[ -s $stored/.$n.part ]] && mv -n -- "$stored/.$n.part" "$out"; then
+            touch -- "$out"   # newer than any old preview of this number
+            [[ $mode == move ]] && rm -f -- "$f"
+            say "   ${f##*/} -> $n.jpg"
+            added=$((added + 1))
+        else
+            rm -f -- "$stored/.$n.part"
+            say "   ${f##*/}: could not be converted, so it was left out."
+            failed=$((failed + 1))
+        fi
+    done
+    ((added)) || { say "No walls were added."; return 1; }
+    relink
+    save "Walls ($theme): $added added"
+    ((failed == 0))
+}
+
+cmd_add() {
+    local f files=()
+    if (($#)); then
+        for f in "$@"; do
+            [[ -f $f ]] || fail "no such file: $f"
+            is_picture "$f" || fail "not a picture: $f"
+            files+=("$(realpath -- "$f")")
+        done
+        # Files given by name are moved only when they come from new-walls.
+        if [[ $(dirname "${files[0]}") == "$(realpath -m -- "$new")" ]]; then
+            add_walls move "${files[@]}"
+        else
+            add_walls copy "${files[@]}"
+        fi
+        return
+    fi
+    while IFS= read -r f; do
+        if is_picture "$f"; then files+=("$f"); else say "Skipping ${f##*/}: not a picture."; fi
+    done < <(find "$new" -maxdepth 1 -type f ! -name '.*' 2>/dev/null | sort -V)
+    if ((${#files[@]} == 0)); then
+        say "No walls waiting in ~/Pictures/new-walls."
+        return 0
+    fi
+    add_walls move "${files[@]}"
+}
+
+# A picture from anywhere, chosen in the file window (Luciole).
+cmd_add_picked() {
+    local f code
+    f=$("$here/pick-file" --title "Pick a wall to add to $theme" --folder "$HOME/Pictures" \
+        --filter "Pictures:*.jpg;*.jpeg;*.png;*.webp;*.avif;*.jxl;*.gif;*.bmp;*.tif;*.tiff")
+    code=$?
+    if ((code == 2)); then   # no desktop file window: ask here
+        read -rep "Path of the picture to add: " f || return 1
+        f=${f/#\~/$HOME}
+    elif ((code != 0)); then
+        return 0
+    fi
+    [[ -n $f ]] || return 0
+    cmd_add "$f"
+}
+
+# --- Remove -------------------------------------------------------------------
+
+cmd_remove() {
+    local picked name names=() i ext target current current_name="" replacement=""
+    local -A gone=() renamed=()
+    command -v fzf >/dev/null || fail "fzf is missing (s fzf)"
+    if [[ -n $(unsaved_here) ]]; then
+        say "These walls in ~/Pictures/Wallpapers/$theme are not saved yet:"
+        unsaved_here
+        fail "run  dots save  first, so the numbers can be put in order."
+    fi
+    mapfile -t names < <(walls_in_repo)
+    ((${#names[@]})) || { say "No walls in $theme."; return 0; }
+    current=$(cat "$saved" 2>/dev/null)
+    [[ $current == "$folder/"* ]] && current_name=${current##*/}
+
+    picked=$(for name in "${names[@]}"; do
+        printf '%s/%s\n' "$folder" "$name"
+    done | SHELL=bash fzf --multi --delimiter / --with-nth -1 --no-sort \
+        --header $'Remove walls from '"$theme"$'\nTab: pick   Enter: remove picked   Esc: leave' \
+        --preview "$preview" --preview-window 'right,65%') || return 0
+    while IFS= read -r name; do
+        [[ -n $name ]] && gone[${name##*/}]=1
+    done <<<"$picked"
+    ((${#gone[@]})) || return 0
+
+    # Which number each kept wall moves to: kept walls are numbered 1, 2, 3 …
+    # in their old order. Walls named something other than a number keep it.
+    i=0
+    for name in "${names[@]}"; do
+        [[ -n ${gone[$name]:-} ]] && continue
+        [[ $name =~ ^[0-9]+\.([^.]+)$ ]] || continue
+        i=$((i + 1))
+        ext=${BASH_REMATCH[1]}
+        target="$i.$ext"
+        [[ $target != "$name" ]] && renamed[$name]=$target
+    done
+    # The wall shown now: if it goes, the one that takes its place.
+    if [[ -n $current_name && -n ${gone[$current_name]:-} ]]; then
+        local seen=0
+        for name in "${names[@]}"; do
+            [[ $name == "$current_name" ]] && seen=1
+            ((seen)) && [[ -z ${gone[$name]:-} ]] && { replacement=$name; break; }
+        done
+        if [[ -z $replacement ]]; then   # it was the last: the one before
+            for name in "${names[@]}"; do
+                [[ -z ${gone[$name]:-} ]] && replacement=$name
+            done
+        fi
+    fi
+
+    say "Removing from ~/Pictures/Wallpapers/$theme:"
+    for name in "${names[@]}"; do [[ -n ${gone[$name]:-} ]] && say "   $name"; done
+    if ((${#renamed[@]})); then
+        say "Moving down to close the gap:"
+        for name in "${names[@]}"; do
+            [[ -n ${renamed[$name]:-} ]] && say "   $name -> ${renamed[$name]}"
+        done
+    fi
+    if [[ -n $current_name && -n ${gone[$current_name]:-} ]]; then
+        if [[ -n $replacement ]]; then
+            say "$current_name is on your desktop now; ${renamed[$replacement]:-$replacement} takes its place."
+        else
+            say "$current_name is on your desktop now, and no wall is left in $theme."
+        fi
+    fi
+    say ""
+    ask "Remove them and save to GitHub?" || { say "Nothing was changed."; return 1; }
+
+    # The links in ~ go first (they would point at nothing), then the files.
+    for name in "${names[@]}"; do
+        [[ -n ${gone[$name]:-} || -n ${renamed[$name]:-} ]] || continue
+        [[ -L $folder/$name ]] && rm -f -- "$folder/$name"
+    done
+    for name in "${!gone[@]}"; do rm -f -- "$stored/$name"; done
+    # Lowest first: each new number is free by then (it was removed or
+    # already moved down).
+    for name in "${names[@]}"; do
+        [[ -n ${renamed[$name]:-} ]] || continue
+        mv -n -- "$stored/$name" "$stored/${renamed[$name]}" ||
+            fail "could not rename $name; nothing else was moved after it"
+        touch -- "$stored/${renamed[$name]}"
+    done
+    relink
+
+    # Keep the desktop and its saved choice pointing at real files.
+    if [[ -n $current_name ]]; then
+        if [[ -n ${gone[$current_name]:-} ]]; then
+            if [[ -n $replacement ]]; then
+                "$here/wallpaper" "$folder/${renamed[$replacement]:-$replacement}" ||
+                    say "Could not show the new wallpaper; pick one with Super+W."
+            fi
+        elif [[ -n ${renamed[$current_name]:-} ]]; then
+            # Same picture, new name: only the saved path changes.
+            echo "$folder/${renamed[$current_name]}" >"$saved"
+        fi
+    fi
+    save "Walls ($theme): ${#gone[@]} removed"
+}
+
+# --- Menu ---------------------------------------------------------------------
+
+menu() {
+    local waiting next rows pick
+    command -v fzf >/dev/null || fail "fzf is missing (s fzf)"
+    while true; do
+        waiting=$(find "$new" -maxdepth 1 -type f ! -name '.*' 2>/dev/null | wc -l)
+        next=$(($(highest) + 1))
+        rows="try"$'\t'"Try new walls          $waiting waiting in ~/Pictures/new-walls"
+        rows+=$'\n'"add"$'\t'"Add the new walls      they become $theme walls $next, $((next + 1)) …"
+        rows+=$'\n'"pick"$'\t'"Add a picture …        choose one in the file window"
+        rows+=$'\n'"remove"$'\t'"Remove walls           from the $(walls_in_repo | wc -l) $theme walls"
+        pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
+            --header $'Walls ('"$theme"$')\nEnter: pick   Esc: leave') || return 0
+        case ${pick%%$'\t'*} in
+            try) cmd_try ;;
+            add) cmd_add ;;
+            pick) cmd_add_picked ;;
+            remove) cmd_remove ;;
+        esac
+        say ""
+    done
+}
+
+case ${1:-} in
+    "") menu ;;
+    try) cmd_try ;;
+    add) shift; cmd_add "$@" ;;
+    remove | rm) cmd_remove ;;
+    *) fail "unknown command $1 (try walls --help)" ;;
+esac

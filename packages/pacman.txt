@@ -59,7 +59,7 @@ bluez-utils
 bc
 rsync
 curl
-imagemagick             # magick: walls-add turns new walls into JPGs
+imagemagick             # magick: walls turns new walls into JPGs
 
 # Sound
 pipewire
