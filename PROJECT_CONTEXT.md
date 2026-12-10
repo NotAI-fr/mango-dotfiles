@@ -2654,3 +2654,17 @@ live yet**; it is what the script does and what each app is expected to do.
   Tests: games 108 pass, shellcheck clean (new: MangoHud flag and env, gamemode default,
   the preset). Not checked live: the HUD's look, MangoHud inside umu's
   container. Verified live by David: not yet.
+- **2026-12-10 (MangoHud shows the right chip):** David asked what the
+  strip shows and whether it reports the right GPU. Checked MangoHud's
+  source (gpu.cpp/gpu.h): with no `pci_dev`/`gpu_list` it lists every
+  chip (GPU0 Intel, GPU1 Radeon). Now `games` adds
+  `MANGOHUD_CONFIG=read_cfg,pci_dev=ADDRESS` (read_cfg keeps the config
+  file) with the address of the chip the game runs on: the Radeon (vendor
+  0x1002 in /sys/class/drm) when the gpu flag is on, else Intel (0x8086).
+  The config no longer uses `preset=2`: it lists the same horizontal
+  strip by hand (FPS, frame-time graph, CPU and GPU load, RAM, VRAM,
+  battery) without the CPU/GPU power readings (RAPL isn't readable for
+  normal users, so they'd show 0 W) and with CPU/GPU temperatures.
+  Tests: games 111 pass (pretend /sys/class/drm with both chips).
+  Not checked live: the strip itself, and the Radeon's load/temperature
+  readings on amdgpu for this SI chip. Verified live by David: not yet.

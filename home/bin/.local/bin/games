@@ -207,12 +207,31 @@ game_env() {   # fills the array named env_vars
     [[ ${env_vars[1]} == "GAMEID=" ]] && env_vars[1]=GAMEID=umu-default
     # The gpu command just sets DRI_PRIME=1 (draw on the Radeon); this is the same.
     has_flag "$slug" gpu && env_vars+=(DRI_PRIME=1)
-    # MangoHud's overlay (its look: ~/.config/MangoHud/MangoHud.conf).
-    has_flag "$slug" mangohud && env_vars+=(MANGOHUD=1)
+    # MangoHud's overlay (its look: ~/.config/MangoHud/MangoHud.conf). On
+    # its own it lists both chips; pci_dev pins it to the one the game uses
+    # (read_cfg: still read the config file).
+    if has_flag "$slug" mangohud; then
+        env_vars+=(MANGOHUD=1)
+        local chip
+        if has_flag "$slug" gpu; then chip=$(gpu_address 0x1002); else chip=$(gpu_address 0x8086); fi
+        [[ -n $chip ]] && env_vars+=("MANGOHUD_CONFIG=read_cfg,pci_dev=$chip")
+    fi
     # shellcheck disable=SC2046  # env is a list of NAME=value words
     for kv in $(get "$slug" env); do
         if [[ $kv =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then env_vars+=("$kv")
         else echo "$me: skipping \"$kv\" in env (it should look like NAME=value)" >&2; fi
+    done
+}
+
+# gpu_address VENDOR -> the PCI address (0000:0a:00.0) of the graphics chip
+# from that maker: 0x1002 AMD (the Radeon), 0x8086 Intel.
+gpu_address() {
+    local card
+    for card in "${SYS_DRM:-/sys/class/drm}"/card[0-9]*; do
+        [[ $card == *-* ]] && continue   # card0-HDMI-A-2 and such are screens
+        [[ $(cat "$card/device/vendor" 2>/dev/null) == "$1" ]] || continue
+        basename "$(readlink -f "$card/device")"
+        return 0
     done
 }
 

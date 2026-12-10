@@ -41,7 +41,7 @@ fake umu-run '
 {
     echo "umu-run $*"
     echo "  cwd=$PWD"
-    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-}"
+    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-} MANGOHUD_CONFIG=${MANGOHUD_CONFIG:-}"
 } >>"$FAKE_LOG"
 if [[ ${1,,} == *setup*.exe ]]; then
     c=$WINEPREFIX/drive_c
@@ -77,6 +77,16 @@ pattern=${answer#*|}
 [[ $pattern == ESC || -z $answer ]] && exit 130
 [[ " $* " == *" --expect "* ]] && echo "$key"
 grep -m1 -E -- "$pattern" "$FAKE_FZF.list$n" || exit 1'
+
+# A pretend /sys/class/drm: the Intel chip (card0, with a screen) and the Radeon (card1).
+sysdrm="$work/sys/class/drm"
+mkdir -p "$work/sys/devices/0000:00:02.0" "$work/sys/devices/0000:0a:00.0" "$sysdrm/card0" "$sysdrm/card1" "$sysdrm/card0-HDMI-A-2"
+echo 0x8086 >"$work/sys/devices/0000:00:02.0/vendor"
+echo 0x1002 >"$work/sys/devices/0000:0a:00.0/vendor"
+ln -s "$work/sys/devices/0000:00:02.0" "$sysdrm/card0/device"
+ln -s "$work/sys/devices/0000:0a:00.0" "$sysdrm/card1/device"
+ln -s "$work/sys/devices/0000:00:02.0" "$sysdrm/card0-HDMI-A-2/device"
+export SYS_DRM="$sysdrm"
 
 # A fresh home for each scenario.
 new_home() {
@@ -117,7 +127,8 @@ check "umu-launcher is in pacman.txt" grep -qE '^umu-launcher([[:space:]]|$)' "$
 check "games: only plain characters (fancy glyphs showed as boxes in kitty)" not grep -qP '[^\x00-\x7F]' "$games"
 check "games: list header fits two short lines" eval 'grep -F "Enter: play" "$games" | grep -q "\\\\nCtrl-O"'
 check "mangohud is in pacman.txt" grep -qE '^mangohud([[:space:]]|$)' "$repo/packages/pacman.txt"
-check "MangoHud: horizontal preset" grep -qx "preset=2" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
+check "MangoHud: horizontal strip" grep -qx "horizontal" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
+check "MangoHud: no power readings (0 W without root)" not grep -qE "^(cpu|gpu)_power" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
 check "gamemode is in pacman.txt" grep -qE '^gamemode([[:space:]]|$)' "$repo/packages/pacman.txt"
 
 # 2. Install from a setup.exe (the Dead Cells mock).
@@ -157,6 +168,7 @@ check "play: Radeon via DRI_PRIME" logged "DRI_PRIME=1"
 check "play: same prefix and Proton" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton GAMEID=umu-default"
 check "play: gamemode wraps umu-run" logged "gamemoderun umu-run"
 check "play: MangoHud on" logged "MANGOHUD=1"
+check "play: MangoHud reports the Radeon when the game runs on it" logged "MANGOHUD_CONFIG=read_cfg,pci_dev=0000:0a:00.0"
 check "play: playtime written" test -s "$home/.local/state/games/dead-cells.played"
 check "play: says how long" said "Played "
 check "play: log kept" test -f "$home/.local/state/games/dead-cells.log"
@@ -173,7 +185,7 @@ g '' -- play dead-cells
 check "settings: gamemode wraps umu-run" logged "gamemoderun umu-run"
 check "settings: env passed on" logged "DXVK_HUD=fps"
 check "settings: Radeon off when not in flags" logged "DRI_PRIME= "
-check "settings: MangoHud off when not in flags" eval 'tail -n1 "$log" | grep -q "MANGOHUD=$"'
+check "settings: MangoHud off when not in flags" eval 'tail -n1 "$log" | grep -q "MANGOHUD= MANGOHUD_CONFIG=$"'
 check "settings: launch options passed" logged "DeadCells.exe -windowed -nosplash"
 check "settings: bad env words skipped" said 'skipping "not-a-setting"'
 check "settings: nothing in the file is run" not test -e "$home/PWNED"
@@ -188,6 +200,11 @@ check "edit: installed Proton versions offered" shown 3 "GE-Proton9-20"
 check "edit: Proton version saved" conf_has dead-cells "proton = GE-Proton9-20"
 g '' '|^mangohud' 'ESC' -- edit dead-cells
 check "edit: MangoHud toggled on" conf_has dead-cells "flags = gamemode gpu mangohud"
+sed -i 's/^flags = .*/flags = mangohud/' "$conf"
+: >"$log"
+g '' -- play dead-cells
+check "MangoHud reports the Intel chip when the game runs on it" logged "MANGOHUD_CONFIG=read_cfg,pci_dev=0000:00:02.0"
+sed -i 's/^flags = .*/flags = gamemode gpu mangohud/' "$conf"
 g 'Dead Cells GOTY' '|^name' 'ESC' -- edit dead-cells
 check "edit: new name saved" conf_has dead-cells "name = Dead Cells GOTY"
 check "edit: launcher file follows the name" grep -qx "Name=Dead Cells GOTY" "$desktop"
