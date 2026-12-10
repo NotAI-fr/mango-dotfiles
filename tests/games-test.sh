@@ -105,6 +105,8 @@ else
 fi
 check "games is not executable" test -x "$games"
 check "umu-launcher is in pacman.txt" grep -qE '^umu-launcher([[:space:]]|$)' "$repo/packages/pacman.txt"
+check "games: only plain characters (fancy glyphs showed as boxes in kitty)" not grep -qP '[^\x00-\x7F]' "$games"
+check "games: list header fits two short lines" eval 'grep -F "Enter: play" "$games" | grep -q "\\\\nCtrl-O"'
 check "gamemode is in pacman.txt" grep -qE '^gamemode([[:space:]]|$)' "$repo/packages/pacman.txt"
 
 # 2. Install from a setup.exe (the Dead Cells mock).
