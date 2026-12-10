@@ -116,13 +116,8 @@ check "games is not executable" test -x "$games"
 check "umu-launcher is in pacman.txt" grep -qE '^umu-launcher([[:space:]]|$)' "$repo/packages/pacman.txt"
 check "games: only plain characters (fancy glyphs showed as boxes in kitty)" not grep -qP '[^\x00-\x7F]' "$games"
 check "games: list header fits two short lines" eval 'grep -F "Enter: play" "$games" | grep -q "\\\\nCtrl-O"'
-for pkg in mangohud lib32-mesa lib32-vulkan-radeon lib32-vulkan-intel lib32-mangohud; do
-    check "$pkg is in pacman.txt" grep -qE "^$pkg([[:space:]]|\$)" "$repo/packages/pacman.txt"
-done
+check "mangohud is in pacman.txt" grep -qE '^mangohud([[:space:]]|$)' "$repo/packages/pacman.txt"
 check "MangoHud: horizontal preset" grep -qx "preset=2" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
-multilib_line=$(grep -n "s/^#//' /etc/pacman.conf" "$repo/install.sh" | cut -d: -f1)
-syu_line=$(grep -n "^run sudo pacman -Syu" "$repo/install.sh" | cut -d: -f1)
-check "install.sh switches on multilib before pacman -Syu" test "${multilib_line:-999999}" -lt "${syu_line:-0}"
 check "gamemode is in pacman.txt" grep -qE '^gamemode([[:space:]]|$)' "$repo/packages/pacman.txt"
 
 # 2. Install from a setup.exe (the Dead Cells mock).

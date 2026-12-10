@@ -30,10 +30,6 @@ mangohud                # the in-game overlay (FPS, GPU and CPU load)
 umu-launcher            # runs Windows games through Proton without Steam (the `games` command)
 gamemode                # optional per game in `games`: CPU at full speed while playing
 python-gobject          # pick-file: opens the "Open file" window (Luciole) through the portal
-lib32-mesa              # 32-bit drivers for older Windows games (multilib repo,
-lib32-vulkan-radeon     #   which install.sh switches on)
-lib32-vulkan-intel
-lib32-mangohud          # the overlay in 32-bit games too
 libnotify               # notify-send, used by the scripts
 xdg-user-dirs           # creates ~/Music, ~/Pictures, ~/Downloads ...
 
