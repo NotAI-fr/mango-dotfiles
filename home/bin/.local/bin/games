@@ -1,0 +1,626 @@
+#!/usr/bin/env bash
+# shellcheck disable=SC2088  # a literal ~ is what the .conf files hold
+# games: a small game manager for Windows games, played through umu.
+#
+#   games                       the list: type to search, Enter plays
+#   games install [SETUP.exe]   run a game's installer, then pick the game's exe
+#   games add [GAME.exe]        add a game that's already unpacked
+#   games play NAME             play a game (what the app launcher runs)
+#   games edit NAME             change its settings (Radeon, gamemode, Proton...)
+#   games winetricks NAME       run winetricks in the game's prefix
+#   games folder NAME           open the game's folder
+#   games remove NAME           take a game off the list (asks about its prefix)
+#   games list                  print your games
+#
+# How it fits together:
+# - umu-run (package umu-launcher) does the hard part: it runs a Windows .exe
+#   through Proton (Valve's Wine) inside Steam's runtime, without Steam. It
+#   downloads Proton itself and keeps it up to date.
+# - Each game gets a prefix: a folder that is its own small fake Windows
+#   (~/Games/NAME/drive_c is its C: drive). Saves often live in there.
+# - Each game is one small text file, ~/.config/games/NAME.conf:
+#       name = Dead Cells
+#       prefix = ~/Games/dead-cells
+#       exe = drive_c/GOG Games/Dead Cells/DeadCells.exe
+#       flags = gpu gamemode
+#       proton = GE-Proton
+#       env = DXVK_HUD=fps
+#       args = -windowed
+#       gameid = umu-default
+#   exe is inside the prefix unless it starts with / or ~. You can edit these
+#   files by hand. Nothing in them is ever run as a command.
+# - Each game also gets a launcher file, ~/.local/share/applications/
+#   games-NAME.desktop, so it shows up in rofi.
+# - Playtime and the last run's log are in ~/.local/state/games.
+# Nothing runs in the background: games only does something while you use it.
+
+set -uo pipefail
+
+me=games
+self=$(readlink -f "$0")
+conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/games"
+apps_dir="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/games"
+games_dir="${GAMES_DIR:-$HOME/Games}"
+compat_dir="$HOME/.local/share/Steam/compatibilitytools.d"   # where umu keeps Proton
+default_proton=GE-Proton
+
+die() { echo "$me: $*" >&2; exit 1; }
+say() { printf '%s\n' "$*"; }
+
+usage() {
+    sed -n '5,13s/^# \{0,1\}//p' "$self"
+    exit "${1:-0}"
+}
+
+need_umu() {
+    command -v umu-run >/dev/null || die "umu-run is missing. Install it with: s umu-launcher"
+}
+
+# ask "Question" y|n -> asks, Enter takes the default.
+ask() {
+    local answer hint="[y/N]"
+    [[ ${2:-n} == y ]] && hint="[Y/n]"
+    read -rp "$1 $hint " answer || answer=
+    [[ -z $answer ]] && answer=${2:-n}
+    [[ $answer == [yY]* ]]
+}
+
+# ~ <-> home folder, for the paths written in the .conf files.
+expand() { local p=$1; [[ $p == "~" || $p == "~/"* ]] && p=$HOME${p:1}; printf '%s' "$p"; }
+shorten() { local p=$1; [[ $p == "$HOME" || $p == "$HOME/"* ]] && p="~${p#"$HOME"}"; printf '%s' "$p"; }
+
+# "Dead Cells: GOTY!" -> dead-cells-goty
+slugify() {
+    local s
+    s=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//')
+    printf '%s' "${s:-game}"
+}
+
+human_size() { numfmt --to=iec --suffix=B "$1" 2>/dev/null || printf '%s bytes' "$1"; }
+
+# --- Game files -------------------------------------------------------------
+
+conf_of() { printf '%s/%s.conf' "$conf_dir" "$1"; }
+desktop_of() { printf '%s/games-%s.desktop' "$apps_dir" "$1"; }
+
+slugs() {
+    local f
+    for f in "$conf_dir"/*.conf; do [[ -f $f ]] && basename "$f" .conf; done
+}
+
+# Find a game by its file name (dead-cells) or its name (Dead Cells, any case).
+find_game() {
+    local want=$1 s
+    [[ -f $(conf_of "$want") ]] && { printf '%s' "$want"; return; }
+    for s in $(slugs); do
+        if [[ ${want,,} == "$(get "$s" name | tr '[:upper:]' '[:lower:]')" ]]; then
+            printf '%s' "$s"; return
+        fi
+    done
+    die "no game called \"$want\". Your games: $(slugs | tr '\n' ' ')"
+}
+
+# get SLUG KEY -> the value after "KEY =" in the game's .conf
+get() {
+    awk -v k="$2" '
+        { line = $0; sub(/^[ \t]+/, "", line) }
+        line ~ /^#/ { next }
+        { i = index(line, "="); if (!i) next
+          key = substr(line, 1, i - 1); gsub(/[ \t]+$/, "", key)
+          if (key != k) next
+          v = substr(line, i + 1); sub(/^[ \t]+/, "", v); sub(/[ \t]+$/, "", v)
+          print v; exit }' "$(conf_of "$1")"
+}
+
+# set_key SLUG KEY VALUE: change one line, or add it if it's missing.
+set_key() {
+    local file tmp
+    file=$(conf_of "$1")
+    tmp=$(mktemp)
+    awk -v k="$2" -v v="$3" '
+        { line = $0; sub(/^[ \t]+/, "", line); i = index(line, "=")
+          key = i ? substr(line, 1, i - 1) : ""; gsub(/[ \t]+$/, "", key) }
+        key == k && line !~ /^#/ { if (!done) print k " = " v; done = 1; next }
+        { print }
+        END { if (!done) print k " = " v }' "$file" >"$tmp" && cat "$tmp" >"$file"
+    rm -f "$tmp"
+}
+
+has_flag() { [[ " $(get "$1" flags) " == *" $2 "* ]]; }
+
+toggle_flag() {   # toggle_flag SLUG FLAG
+    local flags
+    flags=$(get "$1" flags)
+    if has_flag "$1" "$2"; then
+        flags=$(tr ' ' '\n' <<<"$flags" | grep -vxF -- "$2" | tr '\n' ' ')
+    else
+        flags="$flags $2"
+    fi
+    local words
+    read -ra words <<<"$flags"   # squeezes the spaces
+    set_key "$1" flags "${words[*]}"
+}
+
+prefix_of() { expand "$(get "$1" prefix)"; }
+
+# The exe's full path. Relative paths are inside the prefix.
+exe_of() {
+    local exe
+    exe=$(get "$1" exe)
+    case $exe in
+        /* | "~"*) expand "$exe" ;;
+        *) printf '%s/%s' "$(prefix_of "$1")" "$exe" ;;
+    esac
+}
+
+# How Windows sees it: C:/GOG Games/Dead Cells/DeadCells.exe
+windows_path() {
+    local p=$1 prefix=$2
+    if [[ $p == "$prefix/drive_c/"* ]]; then printf 'C:/%s' "${p#"$prefix/drive_c/"}"
+    else shorten "$p"; fi
+}
+
+save_game() {   # save_game SLUG NAME PREFIX EXE FLAGS
+    mkdir -p "$conf_dir"
+    {
+        say "name = $2"
+        say "prefix = $(shorten "$3")"
+        say "exe = $4"
+        say "flags = $5"
+        say "proton = $default_proton"
+        say "env = "
+        say "args = "
+        say "gameid = umu-default"
+    } >"$(conf_of "$1")"
+    write_desktop "$1"
+}
+
+# The launcher file rofi lists. It runs "games play NAME".
+write_desktop() {
+    local launcher=$HOME/.local/bin/games
+    [[ -x $launcher ]] || launcher=$self
+    mkdir -p "$apps_dir"
+    cat >"$(desktop_of "$1")" <<EOF
+[Desktop Entry]
+Type=Application
+Name=$(get "$1" name)
+Comment=Windows game, played with umu (games)
+Exec="$launcher" play $1
+Icon=applications-games
+Categories=Game;
+Terminal=false
+EOF
+}
+
+# --- Playing ----------------------------------------------------------------
+
+# Everything a game needs to know, as environment variables for umu-run.
+game_env() {   # fills the array named env_vars
+    local slug=$1 kv proton
+    proton=$(get "$slug" proton)
+    env_vars=(
+        "WINEPREFIX=$(prefix_of "$slug")"
+        "GAMEID=$(get "$slug" gameid)"
+        "PROTONPATH=$(expand "${proton:-$default_proton}")"
+    )
+    [[ ${env_vars[1]} == "GAMEID=" ]] && env_vars[1]=GAMEID=umu-default
+    # The gpu command just sets DRI_PRIME=1 (draw on the Radeon); this is the same.
+    has_flag "$slug" gpu && env_vars+=(DRI_PRIME=1)
+    # shellcheck disable=SC2046  # env is a list of NAME=value words
+    for kv in $(get "$slug" env); do
+        if [[ $kv =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then env_vars+=("$kv")
+        else echo "$me: skipping \"$kv\" in env (it should look like NAME=value)" >&2; fi
+    done
+}
+
+play() {
+    local slug exe log start took total last err=0
+    slug=$(find_game "$1")
+    need_umu
+    exe=$(exe_of "$slug")
+    [[ -f $exe ]] || die "the game's exe is missing: $exe (fix it with: $me edit $slug)"
+    local env_vars cmd=() args
+    game_env "$slug"
+    if has_flag "$slug" gamemode; then
+        if command -v gamemoderun >/dev/null; then cmd+=(gamemoderun)
+        else echo "$me: gamemode is on for this game but not installed (s gamemode); playing without it" >&2; fi
+    fi
+    read -ra args <<<"$(get "$slug" args)"
+    cmd+=(umu-run "$exe" "${args[@]}")
+
+    mkdir -p "$state_dir"
+    log="$state_dir/$slug.log"
+    say "Starting $(get "$slug" name)... (log: $(shorten "$log"))"
+    start=$(date +%s)
+    # The game starts in its own folder, as it would on Windows.
+    (cd "$(dirname "$exe")" && env "${env_vars[@]}" "${cmd[@]}") >"$log" 2>&1 || err=$?
+    took=$(($(date +%s) - start))
+
+    read -r total last <"$state_dir/$slug.played" 2>/dev/null || true
+    total=$((${total:-0} + took))
+    printf '%s %s\n' "$total" "$start" >"$state_dir/$slug.played"
+    say "Played $(duration "$took") (in total $(duration "$total"))."
+    ((err == 0)) || say "It stopped with an error ($err). The log may say why: $(shorten "$log")"
+    return 0
+}
+
+duration() {
+    local s=$1
+    if ((s < 60)); then printf '%ss' "$s"
+    elif ((s < 3600)); then printf '%sm' $((s / 60))
+    else printf '%sh %sm' $((s / 3600)) $((s % 3600 / 60)); fi
+}
+
+# --- Finding the game's exe after an installer ------------------------------
+
+# Every exe in the prefix except Windows' own: "size<TAB>path" lines.
+all_exes() {
+    [[ -d $1/drive_c ]] || return 0
+    find "$1/drive_c" -type f -iname '*.exe' \
+        -not -ipath '*/drive_c/windows/*' \
+        -not -ipath '*/Internet Explorer/*' -not -ipath '*/Windows Media Player/*' \
+        -not -ipath '*/Windows NT/*' -not -ipath '*/Microsoft.NET/*' \
+        -not -ipath '*/Program Files*/Steam/*' \
+        -printf '%s\t%p\n' 2>/dev/null | sort -t$'\t' -k2
+}
+
+# Uninstallers, installers, redistributables and crash reporters.
+is_helper() {
+    local n
+    n=$(basename "${1,,}")
+    case $n in
+        unins*.exe | *uninstall*.exe | setup*.exe | *install*.exe | *redist*.exe | vc_*.exe | \
+            dxsetup*.exe | dxwebsetup*.exe | dotnet*.exe | ndp*.exe | oalinst*.exe | physx*.exe | *prereq*.exe | \
+            *crash*.exe | *report*.exe | *updater*.exe | *helper*.exe | *launcherpatcher*.exe | dxdiag*.exe)
+            return 0 ;;
+    esac
+    return 1
+}
+
+# pick_exe PREFIX BEFORE_FILE -> prints the chosen exe's full path.
+# Shows exes that appeared since BEFORE_FILE was written, biggest first,
+# without helpers. Fallbacks: every exe, look again, or type a path.
+pick_exe() {
+    local prefix=$1 before=$2 new rows hidden size path pick show_all=0
+    while true; do
+        new=$(all_exes "$prefix" | grep -vxF -f "$before" || true)
+        rows=""
+        hidden=0
+        while IFS=$'\t' read -r size path; do
+            [[ -n $path ]] || continue
+            if ((show_all == 0)) && is_helper "$path"; then hidden=$((hidden + 1)); continue; fi
+            rows+=$(printf '%s\t%s\t%7s  %-28s %s' "$size" "$path" "$(human_size "$size")" \
+                "$(basename "$path")" "$(dirname "$(windows_path "$path" "$prefix")")/")$'\n'
+        done < <(if ((show_all)); then all_exes "$prefix"; else printf '%s\n' "$new"; fi)
+        rows=$(printf '%s' "$rows" | sort -t$'\t' -k1,1nr | cut -f2-)
+        ((show_all)) || rows+=$'\n'"+all"$'\t'"…  Show every exe in this prefix$( ((hidden)) && echo " ($hidden hidden: uninstallers, redistributables)")"
+        rows+=$'\n'"+again"$'\t'"…  Look again (if the installer was still running)"
+        rows+=$'\n'"+type"$'\t'"…  Type the exe's path myself"
+        pick=$(printf '%s\n' "$rows" | sed '/^$/d' | SHELL=bash fzf --delimiter '\t' --with-nth 2 \
+            --header "Pick the game's exe (the one you'd double-click on Windows)   Esc: cancel" \
+            --no-sort) || return 1
+        case ${pick%%$'\t'*} in
+            +all) show_all=1 ;;
+            +again) show_all=0 ;;
+            +type)
+                read -rep "Path to the game's .exe: " path || return 1
+                path=$(expand "$path")
+                [[ -f $path ]] && { realpath -- "$path"; return 0; }
+                say "There's no file at $path." >&2
+                ;;
+            *) printf '%s' "${pick%%$'\t'*}"; return 0 ;;
+        esac
+    done
+}
+
+# Ask for a name that isn't taken yet. Prints "slug<TAB>name".
+ask_name() {
+    local suggestion=${1:-} name slug
+    while true; do
+        read -rep "Name of the game${suggestion:+ [$suggestion]}: " name || return 1
+        name=${name:-$suggestion}
+        name=$(echo "$name" | tr -d '\t')
+        [[ -n ${name// /} ]] || { say "Please type a name." >&2; continue; }
+        slug=$(slugify "$name")
+        if [[ -f $(conf_of "$slug") ]] || (find_game "$name") >/dev/null 2>&1; then
+            say "\"$name\" is already on your list; pick another name." >&2
+            continue
+        fi
+        printf '%s\t%s' "$slug" "$name"
+        return 0
+    done
+}
+
+ask_flags() {   # prints the flags line
+    local flags=""
+    ask "Play it on the Radeon (faster)?" y && flags+="gpu "
+    ask "Use gamemode (keeps the CPU at full speed while playing)?" n && flags+="gamemode"
+    printf '%s\n' "${flags% }"
+}
+
+# A setup.exe from ~/Downloads, or a typed path. Prints the full path.
+pick_setup() {
+    local found pick path
+    found=$(find "$HOME/Downloads" -maxdepth 2 -type f -iname '*.exe' -printf '%p\t%f\n' 2>/dev/null | sort -t$'\t' -k2 -f)
+    if [[ -n $found ]]; then
+        pick=$( { printf '%s\n' "$found"; printf '+type\t…  Type the path myself\n'; } | SHELL=bash fzf \
+            --delimiter '\t' --with-nth 2 --no-sort \
+            --header 'Pick the installer (setup .exe) from Downloads   Esc: cancel') || return 1
+        pick=${pick%%$'\t'*}
+        [[ $pick != +type ]] && { printf '%s' "$pick"; return 0; }
+    fi
+    read -rep "Path to the installer (.exe), Tab completes: " path || return 1
+    path=$(expand "$path")
+    [[ -f $path ]] || die "there's no file at $path"
+    realpath -- "$path"
+}
+
+install_game() {
+    local setup=${1:-} picked slug name prefix before exe flags log err=0
+    need_umu
+    [[ -n $setup ]] || setup=$(pick_setup) || return 0
+    setup=$(realpath -- "$(expand "$setup")")
+    [[ -f $setup ]] || die "there's no file at $setup"
+    picked=$(ask_name) || return 0
+    slug=${picked%%$'\t'*} name=${picked#*$'\t'}
+    prefix="$games_dir/$slug"
+
+    [[ -d $prefix ]] && say "Note: $(shorten "$prefix") already exists; the installer runs inside it."
+    mkdir -p "$prefix" "$state_dir"
+    before=$(mktemp)
+    all_exes "$prefix" >"$before"
+    log="$state_dir/$slug-install.log"
+    say "→ prefix $(shorten "$prefix")"
+    say "→ running the installer. Click through it, and keep the folder it suggests."
+    say "  (The very first time, umu downloads Proton and Steam's runtime first, about 1 GB.)"
+    WINEPREFIX=$prefix GAMEID=umu-default PROTONPATH=$default_proton umu-run "$setup" >"$log" 2>&1 || err=$?
+    ((err == 0)) || say "The installer stopped with an error ($err); its log: $(shorten "$log")"
+    say "→ installer closed. Looking for the game's exe..."
+
+    if ! exe=$(pick_exe "$prefix" "$before"); then
+        rm -f "$before"
+        say "Nothing was saved."
+        if ask "Delete the prefix $(shorten "$prefix") too?" n; then remove_prefix "$prefix"; fi
+        return 0
+    fi
+    rm -f "$before"
+    flags=$(ask_flags)
+    # Inside the prefix: store the path relative to it, so moving ~/Games is easy.
+    [[ $exe == "$prefix/"* ]] && exe=${exe#"$prefix/"} || exe=$(shorten "$exe")
+    save_game "$slug" "$name" "$prefix" "$exe" "$flags"
+    say "✓ Saved $name. It's in the app launcher, and in: $me"
+    say "  You can delete the installer now: $(shorten "$setup")"
+}
+
+add_game() {
+    local exe=${1:-} picked slug name prefix flags
+    if [[ -z $exe ]]; then
+        read -rep "Path to the game's .exe, Tab completes: " exe || return 0
+    fi
+    exe=$(expand "$exe")
+    [[ -f $exe ]] || die "there's no file at $exe"
+    exe=$(realpath -- "$exe")
+    picked=$(ask_name "$(basename "$(dirname "$exe")")") || return 0
+    slug=${picked%%$'\t'*} name=${picked#*$'\t'}
+    # Already inside a prefix (for example one Lutris made)? Keep using it.
+    if [[ $exe == */drive_c/* ]]; then
+        prefix=${exe%%/drive_c/*}
+        exe=${exe#"$prefix/"}
+        say "→ it's already inside a prefix; using $(shorten "$prefix")"
+    else
+        prefix="$games_dir/$slug"
+        mkdir -p "$prefix"
+        exe=$(shorten "$exe")
+        say "→ new prefix $(shorten "$prefix") (umu fills it the first time you play)"
+    fi
+    flags=$(ask_flags)
+    save_game "$slug" "$name" "$prefix" "$exe" "$flags"
+    say "✓ Saved $name. It's in the app launcher, and in: $me"
+}
+
+# --- Changing and removing --------------------------------------------------
+
+pick_proton() {
+    local rows d pick path
+    rows="GE-Proton"$'\t'"GE-Proton     newest GE, updates itself (recommended)"
+    rows+=$'\n'"UMU-Proton"$'\t'"UMU-Proton    Valve's Proton, updates itself"
+    for d in "$compat_dir"/*/; do
+        [[ -f $d/proton ]] || continue
+        d=$(basename "$d")
+        rows+=$'\n'"$d"$'\t'"$(printf '%-13s stays this version' "$d")"
+    done
+    rows+=$'\n'"+type"$'\t'"…  Another Proton folder (type its path)"
+    pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
+        --header 'Pick a Proton version   Esc: keep the current one') || return 1
+    pick=${pick%%$'\t'*}
+    if [[ $pick == +type ]]; then
+        read -rep "Proton folder: " path || return 1
+        [[ -f $(expand "$path")/proton ]] || { say "That folder has no proton in it." >&2; return 1; }
+        pick=$(shorten "$(realpath -- "$(expand "$path")")")
+    fi
+    printf '%s' "$pick"
+}
+
+edit_game() {
+    local slug rows pick value exe before
+    slug=$(find_game "$1")
+    while true; do
+        rows="name"$'\t'"$(printf '%-16s %s' Name "$(get "$slug" name)")"
+        rows+=$'\n'"gpu"$'\t'"$(printf '%-16s %s' "Radeon (gpu)" "$(has_flag "$slug" gpu && echo on || echo off)")"
+        rows+=$'\n'"gamemode"$'\t'"$(printf '%-16s %s' gamemode "$(has_flag "$slug" gamemode && echo on || echo off)")"
+        rows+=$'\n'"proton"$'\t'"$(printf '%-16s %s' Proton "$(get "$slug" proton)")"
+        rows+=$'\n'"env"$'\t'"$(printf '%-16s %s' "Extra settings" "$(get "$slug" env)")"
+        rows+=$'\n'"args"$'\t'"$(printf '%-16s %s' "Launch options" "$(get "$slug" args)")"
+        rows+=$'\n'"gameid"$'\t'"$(printf '%-16s %s' "umu fixes id" "$(get "$slug" gameid)")"
+        rows+=$'\n'"exe"$'\t'"$(printf '%-16s %s' "Game exe" "$(windows_path "$(exe_of "$slug")" "$(prefix_of "$slug")")")"
+        pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
+            --header "Edit $(get "$slug" name)   Enter: change   Esc: done") || break
+        case ${pick%%$'\t'*} in
+            name)
+                read -rep "New name: " -i "$(get "$slug" name)" value || continue
+                value=$(echo "$value" | tr -d '\t')
+                [[ -n ${value// /} ]] && set_key "$slug" name "$value" ;;
+            gpu | gamemode) toggle_flag "$slug" "${pick%%$'\t'*}" ;;
+            proton) value=$(pick_proton) && set_key "$slug" proton "$value" ;;
+            env)
+                say "Extra settings, as NAME=value separated by spaces. Examples:"
+                say "  DXVK_HUD=fps (frame counter)   PROTON_USE_WINED3D=1 (OpenGL instead of Vulkan)"
+                read -rep "> " -i "$(get "$slug" env)" value && set_key "$slug" env "$value" ;;
+            args)
+                say "Options passed to the game's exe, separated by spaces (for example -windowed)."
+                read -rep "> " -i "$(get "$slug" args)" value && set_key "$slug" args "$value" ;;
+            gameid)
+                say "umu applies known fixes for a game when given its id (search umu.openwinecomponents.org)."
+                say "umu-default means no special fixes."
+                read -rep "> " -i "$(get "$slug" gameid)" value && set_key "$slug" gameid "${value:-umu-default}" ;;
+            exe)
+                before=$(mktemp)
+                if exe=$(pick_exe "$(prefix_of "$slug")" "$before"); then
+                    [[ $exe == "$(prefix_of "$slug")/"* ]] && exe=${exe#"$(prefix_of "$slug")/"} || exe=$(shorten "$exe")
+                    set_key "$slug" exe "$exe"
+                fi
+                rm -f "$before" ;;
+        esac
+    done
+    write_desktop "$slug"
+}
+
+winetricks() {
+    local slug verbs env_vars
+    slug=$(find_game "$1")
+    shift
+    need_umu
+    verbs=("$@")
+    if ((${#verbs[@]} == 0)); then
+        say "Winetricks installs Windows bits a game may need (for example vcrun2019 d3dx9 xact)."
+        read -rep "Verbs, or Enter to open the winetricks window: " -a verbs || return 0
+    fi
+    game_env "$slug"
+    env "${env_vars[@]}" umu-run winetricks "${verbs[@]}"
+}
+
+open_folder() {
+    local slug dir
+    slug=$(find_game "$1")
+    dir=$(dirname "$(exe_of "$slug")")
+    [[ -d $dir ]] || dir=$(prefix_of "$slug")
+    say "$dir"
+    setsid -f xdg-open "$dir" >/dev/null 2>&1
+}
+
+# Only folders inside ~/Games are ever deleted.
+remove_prefix() {
+    local prefix root
+    prefix=$(realpath -m -- "$1")
+    root=$(realpath -m -- "$games_dir")
+    if [[ $prefix != "$root/"* ]]; then
+        say "Left $(shorten "$prefix") in place (it isn't in $(shorten "$games_dir"))."
+        return 0
+    fi
+    rm -rf -- "$prefix" && say "Deleted $(shorten "$prefix")."
+}
+
+remove_game() {
+    local slug name prefix exe size
+    slug=$(find_game "$1")
+    name=$(get "$slug" name)
+    prefix=$(prefix_of "$slug")
+    exe=$(exe_of "$slug")
+    ask "Remove $name from your games?" n || { say "Kept."; return 0; }
+    rm -f -- "$(conf_of "$slug")" "$(desktop_of "$slug")" "$state_dir/$slug.played" "$state_dir/$slug.log" \
+        "$state_dir/$slug-install.log"
+    say "Removed $name from the list and the app launcher."
+    [[ $exe != "$prefix/"* && -f $exe ]] && say "Its own folder is untouched: $(shorten "$(dirname "$exe")")"
+    if [[ -d $prefix ]]; then
+        size=$(du -sh -- "$prefix" 2>/dev/null | cut -f1)
+        if ask "Also delete its prefix $(shorten "$prefix") (${size:-?})? Saves are often in there." n; then
+            remove_prefix "$prefix"
+        else
+            say "Kept $(shorten "$prefix")."
+        fi
+    fi
+}
+
+# --- The list ---------------------------------------------------------------
+
+preview() {
+    local slug=$1 total last exe prefix flags
+    case $slug in
+        +install) say "Install a game from its setup .exe (for example a GOG installer)."
+            say ""; say "Makes a new prefix in $(shorten "$games_dir"), runs the installer in it,"
+            say "then lists the new exes so you can pick the game." ; return ;;
+        +add) say "Add a game that's already unpacked: pick its .exe."
+            say ""; say "It gets a fresh prefix of its own in $(shorten "$games_dir")."; return ;;
+    esac
+    [[ -f $(conf_of "$slug") ]] || return 0
+    get "$slug" name
+    say ""
+    if read -r total last <"$state_dir/$slug.played" 2>/dev/null; then
+        say "Played    $(duration "$total"), last on $(date -d "@$last" '+%a %-d %b %Y')"
+    else
+        say "Played    not yet"
+    fi
+    flags=$(get "$slug" flags)
+    say "Radeon    $([[ " $flags " == *" gpu "* ]] && echo on || echo off)    gamemode $([[ " $flags " == *" gamemode "* ]] && echo on || echo off)"
+    say "Proton    $(get "$slug" proton)"
+    [[ -n $(get "$slug" env) ]] && say "Settings  $(get "$slug" env)"
+    [[ -n $(get "$slug" args) ]] && say "Options   $(get "$slug" args)"
+    exe=$(exe_of "$slug")
+    prefix=$(prefix_of "$slug")
+    say "Game      $(windows_path "$exe" "$prefix")"
+    say "Prefix    $(shorten "$prefix")"
+    [[ -f $exe ]] || { say ""; say "⚠ The exe is missing. Ctrl-E, then Game exe, to pick it again."; }
+}
+
+rows() {
+    local s
+    for s in $(slugs); do printf '%s\t%s\n' "$s" "$(get "$s" name)"; done | sort -t$'\t' -k2 -f
+    printf '+install\t＋ Install a game from its setup.exe\n'
+    printf '+add\t＋ Add a game that is already unpacked\n'
+}
+
+menu() {
+    local query=${1:-} out key slug
+    command -v fzf >/dev/null || die "fzf is missing (s fzf)"
+    while true; do
+        out=$(rows | SHELL=bash fzf --query "$query" --delimiter '\t' --with-nth 2 --no-sort \
+            --expect ctrl-e,ctrl-w,ctrl-o,ctrl-d \
+            --header 'Games   Enter: play   Ctrl-E: edit   Ctrl-W: winetricks   Ctrl-O: folder   Ctrl-D: remove   Esc: leave' \
+            --preview "$(printf '%q' "$self") preview {1}" --preview-window 'right,50%,wrap') || return 0
+        query=''
+        key=$(head -n1 <<<"$out")
+        slug=$(sed -n 2p <<<"$out" | cut -f1)
+        [[ -n $slug ]] || return 0
+        case $slug:$key in
+            +install:*) install_game ;;
+            +add:*) add_game ;;
+            *:ctrl-e) edit_game "$slug"; continue ;;
+            *:ctrl-w) winetricks "$slug" ;;
+            *:ctrl-o) open_folder "$slug"; continue ;;
+            *:ctrl-d) remove_game "$slug" ;;
+            *) play "$slug" ;;
+        esac
+        read -rp 'Press Enter to go back to the list ' || return 0
+    done
+}
+
+# --- Commands ---------------------------------------------------------------
+
+command=${1:-}
+(($#)) && shift
+need_name() { (($# >= 1)) || die "which game? (usage: $me $command NAME)"; }
+case $command in
+    "") menu ;;
+    -h | --help | help) usage ;;
+    list) for s in $(slugs); do printf '%-24s %s\n' "$s" "$(get "$s" name)"; done ;;
+    play) need_name "$@"; play "$*" ;;
+    install) install_game "${1:-}" ;;
+    add) add_game "${1:-}" ;;
+    edit) need_name "$@"; edit_game "$*" ;;
+    remove | rm) need_name "$@"; remove_game "$*" ;;
+    winetricks) need_name "$@"; winetricks "$@" ;;
+    folder) need_name "$@"; open_folder "$*" ;;
+    preview) preview "${1:-}" ;;
+    *) menu "$command${*:+ $*}" ;;
+esac
