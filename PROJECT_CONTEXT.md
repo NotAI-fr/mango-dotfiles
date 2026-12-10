@@ -255,8 +255,14 @@ Right / Space and the media keys (work while locked, `bindl`).
 
 - Intel HD 4400 drives the display. The Radeon HD 8670M ("Hainan") already
   runs on amdgpu (no boot options needed), has no outputs and no video
-  encoder, sleeps when idle, and draws only for programs run with
-  `gpu` / `DRI_PRIME=1`.
+  encoder, and draws only for programs run with `gpu` / `DRI_PRIME=1`.
+- **The Radeon stays powered on** (`options amdgpu runpm=0` in
+  `system/modprobe.d/amdgpu.conf`; David chose this, 2026-12-10). Its idle
+  power-off broke: after a few hours waking it failed (kernel: "ring gfx
+  test failed (-110)") and Mesa silently drew on Intel instead. Cost: some
+  idle battery. install.sh copies the file to `/etc/modprobe.d/` and runs
+  `mkinitcpio -P` (amdgpu loads from the boot image) when it changed. Undo:
+  delete the /etc file, `sudo mkinitcpio -P`, reboot.
 
 ### Look
 
@@ -317,6 +323,8 @@ Don't bring these back without a new request from David.
 ## 4. Where things live
 
 Every folder in `home/` is one stow package; its insides mirror `~`.
+`system/` holds files that go outside `~`; install.sh copies them with sudo
+(not stowed). So far only `system/modprobe.d/amdgpu.conf`.
 
 | Package | Ends up at | What it is |
 | --- | --- | --- |
@@ -379,12 +387,16 @@ Not stowed:
 - **Live checks David hasn't confirmed yet** (tests pass, but passing
   tests are not proof): `walls` (menu, kitty previews, file window);
   `games` with MangoHud and gamemode in Balatro, and whether it really
-  draws on the Radeon (waiting on `gpu glxinfo -B`); the Claude app keeping
+  draws on the Radeon (after the runpm=0 reboot: `gpu glxinfo -B` should
+  name the AMD chip, and `journalctl -k -b` show no "ring gfx test
+  failed"); the Claude app keeping
   its login after a reboot; `rf` / `sf` in a real fish; recordings through
   the Intel encoder.
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
-  libva-intel-driver`.
+  libva-intel-driver`. Also the Radeon setting:
+  `sudo install -Dm644 ~/mango-dotfiles/system/modprobe.d/amdgpu.conf
+  /etc/modprobe.d/amdgpu.conf`, `sudo mkinitcpio -P`, reboot.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
 - **Hardware:** a device on USB port 5 fails at boot (about 27 s delay);

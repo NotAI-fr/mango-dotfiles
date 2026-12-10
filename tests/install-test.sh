@@ -75,6 +75,10 @@ fake makepkg "$log_line"'; cp "'"$stash"'/paru" "'"$fakes"'/paru"'
 fake pipx "$log_line"
 fake cargo "$log_line"
 fake kwriteconfig6 "$log_line"
+# The Radeon setting: copying into /etc and rebuilding the boot image are only
+# logged; `install` into the home folder (mpd-discord-rpc) is real.
+fake mkinitcpio "$log_line"
+fake install '[[ ${*: -1} == /etc/* ]] && { echo "install $*" >>"$FAKE_LOG"; exit 0; }; exec /usr/bin/install "$@"'
 for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep swaybg; do
     fake "$name" "[[ \$1 == is-enabled ]] && exit 1; $log_line; [[ \$(basename \$0) == pgrep ]] && exit 1; exit 0"
 done
@@ -173,6 +177,13 @@ check "NetworkManager started mid-install" not logged "enable --now NetworkManag
 check "mpd/Syncthing not enabled" logged "systemctl --user enable --now mpd.service syncthing.service"
 check "mpdscribble turned on without its login" not logged "mpdscribble.service"
 check "power profiles not turned on" logged "sudo systemctl enable --now power-profiles-daemon.service"
+# /etc is this computer's real one: set up already, or copied and rebuilt.
+if cmp -s "$repo/system/modprobe.d/amdgpu.conf" /etc/modprobe.d/amdgpu.conf; then
+    check "Radeon setting redone although /etc has it" not logged "mkinitcpio"
+else
+    check "Radeon setting not copied to /etc" logged "sudo install -Dm644 $repo/system/modprobe.d/amdgpu.conf /etc/modprobe.d/amdgpu.conf"
+    check "boot image not rebuilt for the Radeon setting" logged "sudo mkinitcpio -P"
+fi
 check "ly login screen not turned on" logged "sudo systemctl enable ly@tty2.service"
 check "tty2 text login not switched off for ly" logged "sudo systemctl disable getty@tty2.service"
 check "ly started mid-install" not logged "enable --now ly"
