@@ -207,15 +207,6 @@ game_env() {   # fills the array named env_vars
     [[ ${env_vars[1]} == "GAMEID=" ]] && env_vars[1]=GAMEID=umu-default
     # The gpu command just sets DRI_PRIME=1 (draw on the Radeon); this is the same.
     has_flag "$slug" gpu && env_vars+=(DRI_PRIME=1)
-    # MangoHud's overlay (its look: ~/.config/MangoHud/MangoHud.conf). On
-    # its own it lists both chips; pci_dev pins it to the one the game uses
-    # (read_cfg: still read the config file).
-    if has_flag "$slug" mangohud; then
-        env_vars+=(MANGOHUD=1)
-        local chip
-        if has_flag "$slug" gpu; then chip=$(gpu_address 0x1002); else chip=$(gpu_address 0x8086); fi
-        [[ -n $chip ]] && env_vars+=("MANGOHUD_CONFIG=read_cfg,pci_dev=$chip")
-    fi
     # shellcheck disable=SC2046  # env is a list of NAME=value words
     for kv in $(get "$slug" env); do
         if [[ $kv =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then env_vars+=("$kv")
@@ -241,22 +232,50 @@ play() {
     need_umu
     exe=$(exe_of "$slug")
     [[ -f $exe ]] || die "the game's exe is missing: $exe (fix it with: $me edit $slug)"
-    local env_vars cmd=() args
+    local env_vars cmd=() args chip hud_conf gamemode_pid=""
     game_env "$slug"
-    if has_flag "$slug" gamemode; then
-        if command -v gamemoderun >/dev/null; then cmd+=(gamemoderun)
-        else echo "$me: gamemode is on for this game but not installed (s gamemode); playing without it" >&2; fi
+    mkdir -p "$state_dir"
+
+    # MangoHud: the `mangohud` command shows it in Vulkan and OpenGL games
+    # alike (MANGOHUD=1 alone only reaches Vulkan ones, and Balatro is
+    # OpenGL). On its own it lists both chips, so it gets a copy of
+    # ~/.config/MangoHud/MangoHud.conf with pci_dev set to the chip the game
+    # runs on. (pci_dev can't go in MANGOHUD_CONFIG: MangoHud splits that at
+    # the colons in the address.)
+    if has_flag "$slug" mangohud; then
+        if command -v mangohud >/dev/null; then
+            hud_conf="$state_dir/mangohud.conf"
+            cat "${XDG_CONFIG_HOME:-$HOME/.config}/MangoHud/MangoHud.conf" >"$hud_conf" 2>/dev/null
+            if has_flag "$slug" gpu; then chip=$(gpu_address 0x1002); else chip=$(gpu_address 0x8086); fi
+            [[ -n $chip ]] && printf '\n# added by games: the chip this game runs on\npci_dev=%s\n' "$chip" >>"$hud_conf"
+            env_vars+=("MANGOHUD_CONFIGFILE=$hud_conf")
+            cmd+=(mangohud)
+        else
+            echo "$me: MangoHud is on for this game but not installed (s mangohud); playing without it" >&2
+        fi
     fi
     read -ra args <<<"$(get "$slug" args)"
     cmd+=(umu-run "$exe" "${args[@]}")
 
-    mkdir -p "$state_dir"
+    # gamemode: ask its service for full speed while the game runs.
+    # (gamemoderun would load gamemode's library into every program of the
+    # game, and inside umu's container it can't find it: a log full of
+    # "gamemodeauto: dlopen failed".)
+    if has_flag "$slug" gamemode; then
+        if command -v gamemoded >/dev/null; then
+            gamemoded -r >/dev/null 2>&1 &
+            gamemode_pid=$!
+        else
+            echo "$me: gamemode is on for this game but not installed (s gamemode); playing without it" >&2
+        fi
+    fi
     log="$state_dir/$slug.log"
     say "Starting $(get "$slug" name)... (log: $(shorten "$log"))"
     start=$(date +%s)
     # The game starts in its own folder, as it would on Windows.
     (cd "$(dirname "$exe")" && env "${env_vars[@]}" "${cmd[@]}") >"$log" 2>&1 || err=$?
     took=$(($(date +%s) - start))
+    [[ -n $gamemode_pid ]] && kill "$gamemode_pid" 2>/dev/null
 
     read -r total last <"$state_dir/$slug.played" 2>/dev/null || true
     total=$((${total:-0} + took))
@@ -437,6 +456,21 @@ install_game() {
     say "  You can delete the installer now: $(shorten "$setup")"
 }
 
+# Where a new prefix goes: ~/Games/SLUG, unless that is (or, ignoring
+# upper/lower case, looks like) the game's own folder, e.g. a game unpacked
+# to ~/Games/Balatro. Then ~/Games/SLUG-prefix, so the fake Windows never
+# lands among the game's files and removing it can't touch them.
+new_prefix_for() {
+    local slug=$1 exe=$2 d
+    for d in "$games_dir"/*/; do
+        d=${d%/}
+        if [[ ${d,,} == "${games_dir,,}/$slug" && $exe == "$d/"* ]]; then
+            printf '%s' "$games_dir/$slug-prefix"; return
+        fi
+    done
+    printf '%s' "$games_dir/$slug"
+}
+
 add_game() {
     local exe=${1:-} picked slug name prefix flags
     if [[ -z $exe ]]; then
@@ -453,7 +487,7 @@ add_game() {
         exe=${exe#"$prefix/"}
         say "- it's already inside a prefix; using $(shorten "$prefix")"
     else
-        prefix="$games_dir/$slug"
+        prefix=$(new_prefix_for "$slug" "$exe")
         mkdir -p "$prefix"
         exe=$(shorten "$exe")
         say "- new prefix $(shorten "$prefix") (umu fills it the first time you play)"
