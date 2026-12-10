@@ -4,7 +4,7 @@ This file is the single source of truth for the project: where it is going,
 what has been decided, what was rejected, and how far along it is. If another
 file in the repo disagrees with this one, this one wins.
 
-Last updated: 2026-12-05 (keyring so logins survive a reboot).
+Last updated: 2026-12-10 (Claude desktop login survives a reboot).
 
 ## 1. Direction
 
@@ -77,7 +77,8 @@ These are agreed. Don't reopen them without new evidence.
   the ly package, already has the `pam_gnome_keyring.so` lines) unlocks it
   with the login password; no `/etc` edit needed. The three apps are told
   to use it with `--password-store=gnome-libsecret`, in `home/keyring/`
-  (Helium's and Vesktop's flags files, read by their AUR launchers, and a
+  (Helium's, Vesktop's and the Claude app's flags files, read by their AUR
+  launchers, and a
   copy of Proton Pass's launcher, which has no flags file). The tty1 spare
   login does not unlock it (apps then ask for the password once).
 - **No i3 coexistence.** After the reinstall the system is Mango only. Until
@@ -2221,7 +2222,7 @@ stay out of the repo.
 | `home/qt6ct/` | `~/.config/qt6ct/qt6ct.conf` | Qt style, icons, font, and which palette to use. The qt6ct app rewrites this file if you press Apply in it | new |
 | `home/bin/` | `~/.local/bin/dots`, `~/.local/bin/theme`, `~/.local/bin/wallpaper`, `~/.local/bin/folder-sync`, `~/.local/bin/bar-layout`, `~/.local/bin/secrets-backup`, `~/.local/bin/cache-clean`, `~/.local/bin/walls-add`, `~/.local/bin/games`, `~/.local/bin/pick-file`, `~/.local/bin/vpn`, `~/.local/bin/mic-mute`, `~/.local/bin/buds` | `dots` (status, save, undo, pull for this repo), the theme switcher, the wallpaper setter, the folder sync script (music to USB and other presets), the Waybar layout switcher, and the script that packs Syncthing's identity and the mpdscribble login into one archive for `install.sh --secrets`, the package-cache cleaner (`cc`), `walls-add` (new Material You walls from the test folder, numbered, as JPGs), `games` (the umu game manager), `pick-file` (opens the desktop's "Open file" window through the XDG portal and prints the chosen path), `vpn` (Proton VPN on/off and server switching through NetworkManager; its WireGuard files live in `~/.local/share/vpn/`, outside the repo), `mic-mute` (the SwayNC "Mic off" button: mutes every microphone, with a `pactl subscribe` guard for mics that appear later), and `buds` (earbuds ambient sound on/off through budslink's D-Bus remote control) | new |
 | `home/folder-sync/` | `~/.config/folder-sync/presets` | Saved folder-sync presets, one per line: `name | copy from | copy to`. `folder-sync add` and saving after choosing folders write here, so `dots save` backs them up | new |
-| `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
+| `home/keyring/` | `~/.config/helium-browser-flags.conf`, `~/.config/vesktop-flags.conf`, `~/.config/claude-desktop-flags.conf`, `~/.local/share/applications/proton-pass.desktop` | Tell Helium, Vesktop, the Claude app and Proton Pass to keep their login keys in gnome-keyring (`--password-store=gnome-libsecret`), so logins survive a reboot. `dots save` never adopts other launchers apps drop in that folder | new 2026-12-05 |
 | `home/wallpapers/` | `~/Pictures/Wallpapers/{monochrome,catppuccin,gruvbox,material-you}/` | Wallpapers (about 200 MB) | old `dotfiles` repo, David's PC |
 
 Not stowed:
@@ -2700,3 +2701,22 @@ live yet**; it is what the script does and what each app is expected to do.
   Tests: games 120 pass. Not checked live: the HUD in Balatro, gamemoded
   -r on his PC (`gamemoded -s` while playing should say active), and
   whether the GPU number moves (the proof it runs on the Radeon).
+- **2026-12-10 (Claude app keeps its login):** David: the Claude desktop
+  app asks "Approve Claude on this computer" after every reboot. Seen on
+  his PC (read only): the app's own log (`~/.config/Claude/logs/main.log`)
+  says at every start `isEncryptionAvailable=false ... (backend=basic_text)
+  — session will not persist` and `tokens will not persist`. Same cause as
+  2026-12-05: Electron doesn't know the desktop name `mango`, so it never
+  asks the keyring. The keyring itself is fine (gnome-keyring running,
+  org.freedesktop.secrets on the bus, unlocked). The AUR `claude-desktop`
+  launcher (`/usr/bin/claude-desktop`) reads
+  `~/.config/claude-desktop-flags.conf`, which didn't exist. Change: that
+  file in `home/keyring/` with `--password-store=gnome-libsecret`.
+  Tests: none run (one config file; no script changed). Not checked live:
+  that the flag fixes it. For David: `dots pull`, quit the Claude app fully,
+  open it, approve once, reboot; it should open signed in, and main.log
+  should no longer say `backend=basic_text`. Fallback if not: start the app
+  with `XDG_CURRENT_DESKTOP=GNOME`. Note: `~/.local/share/applications`
+  has its own `com.anthropic.Claude.desktop` (not in the repo); if its
+  Exec skips `claude-desktop`, the flag is skipped too.
+  Verified live by David: not yet.
