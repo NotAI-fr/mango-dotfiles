@@ -241,6 +241,26 @@ if command -v fish >/dev/null; then
     check "r: took out foobar too (not an exact name)" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
     RFAIL=1 rfish "r foobar"
     check "r: a failed removal changed the list" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
+
+    # rf: pacman -Qqe goes into fzf; what fzf prints goes to r. Fake pacman
+    # and fzf (the fake fzf logs its options and "picks" $FZF_PICK).
+    printf '#!/bin/sh\necho "pacman $*" >>"%s"\nprintf "qux\\nquux\\n"\n' "$work/r.log" >"$work/rbin/pacman"
+    printf '#!/bin/sh\necho "fzf $*" >>"%s"\ncat >"%s"\n[ -n "${FZF_PICK:-}" ] && printf "%%s\\n" $FZF_PICK\nexit 0\n' \
+        "$work/r.log" "$work/fzf.in" >"$work/rbin/fzf"
+    chmod +x "$work/rbin/pacman" "$work/rbin/fzf"
+    printf 'qux\nquux\n' >>"$rhome/mango-dotfiles/packages/pacman.txt"
+    : >"$work/r.log"
+    FZF_PICK="qux quux" rfish "rf"
+    check "rf: lists explicitly installed packages" grep -qx "pacman -Qqe" "$work/r.log"
+    check "rf: fzf got the package list" grep -qx "quux" "$work/fzf.in"
+    check "rf: fzf lets you pick several" grep -q "^fzf.*--multi" "$work/r.log"
+    check "rf: preview shows pacman -Qi" grep -qF "pacman -Qi {}" "$work/r.log"
+    check "rf: removes the picked ones with paru -Rns" grep -qx "paru -Rns qux quux" "$work/r.log"
+    check "rf: picked ones leave pacman.txt (r's cleanup)" not grep -qE "^(qux|quux)$" "$rhome/mango-dotfiles/packages/pacman.txt"
+    : >"$work/r.log"
+    rfish "rf disc"
+    check "rf: typed word starts the search" grep -q "^fzf.*--query disc" "$work/r.log"
+    check "rf: Esc / nothing picked removes nothing" not grep -q "^paru" "$work/r.log"
 else
     echo "skip: fish not installed"
 fi
