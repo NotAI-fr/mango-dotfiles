@@ -165,13 +165,18 @@ These are agreed. Don't reopen them without new evidence.
   per theme (about 200 MB). The install script puts them in
   `~/Pictures/Wallpapers/` (renamed from `Walls` on 2026-12-02 at David's
   request).
+- **Every wall is a numbered JPG** (`1.jpg`, `2.jpg` ... in each theme
+  folder) since 2026-12-10. The picker and the theme switch sort them as
+  numbers (`sort -V`), so 2 comes before 10. If the saved wallpaper is gone
+  (renamed or deleted), `wallpaper` at login uses the first picture of the
+  same folder and saves that instead of starting with none.
 - **New walls are tried outside the repo first**, in `~/Pictures/new-walls`
   (never under `~/Pictures/Wallpapers`, because `dots save` adopts every
   file there into the public repo and git keeps it forever). Try one with
   `wallpaper FILE`; delete the ones you don't want. `walls-add` then moves
   the keepers into `material-you`: each becomes a JPG (quality 92; a JPG is
   moved unchanged) named with the next number after the highest one there
-  (Material You walls are plain numbers since 2026-12-10, because the
+  (all walls are plain numbered JPGs since 2026-12-10, because the
   picker shows pictures, not names), the original is deleted only after its
   JPG is written, and `dots save` pushes them. It asks once; `walls-add -n`
   only shows the plan.
@@ -2101,6 +2106,28 @@ live, and what is left.
   Not tested: the real `magick` 7 on the PC, and the real `dots save`
   adopting the new files (its adoption of new walls in theme folders is
   tested in the dots suite). Verified live by David: not yet.
+
+- **2026-12-10 (all walls renumbered):** David: "make me a one time command
+  that renumbers and changes the type of all my walls in every folder".
+  Done once in the repo rather than as a command: in each theme folder,
+  walls already numbered keep their order first, named walls follow
+  alphabetically, and all become `1.jpg`, `2.jpg` ... JPGs were renamed
+  with `git mv` (unchanged); PNGs went through ImageMagick (`-auto-orient
+  -quality 92`, first frame) and were deleted only once the JPG existed.
+  82 walls: catppuccin 12, gruvbox 11, material-you 37, monochrome 15. The
+  folders shrank from about 252 MB to 128 MB (the old files stay in git
+  history). Every file checked to start with the JPEG signature; sizes
+  kept (e.g. 4096x2160). To go with it: the picker (`rofi-wallpaper.sh`)
+  and `theme`'s "first picture" now sort numbers as numbers (`sort -V`),
+  and `wallpaper` at login falls back to the first picture of the saved
+  wallpaper's folder when the saved file is gone, so `dots pull` can't
+  leave the desktop without a wallpaper.
+  Tests: scripts 450 pass (4 new checks for the fallback); the one
+  "shellcheck found problems" failure is the same 4 older test-line notes
+  as in the walls-add entry; theme 847 pass. Not checked live: `dots pull`
+  on the PC swapping the links, previews being remade (they should be,
+  since every changed file gets a new date on pull), and the order in
+  Super+W. Verified live by David: not yet.
 
 
 ## 9. Where things live
