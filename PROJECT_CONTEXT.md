@@ -342,7 +342,7 @@ These are agreed. Don't reopen them without new evidence.
 | Power menu | wlogout |
 | Launcher, Bluetooth, Wi-Fi | rofi (launcher, Bluetooth script, new Wi-Fi menu) |
 | Adding new walls | `walls-add`: moves the pictures in `~/Pictures/new-walls` into the Material You walls as numbered JPGs (ImageMagick), then runs `dots save`. Shows the plan, asks once; `--dry-run` only shows |
-| Removing apps | fish `r NAME...` (paru -Rns, then the names leave packages/pacman.txt / aur.txt); `rf` opens a search list (fzf) of every package you installed yourself, Tab picks several, Enter hands them to `r` |
+| Installing and removing apps | fish `s NAME...` (paru -S, then new names go into packages/pacman.txt, or aur.txt for AUR ones) and `r NAME...` (paru -Rns, then the names leave those lists). `sf` and `rf` are search lists (fzf) over every repo + AUR package / every package you installed yourself: Tab picks several, Enter hands them to `s` / `r`, then Enter brings the list back; Esc leaves |
 | Package caches | `cache-clean` (fish: `cc`): pacman cache via paccache (keeps the newest 2 versions), paru/yay build leftovers, picture previews. Shows space, asks once; `--dry-run` only shows |
 | Folder sync (music to USB and others) | `folder-sync`: an rsync script that makes one folder an exact copy of another, deleting removed files after asking. Pick the two folders each time (Tab completes, plugged-in sticks are listed) and save them as a named preset; presets are plain lines in `~/.config/folder-sync/presets`. Replaces FolderSync and the earlier `music-sync` |
 
@@ -2145,6 +2145,27 @@ live, and what is left.
   fish 3.7 in the cloud test box). Not checked live: the fzf screen
   itself, the preview pane's look, and a real removal. Verified live by
   David: not yet. Try `rf`, press Esc to leave without removing.
+- **2026-12-10 (sf, list stays open):** David liked `rf`'s look and speed
+  and asked for the same for installing (official repos and AUR), with the
+  password asked inside the program and the program not closing after.
+  - `sf` ("search, find"): `paru -Sl` (repo, name, version, [installed])
+    into fzf, preview `paru -Si`, picked names (2nd column) go to `s`.
+  - `s` now adds each newly installed name to a package list, the mirror
+    of `r`: `pacman -Qqm` says AUR → aur.txt, else pacman.txt. Skips flags,
+    names already in either list, and names that aren't an installed
+    package (groups). Only after paru succeeds.
+  - `rf` and `sf` loop: after r/s runs, "Press Enter to go back to the
+    list" and the list reopens, refreshed. Esc leaves.
+  - What fzf can't do: show a password box itself. paru's sudo prompt
+    appears in the same terminal window between list views; sudo then
+    remembers the password for about 5 minutes. An fzf `execute()` binding
+    would look the same (fzf also steps aside while the command runs), so
+    the plain loop was kept.
+  Tests: scripts 478 pass (new checks for s's list step, sf, and both
+  lists reopening; a read-only `_` variable bug was caught by them).
+  Not checked live: the real `paru -Sl` output and speed on the dual-core
+  (about 100k names), the AUR preview (a network call), the sudo prompt
+  between views. Verified live by David: not yet.
 
 
 ## 9. Where things live
