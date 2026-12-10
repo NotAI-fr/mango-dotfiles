@@ -41,7 +41,7 @@ fake umu-run '
 {
     echo "umu-run $*"
     echo "  cwd=$PWD"
-    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-}"
+    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-}"
 } >>"$FAKE_LOG"
 if [[ ${1,,} == *setup*.exe ]]; then
     c=$WINEPREFIX/drive_c
@@ -116,6 +116,8 @@ check "games is not executable" test -x "$games"
 check "umu-launcher is in pacman.txt" grep -qE '^umu-launcher([[:space:]]|$)' "$repo/packages/pacman.txt"
 check "games: only plain characters (fancy glyphs showed as boxes in kitty)" not grep -qP '[^\x00-\x7F]' "$games"
 check "games: list header fits two short lines" eval 'grep -F "Enter: play" "$games" | grep -q "\\\\nCtrl-O"'
+check "mangohud is in pacman.txt" grep -qE '^mangohud([[:space:]]|$)' "$repo/packages/pacman.txt"
+check "MangoHud: horizontal preset" grep -qx "preset=2" "$repo/home/mangohud/.config/MangoHud/MangoHud.conf"
 check "gamemode is in pacman.txt" grep -qE '^gamemode([[:space:]]|$)' "$repo/packages/pacman.txt"
 
 # 2. Install from a setup.exe (the Dead Cells mock).
@@ -137,7 +139,7 @@ check "install: shows the Windows-style folder" shown 1 "C:/GOG Games/Dead Cells
 check "install: saved the name" conf_has dead-cells "name = Dead Cells"
 check "install: saved the prefix with ~" conf_has dead-cells "prefix = ~/Games/dead-cells"
 check "install: saved the exe inside the prefix" conf_has dead-cells "exe = drive_c/GOG Games/Dead Cells/DeadCells.exe"
-check "install: Radeon on by default" conf_has dead-cells "flags = gpu"
+check "install: Radeon, gamemode and MangoHud on by default" conf_has dead-cells "flags = gpu gamemode mangohud"
 check "install: GE-Proton by default" conf_has dead-cells "proton = GE-Proton"
 desktop="$home/.local/share/applications/games-dead-cells.desktop"
 check "install: launcher file written" grep -qx "Name=Dead Cells" "$desktop"
@@ -153,7 +155,8 @@ check "play: finds a game by its name, any case" logged "umu-run $prefix/drive_c
 check "play: starts in the game's folder" logged "cwd=$prefix/drive_c/GOG Games/Dead Cells"
 check "play: Radeon via DRI_PRIME" logged "DRI_PRIME=1"
 check "play: same prefix and Proton" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton GAMEID=umu-default"
-check "play: no gamemode unless asked" not logged "gamemoderun"
+check "play: gamemode wraps umu-run" logged "gamemoderun umu-run"
+check "play: MangoHud on" logged "MANGOHUD=1"
 check "play: playtime written" test -s "$home/.local/state/games/dead-cells.played"
 check "play: says how long" said "Played "
 check "play: log kept" test -f "$home/.local/state/games/dead-cells.log"
@@ -170,6 +173,7 @@ g '' -- play dead-cells
 check "settings: gamemode wraps umu-run" logged "gamemoderun umu-run"
 check "settings: env passed on" logged "DXVK_HUD=fps"
 check "settings: Radeon off when not in flags" logged "DRI_PRIME= "
+check "settings: MangoHud off when not in flags" eval 'tail -n1 "$log" | grep -q "MANGOHUD=$"'
 check "settings: launch options passed" logged "DeadCells.exe -windowed -nosplash"
 check "settings: bad env words skipped" said 'skipping "not-a-setting"'
 check "settings: nothing in the file is run" not test -e "$home/PWNED"
@@ -182,6 +186,8 @@ g '' '|^gpu' '|^proton' '|^GE-Proton9-20' 'ESC' -- edit dead-cells
 check "edit: Radeon toggled back on" conf_has dead-cells "flags = gamemode gpu"
 check "edit: installed Proton versions offered" shown 3 "GE-Proton9-20"
 check "edit: Proton version saved" conf_has dead-cells "proton = GE-Proton9-20"
+g '' '|^mangohud' 'ESC' -- edit dead-cells
+check "edit: MangoHud toggled on" conf_has dead-cells "flags = gamemode gpu mangohud"
 g 'Dead Cells GOTY' '|^name' 'ESC' -- edit dead-cells
 check "edit: new name saved" conf_has dead-cells "name = Dead Cells GOTY"
 check "edit: launcher file follows the name" grep -qx "Name=Dead Cells GOTY" "$desktop"
@@ -198,7 +204,7 @@ check "folder: opens the game's folder" logged "xdg-open $prefix/drive_c/GOG Gam
 g $'Dead Cells GOTY\nDead Cells 2\nn\nn\n' '|DeadCells.exe' -- install "$setup"
 check "name taken: asked again" said "already on your list"
 check "name taken: second name used" test -f "$home/.config/games/dead-cells-2.conf"
-check "name taken: no Radeon when answered n" conf_has dead-cells-2 "flags = "
+check "name taken: only MangoHud when both answered n" conf_has dead-cells-2 "flags = mangohud"
 
 # 8. Cancelling the exe pick saves nothing and can delete the prefix.
 new_home
@@ -244,7 +250,7 @@ g $'\nn\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
 check "add: name suggested from the folder" conf_has celeste "name = Celeste"
 check "add: exe kept where it is" conf_has celeste "exe = ~/Downloads/Celeste/Celeste.exe"
 check "add: fresh prefix of its own" conf_has celeste "prefix = ~/Games/celeste"
-check "add: Radeon off when answered n" conf_has celeste "flags = "
+check "add: Radeon off when answered n" conf_has celeste "flags = gamemode mangohud"
 : >"$log"
 g '' -- play celeste
 check "add: plays the exe outside the prefix" logged "umu-run $home/Downloads/Celeste/Celeste.exe"

@@ -2638,3 +2638,19 @@ live yet**; it is what the script does and what each app is expected to do.
   unchanged (450 pass, the same 1 old shellcheck failure as on main).
   Not checked live: Luciole opening as the dialog, and whether it honours
   the start folder and the .exe filter. Verified live by David: not yet.
+- **2026-12-10 (games: MangoHud, gamemode):** David wants MangoHud on in
+  games with its horizontal layout, and gamemode on by default. He
+  declined the 32-bit drivers (multilib) for now: "what games will i play
+  that are that old?" So 32-bit-only games won't run; revisit if one does.
+  - New stow package `home/mangohud/` → `~/.config/MangoHud/MangoHud.conf`:
+    `preset=2` (MangoHud's horizontal view: one strip with FPS, frame-time
+    graph, CPU/GPU load and power, RAM, VRAM, battery), top-centre,
+    numbers updated twice a second (the default, light), Right Shift+F12
+    hides it. Applies to anything run with MangoHud, not only games.
+  - `games`: new games get `flags = ... mangohud`, which sets MANGOHUD=1
+    (Vulkan layer: DXVK/VKD3D games; old OpenGL-only games through wined3d
+    won't show it). On/off per game in `games edit`. The gamemode question
+    now defaults to yes ([Y/n]). mangohud was already in pacman.txt.
+  Tests: games 108 pass, shellcheck clean (new: MangoHud flag and env, gamemode default,
+  the preset). Not checked live: the HUD's look, MangoHud inside umu's
+  container. Verified live by David: not yet.
