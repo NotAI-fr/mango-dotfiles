@@ -250,6 +250,16 @@ Right / Space and the media keys (work while locked, `bindl`).
   `home/mangohud/`, pinned to the chip the game runs on).
 - **No 32-bit (multilib) drivers** (David declined, 2026-12-10). Revisit
   only if a game needs them. Lutris is not used.
+- **For friends (2026-12-10):** `extras/games-install.sh` puts the same
+  `games`, `pick-file` and (only if they have none) `MangoHud.conf` from
+  main onto another Arch PC, after `pacman -S --needed umu-launcher fzf
+  gamemode mangohud python-gobject`. One command, rerun to update:
+  `bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)`;
+  `--remove` takes the scripts away. So `games` must not depend on the
+  dots, the theme or this laptop: chips are found by `boot_vga` (main =
+  drives the screen, second = the other one), the gpu question is only
+  asked on PCs with two chips, and NVIDIA's own driver gets its offload
+  variables instead of `DRI_PRIME`.
 
 ### Graphics
 
@@ -408,6 +418,9 @@ Not stowed:
   libva-intel-driver`. Also the Radeon setting:
   `sudo install -Dm644 ~/mango-dotfiles/system/modprobe.d/amdgpu.conf
   /etc/modprobe.d/amdgpu.conf`, `sudo mkinitcpio -P`, reboot.
+- **Games for a friend:** the installer was tested only in a container
+  (fake pacman, files from the repo); not yet run on a real friend's PC.
+  The NVIDIA offload path is untested on real hardware.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
 - **Hardware:** a device on USB port 5 fails at boot (about 27 s delay);
