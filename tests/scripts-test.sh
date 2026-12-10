@@ -504,6 +504,13 @@ check "wallpaper: a missing file replaced the choice" grep -qx "$walls/gruvbox/b
 WAYLAND="" wp_run "$wphome" "$wp" "$walls/gruvbox/a.jpg"
 check "wallpaper: started swaybg outside Mango" not logged "swaybg"
 check "wallpaper: outside Mango the choice is still saved" grep -qx "$walls/gruvbox/a.jpg" "$saved"
+echo "$walls/monochrome/renamed.png" >"$saved"
+wp_run "$wphome" "$wp"
+check "wallpaper: a renamed wallpaper did not fall back to the folder's first picture" logged "swaybg -i $walls/monochrome/c.png"
+check "wallpaper: the fallback was not saved" grep -qx "$walls/monochrome/c.png" "$saved"
+echo "$walls/gone/x.png" >"$saved"
+check "wallpaper: a gone folder was not reported" not wp_run "$wphome" "$wp"
+check "wallpaper: a gone folder changed the saved path" grep -qx "$walls/gone/x.png" "$saved"
 
 # The picker lists only the active theme's pictures, with previews.
 ln -sf "$wp" "$wphome/.local/bin/wallpaper"

@@ -11,7 +11,7 @@ current=$("$HOME/.local/bin/wallpaper" --current)
 
 mapfile -t files < <(find -L "$dir" -maxdepth 1 -type f \
     \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
-    2>/dev/null | sort)
+    2>/dev/null | sort -V)
 if [[ ${#files[@]} -eq 0 ]]; then
     notify-send "Wallpapers" "No pictures in $dir"
     exit 1
