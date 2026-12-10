@@ -24,7 +24,7 @@
 #   5. Colours (`theme`), and the GTK theme, icons, cursor and font.
 #   6. Your saved private files (only with --secrets), the background
 #      services (network, Bluetooth, power profiles, sound, mpd, Syncthing,
-#      mpdscribble), and your own tools: juice-lyrics and the Discord music
+#      mpdscribble), the Radeon kept powered on, and your own tools: juice-lyrics and the Discord music
 #      status with album art.
 #   7. fish as your shell, and ly as the login screen (tty1 still works too).
 
@@ -305,6 +305,19 @@ run sudo systemctl enable --now bluetooth.service ||
 # Power profiles: Mango asks for "performance" at login (launch.conf).
 run sudo systemctl enable --now power-profiles-daemon.service ||
     warn "Could not turn on power profiles."
+
+# Keep the Radeon powered on (system/modprobe.d/amdgpu.conf says why). amdgpu
+# loads from the boot image, so that is rebuilt too; both only when the file
+# is new or changed. It takes effect after a reboot.
+amdgpu_conf=/etc/modprobe.d/amdgpu.conf
+if cmp -s "$repo/system/modprobe.d/amdgpu.conf" "$amdgpu_conf"; then
+    info "The Radeon is already set to stay on."
+elif run sudo install -Dm644 "$repo/system/modprobe.d/amdgpu.conf" "$amdgpu_conf" &&
+    run sudo mkinitcpio -P; then
+    warn "The Radeon stays on after a reboot."
+else
+    warn "Could not set the Radeon to stay on (system/modprobe.d/amdgpu.conf)."
+fi
 
 # NetworkManager runs Wi-Fi (the Super+W menu talks to it). If the network
 # was set up another way during the Arch install, turning NetworkManager on

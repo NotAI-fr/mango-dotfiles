@@ -2188,6 +2188,27 @@ live, and what is left.
   (about 100k names), the AUR preview (a network call), the sudo prompt
   between views. Verified live by David: not yet.
 
+- **2026-12-10 (Radeon stays on):** David asked why the Radeon did
+  nothing (Balatro via umu drew on Intel despite `DRI_PRIME=1`). Found on
+  the PC: `gpu glxinfo -B` named the Intel HD 4400, the same as plain
+  `glxinfo -B`. Mesa did pick the Radeon (`LIBGL_DEBUG=verbose` says
+  renderD129 selected) but the card failed to wake from its idle power-off
+  (kernel: "ring gfx test failed (-110)", "amdgpu_device_ip_resume failed",
+  17 times since 15:19; the first wake-ups after boot at 15:07 and 15:10
+  worked), so Mesa quietly fell back to Intel. David chose "keep it always
+  on". Change: `system/modprobe.d/amdgpu.conf` (`options amdgpu runpm=0`,
+  with the why in the file), and install.sh step 6 copies it to
+  `/etc/modprobe.d/` and runs `mkinitcpio -P` (amdgpu loads from the boot
+  image through the kms hook), both only when the file is new or changed.
+  `system/` is the first folder for files that go outside the home folder;
+  they are copied, not stowed. Cost: the Radeon draws power even when
+  idle. Undo: delete the /etc file, `sudo mkinitcpio -P`, reboot.
+  Tests: install 110 pass (copy and rebuild logged with fake `install` and
+  `mkinitcpio`; skipped when /etc already matches; dry run still changes
+  nothing). shellcheck not installed here, not run. Not checked live: the
+  copy, the rebuild, and after a reboot that `gpu glxinfo -B` names the AMD
+  chip and the kernel log has no ring test failures.
+  Verified live by David: not yet.
 
 ## 9. Where things live
 
@@ -2197,6 +2218,11 @@ makes `~/.config/kitty/kitty.conf` a link pointing back into the repo, so
 editing either one edits the same file. `--no-folding` links single files, not
 whole folders, so files an app writes for itself (mpd's database, state files)
 stay out of the repo.
+
+`system/` holds the few files that belong outside the home folder. They are
+not stowed: install.sh copies them with sudo. Only
+`system/modprobe.d/amdgpu.conf` so far (keeps the Radeon powered on; goes to
+`/etc/modprobe.d/`).
 
 | Package | Ends up at | What it is | Came from |
 | --- | --- | --- | --- |
