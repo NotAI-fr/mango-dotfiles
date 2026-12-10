@@ -173,7 +173,10 @@ These are agreed. Don't reopen them without new evidence.
   same folder and saves that instead of starting with none.
 - **New walls are tried outside the repo first**, in `~/Pictures/new-walls`
   (never under `~/Pictures/Wallpapers`, because `dots save` adopts every
-  file there into the public repo and git keeps it forever). Try one with
+  file there into the public repo and git keeps it forever: on 2026-12-10
+  history was rewritten with git filter-repo to drop 13 test walls pushed by
+  accident to `Wallpapers/new-walls/` on 2026-12-09, about 94 MB; main's
+  files were unchanged, and every clone had to be reset). Try one with
   `wallpaper FILE`; delete the ones you don't want. `walls-add` then moves
   the keepers into `material-you`: each becomes a JPG (quality 92; a JPG is
   moved unchanged) named with the next number after the highest one there
