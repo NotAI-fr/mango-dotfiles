@@ -84,7 +84,7 @@ wallpaper=""
 if [[ $name != "$(active_theme)" && $wallpaper != "$walls/$name/"* ]]; then
     first=$(find -L "$walls/$name" -maxdepth 1 -type f \
         \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
-        2>/dev/null | sort | head -n 1 || true)
+        2>/dev/null | sort -V | head -n 1 || true)
     if [[ -n $first ]]; then wallpaper=$first; fi
 fi
 
