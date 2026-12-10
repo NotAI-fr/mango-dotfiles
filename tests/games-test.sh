@@ -41,7 +41,7 @@ fake umu-run '
 {
     echo "umu-run $*"
     echo "  cwd=$PWD"
-    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-} HUDFILE=${MANGOHUD_CONFIGFILE:-}"
+    echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-} NV=${__NV_PRIME_RENDER_OFFLOAD:-} HUDFILE=${MANGOHUD_CONFIGFILE:-}"
     if [[ -n ${MANGOHUD_CONFIGFILE:-} ]]; then sed "s/^/  hud: /" "$MANGOHUD_CONFIGFILE"; fi
 } >>"$FAKE_LOG"
 if [[ ${1,,} == *setup*.exe ]]; then
@@ -92,6 +92,8 @@ sysdrm="$work/sys/class/drm"
 mkdir -p "$work/sys/devices/0000:00:02.0" "$work/sys/devices/0000:0a:00.0" "$sysdrm/card0" "$sysdrm/card1" "$sysdrm/card0-HDMI-A-2"
 echo 0x8086 >"$work/sys/devices/0000:00:02.0/vendor"
 echo 0x1002 >"$work/sys/devices/0000:0a:00.0/vendor"
+echo 1 >"$work/sys/devices/0000:00:02.0/boot_vga"
+echo 0 >"$work/sys/devices/0000:0a:00.0/boot_vga"
 ln -s "$work/sys/devices/0000:00:02.0" "$sysdrm/card0/device"
 ln -s "$work/sys/devices/0000:0a:00.0" "$sysdrm/card1/device"
 ln -s "$work/sys/devices/0000:00:02.0" "$sysdrm/card0-HDMI-A-2/device"
@@ -367,12 +369,59 @@ g $'y\ny\n' -- remove dead-cells
 check "remove: y y deletes the prefix in ~/Games" not test -e "$home/Games/dead-cells"
 check "remove: ~/Games itself stays" test -d "$home/Games"
 
-# 13. Without umu-run it says what to install.
+# 13. Other PCs (a friend's): one graphics chip, or an NVIDIA second chip.
+one="$work/one-gpu/class/drm"
+mkdir -p "$one/card0" "$work/one-gpu/devices/0000:00:02.0"
+echo 0x8086 >"$work/one-gpu/devices/0000:00:02.0/vendor"
+echo 1 >"$work/one-gpu/devices/0000:00:02.0/boot_vga"
+ln -s "$work/one-gpu/devices/0000:00:02.0" "$one/card0/device"
+new_home
+mkdir -p "$home/Downloads/Celeste"
+touch "$home/Downloads/Celeste/Celeste.exe"
+SYS_DRM="$one" g $'\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
+check "one chip: no GPU question, gamemode still asked" conf_has celeste "flags = gamemode mangohud"
+: >"$log"
+SYS_DRM="$one" g '' -- play celeste
+check "one chip: no DRI_PRIME" logged "DRI_PRIME= "
+check "one chip: MangoHud reports that chip" logged "hud: pci_dev=0000:00:02.0"
+
+SYS_DRM="$one" g '' -- edit celeste   # Esc at once
+sed -i 's/^flags = .*/flags = gpu mangohud/' "$home/.config/games/celeste.conf"
+: >"$log"
+SYS_DRM="$one" g '' -- play celeste
+check "one chip: a gpu flag does no harm" logged "umu-run $home/Downloads/Celeste/Celeste.exe"
+
+# NVIDIA's driver on the second chip; it comes first in /sys (card0).
+nv="$work/nv/class/drm"
+mkdir -p "$nv/card0" "$nv/card1" "$work/nv/devices/0000:01:00.0" "$work/nv/devices/0000:00:02.0" "$work/nv/drivers/nvidia"
+echo 0x10de >"$work/nv/devices/0000:01:00.0/vendor"
+echo 0 >"$work/nv/devices/0000:01:00.0/boot_vga"
+ln -s "$work/nv/drivers/nvidia" "$work/nv/devices/0000:01:00.0/driver"
+echo 0x8086 >"$work/nv/devices/0000:00:02.0/vendor"
+echo 1 >"$work/nv/devices/0000:00:02.0/boot_vga"
+ln -s "$work/nv/devices/0000:01:00.0" "$nv/card0/device"
+ln -s "$work/nv/devices/0000:00:02.0" "$nv/card1/device"
+new_home
+mkdir -p "$home/Downloads/Celeste"
+touch "$home/Downloads/Celeste/Celeste.exe"
+SYS_DRM="$nv" g $'\ny\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
+: >"$log"
+check "nvidia: second chip asked about and on" conf_has celeste "flags = gpu gamemode mangohud"
+SYS_DRM="$nv" g '' -- play celeste
+check "nvidia: offload variables set" logged "NV=1"
+check "nvidia: no DRI_PRIME" logged "DRI_PRIME= "
+check "nvidia: MangoHud reports the NVIDIA chip" logged "hud: pci_dev=0000:01:00.0"
+sed -i 's/^flags = .*/flags = mangohud/' "$home/.config/games/celeste.conf"
+: >"$log"
+SYS_DRM="$nv" g '' -- play celeste
+check "nvidia off: MangoHud reports the screen's chip (boot_vga), not card0" logged "hud: pci_dev=0000:00:02.0"
+
+# 14. Without umu-run it says what to install.
 nofakes="$work/no-umu"
 mkdir -p "$nofakes"
 cp "$fakes/fzf" "$nofakes/"
 HOME="$home" PATH="$nofakes:/usr/bin:/bin" "$games" install "$setup" >"$work/no-umu.out" 2>&1 </dev/null
-check "no umu: says to install umu-launcher" grep -qF "s umu-launcher" "$work/no-umu.out"
+check "no umu: says to install umu-launcher" grep -qF "sudo pacman -S umu-launcher" "$work/no-umu.out"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

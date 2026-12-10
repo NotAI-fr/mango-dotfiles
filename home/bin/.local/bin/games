@@ -6,7 +6,7 @@
 #   games install [SETUP.exe]   run a game's installer, then pick the game's exe
 #   games add [GAME.exe]        add a game that's already unpacked
 #   games play NAME             play a game (what the app launcher runs)
-#   games edit NAME             change its settings (Radeon, gamemode, Proton...)
+#   games edit NAME             change its settings (GPU, gamemode, Proton...)
 #   games winetricks NAME       run winetricks in the game's prefix
 #   games folder NAME           open the game's folder
 #   games remove NAME           take a game off the list (asks about its prefix)
@@ -54,7 +54,7 @@ usage() {
 }
 
 need_umu() {
-    command -v umu-run >/dev/null || die "umu-run is missing. Install it with: s umu-launcher"
+    command -v umu-run >/dev/null || die "umu-run is missing. Install it with: sudo pacman -S umu-launcher"
 }
 
 # ask "Question" y|n -> asks, Enter takes the default.
@@ -205,8 +205,18 @@ game_env() {   # fills the array named env_vars
         "PROTONPATH=$(expand "${proton:-$default_proton}")"
     )
     [[ ${env_vars[1]} == "GAMEID=" ]] && env_vars[1]=GAMEID=umu-default
-    # The gpu command just sets DRI_PRIME=1 (draw on the Radeon); this is the same.
-    has_flag "$slug" gpu && env_vars+=(DRI_PRIME=1)
+    # gpu: draw on the second graphics chip (on David's laptop the Radeon;
+    # the `gpu` command does the same). NVIDIA's own driver wants its own
+    # variables; every other driver (AMD, Intel, nouveau) takes DRI_PRIME.
+    if has_flag "$slug" gpu; then
+        local second
+        second=$(gpu_dev second)
+        if [[ -n $second && $(basename "$(readlink -f "$second/driver")") == nvidia ]]; then
+            env_vars+=(__NV_PRIME_RENDER_OFFLOAD=1 __GLX_VENDOR_LIBRARY_NAME=nvidia __VK_LAYER_NV_optimus=NVIDIA_only)
+        else
+            env_vars+=(DRI_PRIME=1)
+        fi
+    fi
     # shellcheck disable=SC2046  # env is a list of NAME=value words
     for kv in $(get "$slug" env); do
         if [[ $kv =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then env_vars+=("$kv")
@@ -214,16 +224,31 @@ game_env() {   # fills the array named env_vars
     done
 }
 
-# gpu_address VENDOR -> the PCI address (0000:0a:00.0) of the graphics chip
-# from that maker: 0x1002 AMD (the Radeon), 0x8086 Intel.
-gpu_address() {
-    local card
+# gpu_dev main|second -> the /sys folder of a graphics chip: main is the
+# one that drives the screen (the Intel chip on David's laptop), second is
+# the other one (the Radeon), if there is one. Works on any PC: the kernel
+# marks the screen's chip with boot_vga=1.
+gpu_dev() {
+    local card dev devs=() main=""
     for card in "${SYS_DRM:-/sys/class/drm}"/card[0-9]*; do
-        [[ $card == *-* ]] && continue   # card0-HDMI-A-2 and such are screens
-        [[ $(cat "$card/device/vendor" 2>/dev/null) == "$1" ]] || continue
-        basename "$(readlink -f "$card/device")"
-        return 0
+        [[ ${card##*/} == *-* ]] && continue   # card0-HDMI-A-2 and such are screens
+        dev=$(readlink -f "$card/device") || continue
+        [[ -d $dev ]] || continue
+        devs+=("$dev")
+        [[ -z $main && $(cat "$dev/boot_vga" 2>/dev/null) == 1 ]] && main=$dev
     done
+    [[ -n $main ]] || main=${devs[0]:-}
+    if [[ $1 == main ]]; then printf '%s' "$main"; return; fi
+    for dev in "${devs[@]}"; do
+        [[ $dev != "$main" ]] && { printf '%s' "$dev"; return; }
+    done
+}
+
+# gpu_address main|second -> its PCI address, like 0000:0a:00.0
+gpu_address() {
+    local dev
+    dev=$(gpu_dev "$1")
+    [[ -n $dev ]] && basename "$dev"
 }
 
 play() {
@@ -246,12 +271,12 @@ play() {
         if command -v mangohud >/dev/null; then
             hud_conf="$state_dir/mangohud.conf"
             cat "${XDG_CONFIG_HOME:-$HOME/.config}/MangoHud/MangoHud.conf" >"$hud_conf" 2>/dev/null
-            if has_flag "$slug" gpu; then chip=$(gpu_address 0x1002); else chip=$(gpu_address 0x8086); fi
+            if has_flag "$slug" gpu; then chip=$(gpu_address second); else chip=$(gpu_address main); fi
             [[ -n $chip ]] && printf '\n# added by games: the chip this game runs on\npci_dev=%s\n' "$chip" >>"$hud_conf"
             env_vars+=("MANGOHUD_CONFIGFILE=$hud_conf")
             cmd+=(mangohud)
         else
-            echo "$me: MangoHud is on for this game but not installed (s mangohud); playing without it" >&2
+            echo "$me: MangoHud is on for this game but not installed (sudo pacman -S mangohud); playing without it" >&2
         fi
     fi
     read -ra args <<<"$(get "$slug" args)"
@@ -266,7 +291,7 @@ play() {
             gamemoded -r >/dev/null 2>&1 &
             gamemode_pid=$!
         else
-            echo "$me: gamemode is on for this game but not installed (s gamemode); playing without it" >&2
+            echo "$me: gamemode is on for this game but not installed (sudo pacman -S gamemode); playing without it" >&2
         fi
     fi
     log="$state_dir/$slug.log"
@@ -408,7 +433,10 @@ ask_name() {
 
 ask_flags() {   # prints the flags line
     local flags=""
-    ask "Play it on the Radeon (faster)?" y && flags+="gpu "
+    # Only PCs with two graphics chips get asked (David's: Intel + Radeon).
+    if [[ -n $(gpu_dev second) ]]; then
+        ask "Play it on the second graphics chip (faster)?" y && flags+="gpu "
+    fi
     ask "Use gamemode (keeps the CPU at full speed while playing)?" y && flags+="gamemode "
     flags+="mangohud"   # the overlay is on for every game; games edit turns it off
     printf '%s\n' "${flags% }"
@@ -525,7 +553,7 @@ edit_game() {
     slug=$(find_game "$1")
     while true; do
         rows="name"$'\t'"$(printf '%-16s %s' Name "$(get "$slug" name)")"
-        rows+=$'\n'"gpu"$'\t'"$(printf '%-16s %s' "Radeon (gpu)" "$(has_flag "$slug" gpu && echo on || echo off)")"
+        rows+=$'\n'"gpu"$'\t'"$(printf '%-16s %s' "Second GPU" "$(has_flag "$slug" gpu && echo on || echo off)")"
         rows+=$'\n'"gamemode"$'\t'"$(printf '%-16s %s' gamemode "$(has_flag "$slug" gamemode && echo on || echo off)")"
         rows+=$'\n'"mangohud"$'\t'"$(printf '%-16s %s' "MangoHud" "$(has_flag "$slug" mangohud && echo on || echo off)")"
         rows+=$'\n'"proton"$'\t'"$(printf '%-16s %s' Proton "$(get "$slug" proton)")"
@@ -641,7 +669,7 @@ preview() {
         say "Played    not yet"
     fi
     flags=$(get "$slug" flags)
-    say "Radeon    $([[ " $flags " == *" gpu "* ]] && echo on || echo off)   gamemode $([[ " $flags " == *" gamemode "* ]] && echo on || echo off)   MangoHud $([[ " $flags " == *" mangohud "* ]] && echo on || echo off)"
+    say "2nd GPU   $([[ " $flags " == *" gpu "* ]] && echo on || echo off)   gamemode $([[ " $flags " == *" gamemode "* ]] && echo on || echo off)   MangoHud $([[ " $flags " == *" mangohud "* ]] && echo on || echo off)"
     say "Proton    $(get "$slug" proton)"
     [[ -n $(get "$slug" env) ]] && say "Settings  $(get "$slug" env)"
     [[ -n $(get "$slug" args) ]] && say "Options   $(get "$slug" args)"
@@ -661,7 +689,7 @@ rows() {
 
 menu() {
     local query=${1:-} out key slug
-    command -v fzf >/dev/null || die "fzf is missing (s fzf)"
+    command -v fzf >/dev/null || die "fzf is missing (sudo pacman -S fzf)"
     while true; do
         out=$(rows | SHELL=bash fzf --query "$query" --delimiter '\t' --with-nth 2 --no-sort \
             --expect ctrl-e,ctrl-w,ctrl-o,ctrl-d \
