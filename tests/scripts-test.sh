@@ -242,25 +242,80 @@ if command -v fish >/dev/null; then
     RFAIL=1 rfish "r foobar"
     check "r: a failed removal changed the list" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
 
-    # rf: pacman -Qqe goes into fzf; what fzf prints goes to r. Fake pacman
-    # and fzf (the fake fzf logs its options and "picks" $FZF_PICK).
-    printf '#!/bin/sh\necho "pacman $*" >>"%s"\nprintf "qux\\nquux\\n"\n' "$work/r.log" >"$work/rbin/pacman"
-    printf '#!/bin/sh\necho "fzf $*" >>"%s"\ncat >"%s"\n[ -n "${FZF_PICK:-}" ] && printf "%%s\\n" $FZF_PICK\nexit 0\n' \
-        "$work/r.log" "$work/fzf.in" >"$work/rbin/fzf"
-    chmod +x "$work/rbin/pacman" "$work/rbin/fzf"
+    # Fakes for s / rf / sf. pacman: -Qqe lists qux and quux; -Qq NAME
+    # succeeds for names in $PAC_HAVE, -Qqm NAME for names in $PAC_AUR.
+    # paru: logs, -Sl prints two repo lines. fzf: logs its options, saves
+    # what it was given, "picks" $FZF_PICK on its first run only, then
+    # nothing (as Esc would).
+    cat >"$work/rbin/pacman" <<EOF
+#!/bin/sh
+echo "pacman \$*" >>"$work/r.log"
+case "\$1" in
+    -Qqe) printf 'qux\nquux\n' ;;
+    -Qq) case " \$PAC_HAVE " in *" \$3 "*) exit 0 ;; esac; exit 1 ;;
+    -Qqm) case " \$PAC_AUR " in *" \$3 "*) exit 0 ;; esac; exit 1 ;;
+esac
+EOF
+    cat >"$work/rbin/paru" <<EOF
+#!/bin/sh
+echo "paru \$*" >>"$work/r.log"
+[ "\${RFAIL:-}" = 1 ] && exit 1
+[ "\$1" = -Sl ] && printf 'extra steam 1.0-1\naur vesktop 1.2-1 [installed]\n'
+exit 0
+EOF
+    cat >"$work/rbin/fzf" <<EOF
+#!/bin/sh
+echo "fzf \$*" >>"$work/r.log"
+cat >"$work/fzf.in"
+n=\$(cat "$work/fzf.n" 2>/dev/null || echo 0); echo \$((n + 1)) >"$work/fzf.n"
+[ "\$n" = 0 ] && [ -n "\${FZF_PICK:-}" ] && printf '%s\n' "\$FZF_PICK" | tr '|' '\n'
+exit 0
+EOF
+    chmod +x "$work/rbin/pacman" "$work/rbin/paru" "$work/rbin/fzf"
+    fresh() { : >"$work/r.log"; rm -f "$work/fzf.n"; }
+
+    # rf: pacman -Qqe into fzf; the picks go to r; Enter brings the list back.
     printf 'qux\nquux\n' >>"$rhome/mango-dotfiles/packages/pacman.txt"
-    : >"$work/r.log"
-    FZF_PICK="qux quux" rfish "rf"
+    fresh
+    printf '\n' | FZF_PICK="qux|quux" rfish "rf"
     check "rf: lists explicitly installed packages" grep -qx "pacman -Qqe" "$work/r.log"
-    check "rf: fzf got the package list" grep -qx "quux" "$work/fzf.in"
     check "rf: fzf lets you pick several" grep -q "^fzf.*--multi" "$work/r.log"
     check "rf: preview shows pacman -Qi" grep -qF "pacman -Qi {}" "$work/r.log"
     check "rf: removes the picked ones with paru -Rns" grep -qx "paru -Rns qux quux" "$work/r.log"
     check "rf: picked ones leave pacman.txt (r's cleanup)" not grep -qE "^(qux|quux)$" "$rhome/mango-dotfiles/packages/pacman.txt"
-    : >"$work/r.log"
-    rfish "rf disc"
+    check "rf: goes back to the list after removing" test "$(grep -c '^fzf' "$work/r.log")" = 2
+    fresh
+    rfish "rf disc" </dev/null
     check "rf: typed word starts the search" grep -q "^fzf.*--query disc" "$work/r.log"
     check "rf: Esc / nothing picked removes nothing" not grep -q "^paru" "$work/r.log"
+
+    # s: installs, then adds new names to the right list.
+    plist="$rhome/mango-dotfiles/packages/pacman.txt" alist="$rhome/mango-dotfiles/packages/aur.txt"
+    fresh
+    PAC_HAVE="newapp aurapp foobar" PAC_AUR="aurapp" rfish "s --needed newapp aurapp foobar plasma"
+    check "s: installs with paru -S" grep -qx "paru -S --needed newapp aurapp foobar plasma" "$work/r.log"
+    check "s: official package added to pacman.txt" grep -qx "newapp" "$plist"
+    check "s: AUR package added to aur.txt" grep -qx "aurapp" "$alist"
+    check "s: AUR package not in pacman.txt" not grep -qx "aurapp" "$plist"
+    check "s: already listed name not added twice" test "$(grep -c '^foobar' "$plist")" = 1
+    check "s: a group (not an installed package) not added" not grep -qx "plasma" "$plist"
+    check "s: flags not added" not grep -q -- "--needed" "$plist"
+    fresh
+    RFAIL=1 PAC_HAVE="failapp" rfish "s failapp"
+    check "s: failed install adds nothing" not grep -qx "failapp" "$plist"
+
+    # sf: paru -Sl into fzf; the picked names (2nd column) go to s.
+    fresh
+    printf '\n' | FZF_PICK="extra steam 1.0-1|aur vesktop 1.2-1 [installed]" PAC_HAVE="steam" rfish "sf"
+    check "sf: lists official and AUR packages (paru -Sl)" grep -qx "paru -Sl" "$work/r.log"
+    check "sf: fzf got the repo list" grep -q "^aur vesktop" "$work/fzf.in"
+    check "sf: preview shows paru -Si for the name" grep -qF "paru -Si {2}" "$work/r.log"
+    check "sf: installs the picked names with paru -S" grep -qx "paru -S steam vesktop" "$work/r.log"
+    check "sf: new install added to pacman.txt (s's list step)" grep -qx "steam" "$plist"
+    check "sf: goes back to the list after installing" test "$(grep -c '^fzf' "$work/r.log")" = 2
+    fresh
+    rfish "sf" </dev/null
+    check "sf: Esc installs nothing" not grep -q "^paru -S " "$work/r.log"
 else
     echo "skip: fish not installed"
 fi
