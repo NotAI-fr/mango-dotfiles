@@ -294,6 +294,17 @@ Luciole (file manager and the portal's file chooser), Helium, Proton Pass,
 Vesktop, Fragments, budslink (Sony WF-C510 earbuds; `budslink-git`), the
 Claude app, power-profiles-daemon, umu-launcher, gamemode, MangoHud.
 
+### Sound
+
+PipeWire + WirePlumber on defaults. When an app opens a mic, the WF-C510
+earbuds switch to call mode (HFP): earbud mic works, but all sound is
+phone-line quality and the volume has only 16 steps (jumps like 40% to 1%).
+They return to music mode (A2DP) when the app lets go of the mic. David
+chose this over blocking the switch (laptop mic, always good music). Both
+at once is impossible here: it needs LE Audio, and the laptop's Intel 7260
+is Bluetooth 4.0 and the WF-C510 has no LE Audio. Stuck in call mode =
+some app still holds the mic.
+
 ## 3. Rejected approaches
 
 Don't bring these back without a new request from David.
