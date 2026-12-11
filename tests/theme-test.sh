@@ -113,6 +113,7 @@ check "hyprlock accent is wrong" grep -qxF "\$accent = rgb(FFFFFF)" "$home/.conf
 check "rofi panel is not 94% glass" grep -qE '^ *background: +#1C1C1CF0;' "$home/.config/rofi/colors.rasi"
 check "rofi search field is not 96% glass" grep -qE '^ *background-alt: +#2E2E2EF5;' "$home/.config/rofi/colors.rasi"
 check "vesktop base layer is not solid" grep -qE -- '--background-base-lower: #[0-9A-F]{6};' "$home/.config/vesktop/themes/mango.theme.css"
+check "vesktop GIF hover tint not cleared" grep -q '#gif-picker-tab-panel \[class^="result_"\]::after,' "$home/.config/vesktop/themes/mango.theme.css"
 check "luciole is not light glass (0.95)" grep -qx 'background_opacity = 0.95' "$repo/home/luciole/.config/luciole/config.toml"
 check "qt6ct line does not have 21 colours" same "$(grep '^active_colors=' "$home/.config/qt6ct/colors/theme.conf" | tr ',' '\n' | grep -c '#ff[0-9A-F]\{6\}')" 21
 

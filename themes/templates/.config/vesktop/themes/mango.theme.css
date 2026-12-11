@@ -224,6 +224,19 @@ a[href]:hover {
     color: var(--interactive-text-active) !important;
 }
 
+/* GIF picker: Discord lays a see-through tint over the GIF you point at,
+ * using a colour this theme makes solid, so the GIF turned into a flat block.
+ * Drop the tint and keep only the accent ring. */
+#gif-picker-tab-panel [class^="result_"]::after,
+#gif-picker-tab-panel [class*=" result_"]::after {
+    background: none !important;
+}
+
+#gif-picker-tab-panel [class^="result_"]:hover::after,
+#gif-picker-tab-panel [class*=" result_"]:hover::after {
+    box-shadow: inset 0 0 0 2px var(--brand-500) !important;
+}
+
 #app-mount [role="textbox"][contenteditable="true"] {
     color: var(--text-default) !important;
     caret-color: var(--brand-500);
