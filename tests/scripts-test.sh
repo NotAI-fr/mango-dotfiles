@@ -1111,7 +1111,7 @@ player="$rf/run/rmpc-focus-config.ron"
 check "rmpc-focus: player config has only the Player tab" test "$(grep -c 'name: "' "$player")" = 1
 check "rmpc-focus: Player tab has artwork and lyrics" grep -q 'Pane(AlbumArt)).*' "$player"
 check "rmpc-focus: Player tab shows 5 lyric lines" grep -qF '(size: "5", pane: Pane(Lyrics))' "$player"
-check "rmpc-focus: first F zooms kitty's text" grep -qxF -- "kitten @ set-font-size -- *1.5" "$rf/log"
+check "rmpc-focus: first F zooms kitty's text" grep -qxF -- "kitten @ set-font-size -- *2" "$rf/log"
 check "rmpc-focus: player config keeps the keybinds" grep -qF '"f":       ExternalCommand(command: ["rmpc-focus"]' "$player"
 check "rmpc-focus: player config keeps the end of the file" test "$(tail -1 "$player")" = ")"
 focus 222
