@@ -189,6 +189,7 @@ check "tty2 text login not switched off for ly" logged "sudo systemctl disable g
 check "ly started mid-install" not logged "enable --now ly"
 check "Kate not told to use the Mango colours" logged "kwriteconfig6 --file katerc --group UiSettings --key ColorScheme Mango"
 check "juice-lyrics not installed with pipx" logged "pipx install git+https://github.com/NotAI-fr/juice-lyrics.git@v2.0.0b3"
+check "ytm-player not installed with pipx" logged "pipx install ytm-player[lastfm]"
 check "mpd-discord-rpc source not fetched at the release" logged "git clone --depth 1 --branch v1.11.0 https://github.com/JakeStanger/mpd-discord-rpc.git"
 check "a failed RPC build was not reported" said "Could not build the patched mpd-discord-rpc"
 check "mpd-discord-rpc turned on without its program" not logged "mpd-discord-rpc.service"
@@ -271,6 +272,8 @@ for f in cert.pem key.pem https-cert.pem https-key.pem config.xml; do
 done
 echo "big index" >"$old/.local/state/syncthing/index-v2/db"
 echo "password = hunter2" >"$old/.config/mpdscribble/mpdscribble.conf"
+mkdir -p "$old/.config/ytm-player"
+echo "session_key = \"abc\"" >"$old/.config/ytm-player/config.toml"
 mkdir -p "$old/.local/share/vpn"
 echo "[Interface]" >"$old/.local/share/vpn/NL-FREE-12.conf"
 HOME="$old" bash "$repo/home/bin/.local/bin/secrets-backup" "$work/usb" >"$work/backup-out" 2>&1
@@ -293,6 +296,8 @@ check "mpdscribble login not restored" test -f "$home/.config/mpdscribble/mpdscr
 check "restored key readable by others" test "$(stat -c %a "$home/.local/state/syncthing/key.pem")" = 600
 check "Syncthing folder readable by others" test "$(stat -c %a "$home/.local/state/syncthing")" = 700
 check "mpdscribble journal folder missing" test -d "$home/.cache/mpdscribble"
+check "ytm-player Last.fm login not restored" test -f "$home/.config/ytm-player/config.toml"
+check "ytm-player settings readable by others" test "$(stat -c %a "$home/.config/ytm-player/config.toml")" = 600
 check "VPN server file not restored" test -f "$home/.local/share/vpn/NL-FREE-12.conf"
 check "VPN server file readable by others" test "$(stat -c %a "$home/.local/share/vpn/NL-FREE-12.conf")" = 600
 check "VPN folder readable by others" test "$(stat -c %a "$home/.local/share/vpn")" = 700

@@ -60,9 +60,10 @@ These are agreed. Don't reopen them without new evidence.
   writes GTK settings with gsettings and Kate's colour settings with
   kwriteconfig6, enables Bluetooth, NetworkManager, sound, mpd, Syncthing,
   power-profiles-daemon and ly, makes fish the shell, installs juice-lyrics
-  (pipx) and builds the patched mpd-discord-rpc (album art). `--dry-run`
+  and ytm-player (pipx) and builds the patched mpd-discord-rpc (album art). `--dry-run`
   changes nothing; `--secrets FILE` restores the `secrets-backup` archive
-  (Syncthing identity, mpdscribble login, VPN files). Safe to run again.
+  (Syncthing identity, mpdscribble login, ytm-player's Last.fm login, VPN
+  files). Safe to run again.
 - **New apps go into the package lists.** fish `s` adds what it installs,
   `r` removes what it uninstalls. A brand-new app's config needs its own
   folder in `home/`.
@@ -316,6 +317,19 @@ lyric lines and zooms kitty's text 1.5x (`kitten @ set-font-size` over
 kitty's `listen_on` socket; a terminal can't size text per pane), both set at
 the top of `rmpc-focus`.
 
+**Streaming: ytm-player (`ytm`).** rmpc stays the player for local music;
+YouTube Music streams in ytm-player, a terminal app (pipx
+`ytm-player[lastfm]`, plays through mpv, works with a free Google account).
+Chosen 2026-12-11 because David wanted a free (no subscription) proper
+player with search and library, synced lyrics (it falls back to LRCLIB when
+YouTube only has plain lyrics) and Last.fm. Colours: one template,
+`themes/templates/.config/ytm-player/theme.toml`, overrides every colour of
+its own themes (read at start, so restart it after `theme`). Its
+`config.toml` is NOT in the repo: ytm-player rewrites it, and it holds the
+Last.fm login. One-time setup on the PC: `ytm setup` (reads the YouTube
+login from Helium), then `ytm-lastfm` (free Last.fm API key + browser
+approval). Update with `pipx upgrade ytm-player`.
+
 ### Sound
 
 PipeWire + WirePlumber on defaults. When an app opens a mic, the WF-C510
@@ -350,6 +364,10 @@ Don't bring these back without a new request from David.
   swayimg (view only), Lutris, Vesktop glass, `papirus-folders`, blur in
   Mango.
 - **Games:** 32-bit multilib drivers (for now).
+- **Streaming:** paid services (Tidal, Spotify, Deezer: David wants no
+  subscription); players that pull paid streams without one; adding
+  YouTube links to rmpc by hand (not a real player); Pear Desktop
+  (Electron, too heavy for the dual-core).
 - **Tools:** `walls-add`, `music-sync` (replaced by `walls` and
   `folder-sync`), a background service for `dots`, any polling script.
 
@@ -368,7 +386,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `hypr` | `~/.config/hypr/` | hyprlock, hypridle, `scripts/lock.sh`, `scripts/weather.sh` |
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc; `termplay.env.fish` for cargo tools) |
-| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `buds`, `secrets-backup`, `mpd-discord-art` |
+| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `buds`, `secrets-backup`, `ytm-lastfm`, `mpd-discord-art` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
 | `fastfetch`, `btop`, `ox` | `~/.config/...`, `~/.oxrc` | Terminal tools |
@@ -426,7 +444,10 @@ Not stowed:
   failed"); the Claude app keeping
   its login after a reboot; `rf` / `sf` in a real fish; recordings through
   the Intel encoder; rmpc's F player view (tested in a real rmpc 0.12 in a
-  test terminal, not yet in his kitty with real artwork).
+  test terminal, not yet in his kitty with real artwork); ytm-player
+  (colours checked only in a headless render, never logged in or played;
+  `ytm-lastfm` tested against a fake Last.fm; CPU use on the dual-core
+  unmeasured).
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:

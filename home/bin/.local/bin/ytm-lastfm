@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# ytm-lastfm: connect ytm-player (the YouTube Music player, `ytm`) to your
+# Last.fm account, so the songs you play there are scrobbled. Run it once.
+#
+#   ytm-lastfm          log in and turn scrobbling on
+#   ytm-lastfm off      turn scrobbling off (the login is kept)
+#
+# Last.fm only lets apps scrobble with an "API account", which is free:
+#   1. Open https://www.last.fm/api/account/create (logged in to Last.fm).
+#   2. Fill in any name (for example "ytm-player on archtop") and a contact
+#      email; leave the callback URL empty. Submit.
+#   3. The page shows an "API key" and a "Shared secret". This script asks
+#      for both, opens Last.fm in the browser for you to press "Yes, allow
+#      access", and saves the login.
+#
+# Where it lives: everything is saved in ~/.config/ytm-player/config.toml
+# ([lastfm] section). That file is a secret, so it is not in the repo;
+# `secrets-backup` packs it with the other private files.
+# ytm-player reads it when it starts: quit it (q) and open it again after this.
+
+set -euo pipefail
+
+# pipx installs ytm-player in its own folder, with its own Python; that
+# Python has ytm-player's settings code and pylast (Last.fm), so use it.
+python="$HOME/.local/share/pipx/venvs/ytm-player/bin/python"
+if [[ ! -x $python ]]; then
+    echo "ytm-lastfm: ytm-player is not installed (pipx install 'ytm-player[lastfm]')." >&2
+    exit 1
+fi
+
+if [[ ${1:-} == off ]]; then
+    "$python" -I -c '
+from ytm_player.config.settings import get_settings
+s = get_settings()
+s.lastfm.enabled = False
+s.save()
+print("Last.fm scrobbling is off in ytm-player. Run ytm-lastfm to turn it back on.")'
+    exit 0
+elif [[ -n ${1:-} ]]; then
+    echo "usage: ytm-lastfm [off]" >&2
+    exit 2
+fi
+
+echo "Create a free Last.fm API account first (see the top of this script):"
+echo "  https://www.last.fm/api/account/create"
+read -rp "API key: " api_key
+read -rp "Shared secret: " api_secret
+if [[ ! $api_key =~ ^[0-9a-f]{32}$ || ! $api_secret =~ ^[0-9a-f]{32}$ ]]; then
+    echo "ytm-lastfm: both are 32 letters and digits (0-9, a-f); nothing was saved." >&2
+    exit 1
+fi
+
+# The key and secret go to Python through the environment, not the command
+# line, so they don't show up in the process list.
+API_KEY=$api_key API_SECRET=$api_secret "$python" -I -c '
+import os, subprocess, sys
+import pylast
+from ytm_player.config.settings import get_settings
+
+key, secret = os.environ["API_KEY"], os.environ["API_SECRET"]
+network = pylast.LastFMNetwork(api_key=key, api_secret=secret)
+generator = pylast.SessionKeyGenerator(network)
+url = generator.get_web_auth_url()
+print("\nOpening Last.fm in your browser. Press \"Yes, allow access\" there.")
+print("If no browser opens, visit:\n  " + url)
+subprocess.run(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+input("\nThen come back here and press Enter... ")
+try:
+    session_key, username = generator.get_web_auth_session_key_username(url)
+except pylast.WSError as error:
+    sys.exit(f"ytm-lastfm: Last.fm said no ({error}); nothing was saved. Run it again.")
+
+s = get_settings()
+s.lastfm.enabled = True
+s.lastfm.api_key = key
+s.lastfm.api_secret = secret
+s.lastfm.session_key = session_key
+s.lastfm.username = username
+s.lastfm.password_hash = ""
+s.save()
+print(f"\nDone: ytm-player now scrobbles to Last.fm as {username}.")
+print("Quit ytm-player (q) and open it again if it is running.")'
