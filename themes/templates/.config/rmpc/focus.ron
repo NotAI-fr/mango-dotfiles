@@ -36,33 +36,42 @@
         timestamp: false,
         alignment: Center,
     ),
-    // Top: song info, no box. Middle: the hidden "Player" tab, which holds
-    // the artwork (left) and a few lyric lines (right); rmpc-focus adds that
+    // Top: song info. Middle: the hidden "Player" tab, which holds the
+    // artwork (left) and a few lyric lines (right); rmpc-focus adds that
     // tab only while this view is on. Bottom: time and progress bar.
+    // Every part has its own box so they don't blend together (David's call).
     layout: Split(
         direction: Vertical,
         panes: [
-            (size: "1", pane: Pane(Empty())),
-            (size: "1", pane: Component("title")),
-            (size: "1", pane: Component("artist")),
-            (size: "1", pane: Component("album")),
-            (size: "1", pane: Pane(Empty())),
-            (size: "100%", pane: Pane(TabContent)),
-            (size: "1", pane: Pane(Empty())),
             (
-                size: "1",
+                size: "5",
+                borders: "ALL",
+                border_symbols: Rounded,
                 pane: Split(
-                    direction: Horizontal,
+                    direction: Vertical,
                     panes: [
-                        (size: "2", pane: Pane(Empty())),
-                        (size: "7", pane: Component("elapsed")),
-                        (size: "100%", pane: Pane(ProgressBar)),
-                        (size: "7", pane: Component("duration")),
-                        (size: "2", pane: Pane(Empty())),
+                        (size: "1", pane: Component("title")),
+                        (size: "1", pane: Component("artist")),
+                        (size: "1", pane: Component("album")),
                     ],
                 ),
             ),
-            (size: "1", pane: Pane(Empty())),
+            (size: "100%", pane: Pane(TabContent)),
+            (
+                size: "3",
+                borders: "ALL",
+                border_symbols: Rounded,
+                pane: Split(
+                    direction: Horizontal,
+                    panes: [
+                        (size: "1", pane: Pane(Empty())),
+                        (size: "7", pane: Component("elapsed")),
+                        (size: "100%", pane: Pane(ProgressBar)),
+                        (size: "7", pane: Component("duration")),
+                        (size: "1", pane: Pane(Empty())),
+                    ],
+                ),
+            ),
         ],
     ),
     components: {

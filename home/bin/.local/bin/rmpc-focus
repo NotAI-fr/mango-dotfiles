@@ -69,7 +69,7 @@ awk -v lines="$lyric_lines" '
         print "                direction: Horizontal,"
         print "                panes: ["
         print "                    (size: \"45%\", borders: \"ALL\", border_symbols: Rounded, pane: Pane(AlbumArt)),"
-        print "                    (size: \"55%\", pane: Split("
+        print "                    (size: \"55%\", borders: \"ALL\", border_symbols: Rounded, pane: Split("
         print "                        direction: Vertical,"
         print "                        panes: ["
         print "                            (size: \"45%\", pane: Pane(Empty())),"
