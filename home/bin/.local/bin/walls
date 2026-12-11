@@ -6,6 +6,10 @@
 #   walls add [FILE…]  add the walls waiting in ~/Pictures/new-walls (or the
 #                      FILEs given) as the next numbers, then save to GitHub
 #   walls remove       pick walls to delete, close up the numbers, save
+#   walls tidy         after deleting walls yourself (in Luciole, say): take
+#                      them out of the repo too and close the number gaps,
+#                      in every theme folder, then save. `walls` and `walls
+#                      remove` offer this by themselves when it is needed.
 #   --theme NAME       work on another theme's folder (any of the above)
 #
 # Where walls live:
@@ -24,7 +28,10 @@
 # Remove: Tab picks several. The picked walls are deleted and the ones after
 #      them move down, so the numbers stay 1, 2, 3 … with no gaps. If one of
 #      them was on your desktop, the wall that takes its number replaces it.
-# Add and Remove ask once, then run `dots save`, which uploads the change.
+# Tidy: delete walls any way you like; next time `walls` opens it lists what
+#      it will fix (deleted walls, numbers moving down, the desktop wall if
+#      it was one of them), asks once and saves once.
+# Add, Remove and Tidy ask once, then run `dots save`, which uploads it.
 #
 # Nothing runs in the background: it only does something when you run it.
 
@@ -65,7 +72,7 @@ while (($#)); do
     case $1 in
         --theme) theme=${2:-}; shift 2 || fail "--theme needs a name" ;;
         --theme=*) theme=${1#--theme=}; shift ;;
-        -h | --help) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) args+=("$1"); shift ;;
     esac
 done
@@ -74,6 +81,10 @@ set -- "${args[@]}"
 theme=${theme:-material-you}
 folder="$HOME/Pictures/Wallpapers/$theme"     # what you see (links)
 stored="$package/Pictures/Wallpapers/$theme"  # the files in the repo
+declare -a names=()
+declare -A gone=() renamed=()
+replacement=""
+current_name=""
 [[ -d $stored ]] || fail "no wallpaper folder for the theme \"$theme\" in the repo"
 
 # The theme's walls in the repo, in number order (2 before 10).
@@ -227,46 +238,48 @@ cmd_add_picked() {
     cmd_add "$f"
 }
 
-# --- Remove -------------------------------------------------------------------
+# --- Remove and tidy ----------------------------------------------------------
 
-cmd_remove() {
-    local picked name names=() i ext target current current_name="" replacement=""
-    local -A gone=() renamed=()
-    command -v fzf >/dev/null || fail "fzf is missing (s fzf)"
-    if [[ -n $(unsaved_here) ]]; then
-        say "These walls in ~/Pictures/Wallpapers/$theme are not saved yet:"
-        unsaved_here
-        fail "run  dots save  first, so the numbers can be put in order."
-    fi
-    mapfile -t names < <(walls_in_repo)
-    ((${#names[@]})) || { say "No walls in $theme."; return 0; }
-    current=$(cat "$saved" 2>/dev/null)
-    [[ $current == "$folder/"* ]] && current_name=${current##*/}
+# use_theme NAME: point folder and stored at that theme's walls.
+use_theme() {
+    theme=$1
+    folder="$HOME/Pictures/Wallpapers/$theme"
+    stored="$package/Pictures/Wallpapers/$theme"
+}
 
-    picked=$(for name in "${names[@]}"; do
-        printf '%s/%s\n' "$folder" "$name"
-    done | SHELL=bash fzf --multi --delimiter / --with-nth -1 --no-sort \
-        --header $'Remove walls from '"$theme"$'\nTab: pick   Enter: remove picked   Esc: leave' \
-        --preview "$preview" --preview-window 'right,65%') || return 0
+# Walls whose picture you deleted yourself (in Luciole, say): still in the
+# repo, but their link in ~/Pictures/Wallpapers/<theme> is gone. Only when
+# that folder has other links, so a folder never linked is not a deletion.
+deleted_by_hand() {
+    local name
+    [[ -n $(find "$folder" -maxdepth 1 -type l 2>/dev/null) ]] || return 0
     while IFS= read -r name; do
-        [[ -n $name ]] && gone[${name##*/}]=1
-    done <<<"$picked"
-    ((${#gone[@]})) || return 0
+        [[ -e $folder/$name || -L $folder/$name ]] || printf '%s\n' "$name"
+    done < <(walls_in_repo)
+}
 
-    # Which number each kept wall moves to: kept walls are numbered 1, 2, 3 …
-    # in their old order. Walls named something other than a number keep it.
-    i=0
+# plan_removal NAME…: works out, for the current theme, what removing those
+# walls means, into these globals: names (the walls, in order), gone,
+# renamed (old -> new name: kept walls are numbered 1, 2, 3 … in their old
+# order; walls named other than a number keep their name), current_name (the
+# wall on the desktop, if it is in this folder) and replacement (the wall
+# that takes its place if it goes). With no NAMEs it only closes gaps.
+plan_removal() {
+    local name i=0 seen=0 current
+    declare -gA gone=() renamed=()
+    replacement=""
+    current_name=""
+    mapfile -t names < <(walls_in_repo)
+    for name in "$@"; do gone[$name]=1; done
     for name in "${names[@]}"; do
         [[ -n ${gone[$name]:-} ]] && continue
         [[ $name =~ ^[0-9]+\.([^.]+)$ ]] || continue
         i=$((i + 1))
-        ext=${BASH_REMATCH[1]}
-        target="$i.$ext"
-        [[ $target != "$name" ]] && renamed[$name]=$target
+        [[ $i.${BASH_REMATCH[1]} != "$name" ]] && renamed[$name]=$i.${BASH_REMATCH[1]}
     done
-    # The wall shown now: if it goes, the one that takes its place.
+    current=$(cat "$saved" 2>/dev/null)
+    [[ $current == "$folder/"* ]] && current_name=${current##*/}
     if [[ -n $current_name && -n ${gone[$current_name]:-} ]]; then
-        local seen=0
         for name in "${names[@]}"; do
             [[ $name == "$current_name" ]] && seen=1
             ((seen)) && [[ -z ${gone[$name]:-} ]] && { replacement=$name; break; }
@@ -277,25 +290,35 @@ cmd_remove() {
             done
         fi
     fi
+    return 0
+}
+# Nothing to do for the plan above?
+plan_empty() { ((${#gone[@]} == 0 && ${#renamed[@]} == 0)); }
 
-    say "Removing from ~/Pictures/Wallpapers/$theme:"
-    for name in "${names[@]}"; do [[ -n ${gone[$name]:-} ]] && say "   $name"; done
+show_plan() {
+    local name
+    if ((${#gone[@]})); then
+        say "Removing from ~/Pictures/Wallpapers/$theme:"
+        for name in "${names[@]}"; do [[ -n ${gone[$name]:-} ]] && say "   $name"; done
+    fi
     if ((${#renamed[@]})); then
-        say "Moving down to close the gap:"
+        say "Moving down to close the gaps in $theme:"
         for name in "${names[@]}"; do
             [[ -n ${renamed[$name]:-} ]] && say "   $name -> ${renamed[$name]}"
         done
     fi
     if [[ -n $current_name && -n ${gone[$current_name]:-} ]]; then
         if [[ -n $replacement ]]; then
-            say "$current_name is on your desktop now; ${renamed[$replacement]:-$replacement} takes its place."
+            say "$current_name was on your desktop; ${renamed[$replacement]:-$replacement} takes its place."
         else
-            say "$current_name is on your desktop now, and no wall is left in $theme."
+            say "$current_name was on your desktop, and no wall is left in $theme."
         fi
     fi
-    say ""
-    ask "Remove them and save to GitHub?" || { say "Nothing was changed."; return 1; }
+    return 0
+}
 
+apply_plan() {
+    local name
     # The links in ~ go first (they would point at nothing), then the files.
     for name in "${names[@]}"; do
         [[ -n ${gone[$name]:-} || -n ${renamed[$name]:-} ]] || continue
@@ -324,7 +347,79 @@ cmd_remove() {
             echo "$folder/${renamed[$current_name]}" >"$saved"
         fi
     fi
+}
+
+cmd_remove() {
+    local picked name chosen=()
+    command -v fzf >/dev/null || fail "fzf is missing (s fzf)"
+    tidy quiet || return 1
+    if [[ -n $(unsaved_here) ]]; then
+        say "These walls in ~/Pictures/Wallpapers/$theme are not saved yet:"
+        unsaved_here
+        fail "run  dots save  first, so the numbers can be put in order."
+    fi
+    mapfile -t names < <(walls_in_repo)
+    ((${#names[@]})) || { say "No walls in $theme."; return 0; }
+    picked=$(for name in "${names[@]}"; do
+        printf '%s/%s\n' "$folder" "$name"
+    done | SHELL=bash fzf --multi --delimiter / --with-nth -1 --no-sort \
+        --header $'Remove walls from '"$theme"$'\nTab: pick   Enter: remove picked   Esc: leave' \
+        --preview "$preview" --preview-window 'right,65%') || return 0
+    while IFS= read -r name; do
+        [[ -n $name ]] && chosen+=("${name##*/}")
+    done <<<"$picked"
+    ((${#chosen[@]})) || return 0
+    plan_removal "${chosen[@]}"
+    show_plan
+    say ""
+    ask "Remove them and save to GitHub?" || { say "Nothing was changed."; return 1; }
+    apply_plan
     save "Walls ($theme): ${#gone[@]} removed"
+}
+
+# tidy [quiet]: in every theme folder, finish what you did by hand: walls
+# whose picture you deleted leave the repo, and gaps in the numbers close
+# up (1, 2, 4 becomes 1, 2, 3). Asks once and saves once. "quiet" says
+# nothing when everything is already tidy. Returns 1 if you said no.
+tidy() {
+    local quiet=${1:-} keep=$theme dir t todo=() removed=0 deleted
+    # What was deleted, per theme, noted before anything changes: re-linking
+    # one theme would bring back the links of another theme's deleted walls.
+    local -A deleted_in=()
+    for dir in "$package/Pictures/Wallpapers"/*/; do
+        use_theme "$(basename "$dir")"
+        if [[ -n $(unsaved_here) ]]; then   # dots save adopts them first
+            say "Skipping $theme: it has walls not saved yet (run  dots save  first):"
+            unsaved_here
+            continue
+        fi
+        mapfile -t deleted < <(deleted_by_hand)
+        plan_removal "${deleted[@]}"
+        plan_empty && continue
+        deleted_in[$theme]=$(printf '%s\n' "${deleted[@]}")
+        ((${#todo[@]})) && say ""
+        show_plan
+        todo+=("$theme")
+    done
+    use_theme "$keep"
+    if ((${#todo[@]} == 0)); then
+        [[ -n $quiet ]] || say "Everything is tidy: no deleted walls, no gaps in the numbers."
+        return 0
+    fi
+    say ""
+    if ! ask "Tidy them up and save to GitHub?"; then
+        say "Nothing was changed."
+        return 1
+    fi
+    for t in "${todo[@]}"; do
+        use_theme "$t"
+        mapfile -t deleted < <(sed '/^$/d' <<<"${deleted_in[$t]}")
+        plan_removal "${deleted[@]}"
+        apply_plan
+        removed=$((removed + ${#gone[@]}))
+    done
+    use_theme "$keep"
+    save "Walls: tidied (${removed} deleted by hand)"
 }
 
 # --- Menu ---------------------------------------------------------------------
@@ -332,6 +427,8 @@ cmd_remove() {
 menu() {
     local waiting next rows pick
     command -v fzf >/dev/null || fail "fzf is missing (s fzf)"
+    # Walls deleted by hand, or gaps in the numbers: offer to fix them first.
+    tidy quiet && say ""
     while true; do
         waiting=$(find "$new" -maxdepth 1 -type f ! -name '.*' 2>/dev/null | wc -l)
         next=$(($(highest) + 1))
@@ -356,5 +453,6 @@ case ${1:-} in
     try) cmd_try ;;
     add) shift; cmd_add "$@" ;;
     remove | rm) cmd_remove ;;
+    tidy) tidy ;;
     *) fail "unknown command $1 (try walls --help)" ;;
 esac

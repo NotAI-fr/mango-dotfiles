@@ -149,7 +149,9 @@ Right / Space and the media keys (work while locked, `bindl`).
   `--theme NAME` for another): *Try* pictures in `~/Pictures/new-walls`
   (preview in kitty, Enter shows, Del throws away), *Add* (converts to JPG,
   numbers after the highest, links, `dots save`), *Remove* (numbers close
-  up, the desktop wall is fixed). **Test walls never go under
+  up, the desktop wall is fixed), *Tidy* (offered when `walls` opens, or
+  `walls tidy`: walls deleted by hand, e.g. in Luciole, leave the repo and
+  number gaps close in every theme folder, one question, one `dots save`). **Test walls never go under
   `~/Pictures/Wallpapers`**: `dots save` adopts everything there into the
   public repo, and git keeps it forever (history had to be rewritten once).
 - **Picker** (Super+W, `rofi-wallpaper.sh`): one row of 5 wide previews,
@@ -406,7 +408,8 @@ Not stowed:
 ## 5. Open items
 
 - **Live checks David hasn't confirmed yet** (tests pass, but passing
-  tests are not proof): `walls` (menu, kitty previews, file window);
+  tests are not proof): `walls` (menu, kitty previews, file window,
+  tidy after deleting walls in Luciole);
   `games` with MangoHud and gamemode in Balatro, and whether it really
   draws on the Radeon (after the runpm=0 reboot: `gpu glxinfo -B` should
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test

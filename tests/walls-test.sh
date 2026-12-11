@@ -125,7 +125,7 @@ new_home
 echo "$folder/3.jpg" >"$home/.config/current-wallpaper"
 answers '|/3\.jpg$'
 run y remove
-check "remove: the current wall going is announced" said "3.jpg is on your desktop now; 3.jpg takes its place."
+check "remove: the current wall going is announced" said "3.jpg was on your desktop; 3.jpg takes its place."
 check "remove: the next wall (old 4, now 3) is shown" logged "wallpaper $folder/3.jpg"
 check "remove: …and it is the old 4" is "$folder/3.jpg" w4
 
@@ -161,6 +161,92 @@ answers '|/1\.jpg$'
 FAKE_THEME=gruvbox run y remove
 check "remove: works on the theme you are on" not test -e "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/1.jpg"
 check "remove: leaves other themes alone" test -f "$stored/1.jpg"
+
+# --- Tidy (walls deleted by hand) ---------------------------------------------------
+
+new_home
+echo "$folder/2.jpg" >"$home/.config/current-wallpaper"
+rm "$folder/2.jpg"   # deleted in the file manager: only the link goes
+run n tidy
+check "tidy: lists the wall deleted by hand" said "   2.jpg"
+check "tidy: answering no changes nothing" test -f "$stored/2.jpg"
+check "tidy: answering no saves nothing" not logged "dots"
+run y tidy
+check "tidy: the deleted wall leaves the repo, the rest move down" \
+    eval '[[ $(cat "$stored/1.jpg" "$stored/2.jpg" "$stored/3.jpg" "$stored/4.jpg") == $(printf "w1\nw3\nw4\nw5") ]]'
+check "tidy: no 5 left" not test -e "$stored/5.jpg"
+check "tidy: every wall linked again" is "$folder/4.jpg" w5
+check "tidy: no links left pointing at nothing" test -z "$(find "$folder" -xtype l)"
+check "tidy: the deleted desktop wall is replaced by the next one" logged "wallpaper $folder/2.jpg"
+check "tidy: saves once" test "$(grep -c "dots save" "$log")" = 1
+check "tidy: save message" logged "dots save Walls: tidied (1 deleted by hand)"
+
+new_home
+rm "$stored/4.jpg" "$folder/4.jpg"   # a gap, e.g. dots save already deleted it
+echo "$folder/5.jpg" >"$home/.config/current-wallpaper"
+run y tidy
+check "tidy: closes a gap" is "$stored/4.jpg" w5
+check "tidy: the desktop wall's new name is saved" is "$home/.config/current-wallpaper" "$folder/4.jpg"
+check "tidy: a renamed desktop wall is not set again" not logged "wallpaper "
+
+new_home
+run y tidy
+check "tidy: says when all is tidy" said "Everything is tidy"
+check "tidy: nothing to do, nothing saved" not logged "dots"
+
+new_home
+gr="$repo/home/wallpapers/Pictures/Wallpapers/gruvbox"
+mkdir -p "$home/Pictures/Wallpapers/gruvbox"
+for i in 1 2 3; do echo "g$i" >"$gr/$i.jpg"; ln -s "$gr/$i.jpg" "$home/Pictures/Wallpapers/gruvbox/$i.jpg"; done
+rm "$home/Pictures/Wallpapers/gruvbox/1.jpg"
+run y tidy
+check "tidy: tidies other themes too" eval '[[ $(cat "$gr/1.jpg" "$gr/2.jpg") == $(printf "g2\ng3") ]]'
+check "tidy: other theme's 3 is gone" not test -e "$gr/3.jpg"
+check "tidy: the theme you are on is left alone when tidy" is "$stored/5.jpg" w5
+
+new_home
+gr="$repo/home/wallpapers/Pictures/Wallpapers/gruvbox"
+mkdir -p "$home/Pictures/Wallpapers/gruvbox"
+for i in 1 2; do echo "g$i" >"$gr/$i.jpg"; ln -s "$gr/$i.jpg" "$home/Pictures/Wallpapers/gruvbox/$i.jpg"; done
+rm "$home/Pictures/Wallpapers/gruvbox/2.jpg" "$folder/1.jpg"
+run y tidy
+check "tidy: deletions in two themes both leave the repo" not test -e "$gr/2.jpg" -o -e "$stored/5.jpg"
+check "tidy: …and the right walls stay" eval '[[ $(cat "$gr/1.jpg" "$stored/1.jpg") == $(printf "g1\nw2") ]]'
+
+new_home
+echo g >"$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/1.jpg"   # never linked in ~
+run y tidy
+check "tidy: a theme folder never linked is not a deletion" test -f "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/1.jpg"
+
+new_home
+rm "$folder/3.jpg"
+echo unsaved >"$folder/9.jpg"
+run y tidy
+check "tidy: skips a folder with walls not saved yet" said "Skipping material-you"
+check "tidy: …and changes nothing there" test -f "$stored/3.jpg"
+
+new_home
+rm "$folder/1.jpg"
+answers 'ESC'
+run y
+check "menu: offers to tidy first" said "Tidy them up and save to GitHub?"
+check "menu: tidied before the menu" is "$stored/1.jpg" w2
+check "menu: the menu still opens after tidying" test -f "$work/fzf.list1"
+
+new_home
+rm "$folder/1.jpg"
+answers 'ESC'
+run n
+check "menu: answering no to tidy still opens the menu" test -f "$work/fzf.list1"
+check "menu: …and changes nothing" test -f "$stored/1.jpg"
+
+new_home
+rm "$folder/1.jpg"
+answers '|/1\.jpg$'
+run "$(printf 'y\ny')" remove
+check "remove: tidies first, then lists the tidied walls" is "$work/fzf.list1" "$(printf "$folder/%s.jpg\n" 1 2 3 4)"
+check "remove: then removes the pick" eval '[[ $(cat "$stored/1.jpg" "$stored/2.jpg" "$stored/3.jpg") == $(printf "w3\nw4\nw5") ]]'
+check "remove: saved twice (tidy, then remove)" test "$(grep -c "dots save" "$log")" = 2
 
 # --- Add -------------------------------------------------------------------------
 
