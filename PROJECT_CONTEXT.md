@@ -286,7 +286,9 @@ Right / Space and the media keys (work while locked, `bindl`).
   and active buttons. Monochrome's accent is bright white.
 - **Light glass, no blur** (the CPU is weak): rofi 94% solid, Luciole 0.95,
   SwayNC and the glass bars as above. Vesktop stays solid (glass tried and
-  dropped). Rofi: accent border and selection tint, rounded rows, no row
+  dropped). Vesktop's GIF picker shows only an accent ring on hover
+  (Discord's hover tint used a colour the theme makes solid and hid the
+  GIF). Rofi: accent border and selection tint, rounded rows, no row
   lines.
 - **Lock screen:** white text over a darkened blurred screenshot, glass
   cards for weather/clock/date and for now playing with clickable
@@ -431,7 +433,9 @@ Not stowed:
   failed"); the Claude app keeping
   its login after a reboot; `rf` / `sf` in a real fish; recordings through
   the Intel encoder; rmpc's F player view (tested in a real rmpc 0.12 in a
-  test terminal, not yet in his kitty with real artwork).
+  test terminal, not yet in his kitty with real artwork); GIFs staying
+  visible on hover in Vesktop's GIF picker (selector not checked against
+  the live Discord page).
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:
