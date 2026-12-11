@@ -311,7 +311,10 @@ artwork, lyrics, progress bar) and F again goes back to the tab it came
 from. rmpc has no hidden tabs, so `~/.local/bin/rmpc-focus` hands the
 running rmpc a config whose only tab is "Player" plus the theme
 `focus.ron` (template next to `colors.ron`, so all 4 themes colour it).
-Changing theme drops rmpc back to the normal view.
+Changing theme drops rmpc back to the normal view. The player shows only 5
+lyric lines and zooms kitty's text 1.5x (`kitten @ set-font-size` over
+kitty's `listen_on` socket; a terminal can't size text per pane), both set at
+the top of `rmpc-focus`.
 
 ### Sound
 

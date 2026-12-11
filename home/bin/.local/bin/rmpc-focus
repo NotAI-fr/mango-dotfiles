@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # rmpc-focus: what F does in rmpc. Swaps rmpc between its normal screen and
-# a full-screen player (song info, big artwork, lyrics, progress bar), and
-# back to the tab you were on.
+# a full-screen player (song info, big artwork, a few big lyric lines,
+# progress bar), and back to the tab you were on.
 #
 # How it works. A running rmpc can be handed a new config and a new theme
 # (the theme file holds the screen layout as well as the colours):
@@ -20,10 +20,24 @@
 # so `theme` removes those files.
 set -euo pipefail
 
+# Player view settings:
+lyric_lines=5     # lyric lines shown: the one being sung in the middle
+font_zoom='*1.5'  # kitty's text size in the player view (kitten @ set-font-size)
+
 : "${PID:?rmpc-focus is run by rmpc itself (press F in rmpc)}"
 config="$HOME/.config/rmpc"
 run="${XDG_RUNTIME_DIR:-/tmp}"
 mark="$run/rmpc-focus-$PID"
+
+# Bigger text for the player: kitty can only size text per window, so the
+# whole rmpc window zooms in (0 = back to kitty.conf's size). Needs kitty's
+# listen_on (kitty.conf): kitten @ then talks to kitty over a socket instead of
+# the terminal rmpc is reading. Skipped outside kitty.
+kitty_font() {
+    if [[ -n ${KITTY_LISTEN_ON:-} ]] && command -v kitten >/dev/null; then
+        kitten @ set-font-size -- "$1" >/dev/null 2>&1 || true
+    fi
+}
 
 if [[ -e $mark ]]; then
     tab=$(cat "$mark")
@@ -31,6 +45,7 @@ if [[ -e $mark ]]; then
     rmpc remote set theme "$config/colors.ron"
     [[ -n $tab ]] && rmpc remote switchtab "$tab"
     rm -f "$mark"
+    kitty_font 0
     exit 0
 fi
 
@@ -45,7 +60,7 @@ tab=$(rmpc remote query activetab | sed -n 's/.*"activetab":"\([^"]*\)".*/\1/p')
 
 # config.ron with its "tabs: [ ... ]," block replaced by the Player tab.
 player="$run/rmpc-focus-config.ron"
-awk '
+awk -v lines="$lyric_lines" '
     /^    tabs: \[/ { skip = 1
         print "    tabs: ["
         print "        ("
@@ -54,7 +69,14 @@ awk '
         print "                direction: Horizontal,"
         print "                panes: ["
         print "                    (size: \"45%\", borders: \"ALL\", border_symbols: Rounded, pane: Pane(AlbumArt)),"
-        print "                    (size: \"55%\", borders: \"ALL\", border_symbols: Rounded, pane: Pane(Lyrics)),"
+        print "                    (size: \"55%\", borders: \"ALL\", border_symbols: Rounded, pane: Split("
+        print "                        direction: Vertical,"
+        print "                        panes: ["
+        print "                            (size: \"50%\", pane: Pane(Empty())),"
+        print "                            (size: \"" lines "\", pane: Pane(Lyrics)),"
+        print "                            (size: \"50%\", pane: Pane(Empty())),"
+        print "                        ],"
+        print "                    )),"
         print "                ],"
         print "            ),"
         print "        ),"
@@ -66,4 +88,5 @@ awk '
 
 rmpc remote set config "$player"
 rmpc remote set theme "$config/focus.ron"
+kitty_font "$font_zoom"
 printf '%s\n' "$tab" >"$mark"
