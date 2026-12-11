@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# rmpc-focus: what F does in rmpc. Swaps rmpc between its normal screen and
+# a full-screen player (song info, big artwork, lyrics, progress bar), and
+# back to the tab you were on.
+#
+# How it works. A running rmpc can be handed a new config and a new theme
+# (the theme file holds the screen layout as well as the colours):
+#   player view: this file's config, which is config.ron with its tabs
+#                swapped for one "Player" tab (artwork + lyrics), and the
+#                theme ~/.config/rmpc/focus.ron (no header or tab bar).
+#   normal view: ~/.config/rmpc/config.ron and ~/.config/rmpc/colors.ron.
+# So the Player tab never shows in the tab bar. focus.ron and colors.ron are
+# written by `theme` from themes/templates/.config/rmpc/, so the player
+# always has the current theme's colours.
+#
+# rmpc runs this with $PID set to its own process, so only the rmpc window
+# where F was pressed changes. While a window shows the player, the file
+# $XDG_RUNTIME_DIR/rmpc-focus-<PID> exists and holds the tab to go back to.
+# Changing theme puts rmpc back on its normal screen (it reloads its files),
+# so `theme` removes those files.
+set -euo pipefail
+
+: "${PID:?rmpc-focus is run by rmpc itself (press F in rmpc)}"
+config="$HOME/.config/rmpc"
+run="${XDG_RUNTIME_DIR:-/tmp}"
+mark="$run/rmpc-focus-$PID"
+
+if [[ -e $mark ]]; then
+    tab=$(cat "$mark")
+    rmpc remote set config "$config/config.ron"
+    rmpc remote set theme "$config/colors.ron"
+    [[ -n $tab ]] && rmpc remote switchtab "$tab"
+    rm -f "$mark"
+    exit 0
+fi
+
+# Remember the tab, e.g. {"activetab":"Queue"} -> Queue.
+tab=$(rmpc remote query activetab | sed -n 's/.*"activetab":"\([^"]*\)".*/\1/p')
+
+# config.ron with its "tabs: [ ... ]," block replaced by the Player tab.
+player="$run/rmpc-focus-config.ron"
+awk '
+    /^    tabs: \[/ { skip = 1
+        print "    tabs: ["
+        print "        ("
+        print "            name: \"Player\","
+        print "            pane: Split("
+        print "                direction: Horizontal,"
+        print "                panes: ["
+        print "                    (size: \"45%\", borders: \"ALL\", border_symbols: Rounded, pane: Pane(AlbumArt)),"
+        print "                    (size: \"55%\", borders: \"ALL\", border_symbols: Rounded, pane: Pane(Lyrics)),"
+        print "                ],"
+        print "            ),"
+        print "        ),"
+        print "    ],"
+        next }
+    skip && /^    \],/ { skip = 0; next }
+    !skip
+' "$config/config.ron" >"$player"
+
+rmpc remote set config "$player"
+rmpc remote set theme "$config/focus.ron"
+printf '%s\n' "$tab" >"$mark"

@@ -306,6 +306,13 @@ Luciole (file manager and the portal's file chooser), Helium, Proton Pass,
 Vesktop, Fragments, budslink (Sony WF-C510 earbuds; `budslink-git`), the
 Claude app, power-profiles-daemon, umu-launcher, gamemode, MangoHud.
 
+**rmpc player view (F):** F swaps rmpc to a full-screen player (song info,
+artwork, lyrics, progress bar) and F again goes back to the tab it came
+from. rmpc has no hidden tabs, so `~/.local/bin/rmpc-focus` hands the
+running rmpc a config whose only tab is "Player" plus the theme
+`focus.ron` (template next to `colors.ron`, so all 4 themes colour it).
+Changing theme drops rmpc back to the normal view.
+
 ### Sound
 
 PipeWire + WirePlumber on defaults. When an app opens a mic, the WF-C510
@@ -415,7 +422,8 @@ Not stowed:
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test
   failed"); the Claude app keeping
   its login after a reboot; `rf` / `sf` in a real fish; recordings through
-  the Intel encoder.
+  the Intel encoder; rmpc's F player view (tested in a real rmpc 0.12 in a
+  test terminal, not yet in his kitty with real artwork).
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:
