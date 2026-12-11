@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# games-install.sh: put `games` (a small manager for Windows games, played
+# through umu and Proton) on another Arch Linux PC, for example a friend's.
+#
+# Paste this into a terminal, as your normal user (not root):
+#
+#   bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)
+#
+# It asks for your password once (to install packages), then copies two
+# small scripts to ~/.local/bin:
+#   games      the game manager itself (type `games`)
+#   pick-file  opens your desktop's "Open file" window when games asks for a file
+# and, if you have no MangoHud settings yet, a MangoHud.conf (the in-game
+# overlay: FPS, CPU/GPU load and temperatures, Right Shift + F12 hides it).
+#
+# Run the same command again to update. Add --remove to take the two
+# scripts away again (your games, their saves and settings stay).
+#
+# Packages it installs (official Arch repos, nothing from the AUR):
+#   umu-launcher    runs Windows games through Proton without Steam
+#   fzf             the searchable list you pick from
+#   gamemode        keeps the CPU at full speed while a game runs
+#   mangohud        the in-game overlay
+#   python-gobject  lets pick-file talk to the desktop's file window
+
+set -euo pipefail
+
+src=${GAMES_SRC:-https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main}
+bin=$HOME/.local/bin
+hud=${XDG_CONFIG_HOME:-$HOME/.config}/MangoHud/MangoHud.conf
+packages=(umu-launcher fzf gamemode mangohud python-gobject)
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'games-install: %s\n' "$*" >&2; exit 1; }
+
+[[ $EUID -ne 0 ]] || die "run this as your normal user, not as root (it asks for the password itself)"
+
+if [[ ${1:-} == --remove ]]; then
+    rm -f -- "$bin/games" "$bin/pick-file"
+    say "Removed games and pick-file from $bin."
+    say "Your games are untouched: ~/Games (prefixes and saves), ~/.config/games (settings),"
+    say "and their app launcher entries (~/.local/share/applications/games-*.desktop)."
+    exit 0
+fi
+
+command -v pacman >/dev/null || die "this installer is for Arch Linux (and Arch-based systems like EndeavourOS or CachyOS). Elsewhere, install ${packages[*]} yourself and copy home/bin/.local/bin/games and pick-file from the repo."
+command -v curl >/dev/null || die "curl is missing: sudo pacman -S curl"
+
+say "1. Packages: ${packages[*]}"
+if [[ -n ${GAMES_SKIP_PACMAN:-} ]]; then
+    say "   (skipped)"
+else
+    sudo pacman -S --needed "${packages[@]}"
+fi
+
+# Download into a temporary folder first, so a broken download never
+# replaces a working copy.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fetch() {   # fetch REPO_PATH FILE
+    curl -fsSL "$src/$1" -o "$tmp/$2" || die "couldn't download $2 (no internet?)"
+    [[ -s $tmp/$2 ]] || die "the download of $2 came back empty"
+}
+
+say "2. Scripts in $bin"
+fetch home/bin/.local/bin/games games
+fetch home/bin/.local/bin/pick-file pick-file
+head -n1 "$tmp/games" | grep -q bash || die "the downloaded games doesn't look like a script"
+mkdir -p "$bin"
+install -m 755 "$tmp/games" "$bin/games"
+install -m 755 "$tmp/pick-file" "$bin/pick-file"
+say "   games and pick-file installed."
+
+say "3. MangoHud settings"
+if [[ -e $hud ]]; then
+    say "   You already have $hud; left it as it is."
+else
+    fetch home/mangohud/.config/MangoHud/MangoHud.conf MangoHud.conf
+    mkdir -p "$(dirname "$hud")"
+    install -m 644 "$tmp/MangoHud.conf" "$hud"
+    say "   Added $hud (a thin strip across the top; Right Shift + F12 hides it)."
+fi
+
+say ""
+say "Done. Start it with: games"
+if [[ :$PATH: != *":$bin:"* ]]; then
+    say ""
+    say "Your terminal doesn't look in $bin yet, so \`games\` won't be found. Fix it once:"
+    case ${SHELL##*/} in
+        fish) say "  fish_add_path ~/.local/bin" ;;
+        zsh) say "  echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc   (then open a new terminal)" ;;
+        *) say "  echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.bashrc   (then open a new terminal)" ;;
+    esac
+fi
+say ""
+say "How it works: games installs or adds a game, then it shows up in your app menu."
+say "The first game you start downloads Proton (about 1 GB), so that one takes a while."
+say "Each game lives in its own folder in ~/Games. \`games --help\` lists everything."

@@ -149,7 +149,9 @@ Right / Space and the media keys (work while locked, `bindl`).
   `--theme NAME` for another): *Try* pictures in `~/Pictures/new-walls`
   (preview in kitty, Enter shows, Del throws away), *Add* (converts to JPG,
   numbers after the highest, links, `dots save`), *Remove* (numbers close
-  up, the desktop wall is fixed). **Test walls never go under
+  up, the desktop wall is fixed), *Tidy* (offered when `walls` opens, or
+  `walls tidy`: walls deleted by hand, e.g. in Luciole, leave the repo and
+  number gaps close in every theme folder, one question, one `dots save`). **Test walls never go under
   `~/Pictures/Wallpapers`**: `dots save` adopts everything there into the
   public repo, and git keeps it forever (history had to be rewritten once).
 - **Picker** (Super+W, `rofi-wallpaper.sh`): one row of 5 wide previews,
@@ -250,6 +252,16 @@ Right / Space and the media keys (work while locked, `bindl`).
   `home/mangohud/`, pinned to the chip the game runs on).
 - **No 32-bit (multilib) drivers** (David declined, 2026-12-10). Revisit
   only if a game needs them. Lutris is not used.
+- **For friends (2026-12-10):** `extras/games-install.sh` puts the same
+  `games`, `pick-file` and (only if they have none) `MangoHud.conf` from
+  main onto another Arch PC, after `pacman -S --needed umu-launcher fzf
+  gamemode mangohud python-gobject`. One command, rerun to update:
+  `bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)`;
+  `--remove` takes the scripts away. So `games` must not depend on the
+  dots, the theme or this laptop: chips are found by `boot_vga` (main =
+  drives the screen, second = the other one), the gpu question is only
+  asked on PCs with two chips, and NVIDIA's own driver gets its offload
+  variables instead of `DRI_PRIME`.
 
 ### Graphics
 
@@ -396,7 +408,8 @@ Not stowed:
 ## 5. Open items
 
 - **Live checks David hasn't confirmed yet** (tests pass, but passing
-  tests are not proof): `walls` (menu, kitty previews, file window);
+  tests are not proof): `walls` (menu, kitty previews, file window,
+  tidy after deleting walls in Luciole);
   `games` with MangoHud and gamemode in Balatro, and whether it really
   draws on the Radeon (after the runpm=0 reboot: `gpu glxinfo -B` should
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test
@@ -408,6 +421,9 @@ Not stowed:
   libva-intel-driver`. Also the Radeon setting:
   `sudo install -Dm644 ~/mango-dotfiles/system/modprobe.d/amdgpu.conf
   /etc/modprobe.d/amdgpu.conf`, `sudo mkinitcpio -P`, reboot.
+- **Games for a friend:** the installer was tested only in a container
+  (fake pacman, files from the repo); not yet run on a real friend's PC.
+  The NVIDIA offload path is untested on real hardware.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
 - **Hardware:** a device on USB port 5 fails at boot (about 27 s delay);
