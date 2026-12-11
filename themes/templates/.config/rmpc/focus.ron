@@ -36,44 +36,33 @@
         timestamp: false,
         alignment: Center,
     ),
-    // Top: song info. Middle: the hidden "Player" tab, which holds the
-    // artwork (left) and the lyrics (right); rmpc-focus adds that tab only
-    // while this view is on. Bottom: time, progress bar and how to get back.
+    // Top: song info, no box. Middle: the hidden "Player" tab, which holds
+    // the artwork (left) and a few lyric lines (right); rmpc-focus adds that
+    // tab only while this view is on. Bottom: time and progress bar.
     layout: Split(
         direction: Vertical,
         panes: [
-            (
-                size: "6",
-                borders: "ALL",
-                border_symbols: Rounded,
-                pane: Split(
-                    direction: Vertical,
-                    panes: [
-                        (size: "1", pane: Component("title")),
-                        (size: "1", pane: Component("artist")),
-                        (size: "1", pane: Component("album")),
-                        (size: "1", pane: Component("details")),
-                    ],
-                ),
-            ),
+            (size: "1", pane: Pane(Empty())),
+            (size: "1", pane: Component("title")),
+            (size: "1", pane: Component("artist")),
+            (size: "1", pane: Component("album")),
+            (size: "1", pane: Pane(Empty())),
             (size: "100%", pane: Pane(TabContent)),
+            (size: "1", pane: Pane(Empty())),
             (
-                size: "3",
-                borders: "ALL",
-                border_symbols: Rounded,
-                border_title: [(kind: Text(" f  back "), style: (fg: "{{colors.on_surface_variant.default.hex}}"))],
-                border_title_alignment: Right,
+                size: "1",
                 pane: Split(
                     direction: Horizontal,
                     panes: [
-                        (size: "1", pane: Pane(Empty())),
-                        (size: "8", pane: Component("elapsed")),
+                        (size: "2", pane: Pane(Empty())),
+                        (size: "7", pane: Component("elapsed")),
                         (size: "100%", pane: Pane(ProgressBar)),
-                        (size: "8", pane: Component("duration")),
-                        (size: "1", pane: Pane(Empty())),
+                        (size: "7", pane: Component("duration")),
+                        (size: "2", pane: Pane(Empty())),
                     ],
                 ),
             ),
+            (size: "1", pane: Pane(Empty())),
         ],
     ),
     components: {
@@ -89,6 +78,7 @@
                     default: (kind: Text("Unknown artist"), style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"))),
             ], align: Center, scroll_speed: 1
         )),
+        // e.g. "WRLD ON DRUGS · 2018 · mp3 · 320 kbps"
         "album": Pane(Property(
             content: [
                 (kind: Property(Song(Album)), style: (fg: "{{colors.on_surface_variant.default.hex}}"),
@@ -97,30 +87,16 @@
                     (kind: Text(" · ")),
                     (kind: Property(Song(Other("date")))),
                 ]), style: (fg: "{{colors.on_surface_variant.default.hex}}")),
-            ], align: Center, scroll_speed: 1
-        )),
-        // Format details, e.g. "FLAC · 44.1 kHz · 16 bit · 900 kbps".
-        "details": Pane(Property(
-            content: [
                 (kind: Group([
+                    (kind: Text(" · ")),
                     (kind: Property(Song(FileExtension))),
-                ]), style: (fg: "{{colors.outline.default.hex}}")),
-                (kind: Group([
-                    (kind: Text(" · ")),
-                    (kind: Property(Song(SampleRate()))),
-                    (kind: Text(" Hz")),
-                ]), style: (fg: "{{colors.outline.default.hex}}")),
-                (kind: Group([
-                    (kind: Text(" · ")),
-                    (kind: Property(Song(Bits()))),
-                    (kind: Text(" bit")),
                 ]), style: (fg: "{{colors.outline.default.hex}}")),
                 (kind: Group([
                     (kind: Text(" · ")),
                     (kind: Property(Status(Bitrate))),
                     (kind: Text(" kbps")),
                 ]), style: (fg: "{{colors.outline.default.hex}}")),
-            ], align: Center
+            ], align: Center, scroll_speed: 1
         )),
         "elapsed": Pane(Property(
             content: [(kind: Property(Status(Elapsed)), style: (fg: "{{colors.on_surface_variant.default.hex}}"))],

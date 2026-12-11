@@ -22,7 +22,7 @@ set -euo pipefail
 
 # Player view settings:
 lyric_lines=5     # lyric lines shown: the one being sung in the middle
-font_zoom='*2'    # kitty's text size in the player view (kitten @ set-font-size)
+font_zoom='*1.5'  # kitty's text size in the player view (kitten @ set-font-size)
 
 : "${PID:?rmpc-focus is run by rmpc itself (press F in rmpc)}"
 config="$HOME/.config/rmpc"
@@ -72,9 +72,9 @@ awk -v lines="$lyric_lines" '
         print "                    (size: \"55%\", pane: Split("
         print "                        direction: Vertical,"
         print "                        panes: ["
-        print "                            (size: \"50%\", pane: Pane(Empty())),"
+        print "                            (size: \"45%\", pane: Pane(Empty())),"
         print "                            (size: \"" lines "\", pane: Pane(Lyrics)),"
-        print "                            (size: \"50%\", pane: Pane(Empty())),"
+        print "                            (size: \"45%\", pane: Pane(Empty())),"
         print "                        ],"
         print "                    )),"
         print "                ],"
