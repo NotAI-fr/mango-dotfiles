@@ -276,7 +276,7 @@ step "6/7 Private files, background services and your own tools"
 # is safe to run again.
 # The VPN files are set up in NetworkManager the first time you press the VPN
 # button (`vpn on`), since NetworkManager may only start after a reboot.
-secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.local/state/syncthing/config\.xml|\.config/mpdscribble/mpdscribble\.conf|\.config/ytm-player/config\.toml|\.local/share/vpn/[A-Za-z0-9-]+\.conf)$'
+secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.local/state/syncthing/config\.xml|\.config/mpdscribble/mpdscribble\.conf|\.local/share/vpn/[A-Za-z0-9-]+\.conf)$'
 if [[ -z $secrets ]]; then
     info "No --secrets file given: Syncthing starts as a new device and"
     info "mpdscribble stays off. Run again with --secrets FILE to put them back."
@@ -291,8 +291,8 @@ else
     sed 's/^/      ~\//' <<<"$listing"
     # ~/.cache/mpdscribble holds mpdscribble's offline journal (its config
     # points there; it can't write to /var/cache as you).
-    run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.cache/mpdscribble" "$HOME/.local/share/vpn" "$HOME/.config/ytm-player"
-    run chmod 700 "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.local/share/vpn" "$HOME/.config/ytm-player"
+    run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.cache/mpdscribble" "$HOME/.local/share/vpn"
+    run chmod 700 "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.local/share/vpn"
     run tar -xzf "$secrets" -C "$HOME" --skip-old-files --no-same-owner
     for path in $listing; do
         run chmod 600 "$HOME/$path"
@@ -338,8 +338,6 @@ run systemctl --user enable --now mpd.service syncthing.service ||
 
 # Your own tools, which no package provides:
 #   - juice-lyrics (and its `999` command), from your GitHub, with pipx.
-#   - ytm-player (`ytm`, the YouTube Music player) with its Last.fm extra,
-#     with pipx. Update it with `pipx upgrade ytm-player`.
 #   - mpd-discord-rpc with album art: the AUR package gives the service; the
 #     program itself is built from the same upstream release with the art
 #     patch (home/discord-rpc/.local/libexec/mpd-discord-rpc-embedded-art),
@@ -351,12 +349,6 @@ if command -v pipx >/dev/null || $dry_run; then
     else
         run pipx install "git+https://github.com/NotAI-fr/juice-lyrics.git@v2.0.0b3" ||
             warn "Could not install juice-lyrics (pipx install git+https://github.com/NotAI-fr/juice-lyrics.git)."
-    fi
-    if [[ -e $HOME/.local/share/pipx/venvs/ytm-player ]]; then
-        info "ytm-player is already installed."
-    else
-        run pipx install "ytm-player[lastfm]" ||
-            warn "Could not install ytm-player (pipx install 'ytm-player[lastfm]')."
     fi
 fi
 rpc_src="$HOME/.local/share/src/mpd-discord-rpc-embedded-art"

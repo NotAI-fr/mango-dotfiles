@@ -113,6 +113,6 @@ libsecret               # the library apps use to talk to the keyring
 power-profiles-daemon   # power profiles; Mango sets "performance" at login
 
 # For your own tools (install.sh sets them up)
-python-pipx             # installs juice-lyrics (`999`) and ytm-player (`ytm`, YouTube Music)
+python-pipx             # installs juice-lyrics (and its `999` command)
 rust                    # builds the patched mpd-discord-rpc (album art)
 cloudflared             # the art tunnel mpd-discord-rpc's supervisor starts
