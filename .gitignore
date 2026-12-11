@@ -17,6 +17,7 @@ home/luciole/.config/luciole/colors.toml
 home/hypr/.config/hypr/colors.conf
 home/wlogout/.config/wlogout/colors.css
 home/rmpc/.config/rmpc/colors.ron
+home/rmpc/.config/rmpc/focus.ron
 home/gtk/.config/gtk-3.0/gtk.css
 home/gtk/.config/gtk-4.0/gtk.css
 home/qt6ct/.config/qt6ct/colors/

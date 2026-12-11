@@ -51,6 +51,10 @@
 
             "z":       ToggleRepeat,
             "X":       ToggleRandom,
+
+            // F: full-screen player (artwork, song info, lyrics) and back.
+            // The switching is done by ~/.local/bin/rmpc-focus.
+            "f":       ExternalCommand(command: ["rmpc-focus"], description: "Player view"),
         },
 
         navigation: {

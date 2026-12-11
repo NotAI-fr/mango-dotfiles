@@ -361,6 +361,10 @@ primary=$(sed -n 's/^@define-color primary #\([0-9A-Fa-f]\{6\}\);$/\1/p' \
     "$HOME/.config/waybar/colors.css")
 color_folders "$(folder_color "${primary:-808080}")"
 
+# rmpc reloads colors.ron by itself, which also takes it off the F player
+# screen, so forget which windows were on it (see rmpc-focus).
+rm -f "${XDG_RUNTIME_DIR:-/tmp}"/rmpc-focus-*
+
 # Not reloaded on purpose:
 #   rmpc watches its own files (enable_config_hot_reload: true in its config).
 #   Luciole is expected to watch its colors.toml (to confirm live).

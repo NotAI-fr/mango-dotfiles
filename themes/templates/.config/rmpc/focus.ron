@@ -1,0 +1,134 @@
+#![enable(implicit_some)]
+#![enable(unwrap_newtypes)]
+#![enable(unwrap_variant_newtypes)]
+// rmpc focus view: the full-screen player that F switches to (see
+// ~/.local/bin/rmpc-focus). Same colours as colors.ron, but no header, tab
+// bar or queue: only song info, artwork, lyrics and the progress bar.
+// Written by the `theme` script from themes/templates/.config/rmpc/focus.ron
+// in the repo; edit that.
+(
+    default_album_art_path: None,
+    background_color: None,
+    text_color: None,
+    header_background_color: None,
+    modal_background_color: None,
+    modal_backdrop: false,
+    // The lyric line being sung right now.
+    highlighted_item_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
+    current_item_style: (fg: "{{colors.on_primary_container.default.hex}}", bg: "{{colors.primary_container.default.hex}}", modifiers: "Bold"),
+    borders_style: (fg: "{{colors.outline.default.hex}}"),
+    highlight_border_style: (fg: "{{colors.primary.default.hex}}"),
+    level_styles: (
+        info: (fg: "{{colors.on_surface_variant.default.hex}}"),
+        warn: (fg: "{{colors.yellow.default.hex}}"),
+        error: (fg: "{{colors.error.default.hex}}"),
+        debug: (fg: "{{colors.green.default.hex}}"),
+        trace: (fg: "{{colors.magenta.default.hex}}"),
+    ),
+    progress_bar: (
+        symbols: ["█", "█", "█", " ", "█"],
+        track_style: None,
+        elapsed_style: (fg: "{{colors.primary.default.hex}}"),
+        thumb_style: (fg: "{{colors.primary.default.hex}}"),
+        use_track_when_empty: true,
+    ),
+    lyrics: (
+        timestamp: false,
+        alignment: Center,
+    ),
+    // Top: song info. Middle: the hidden "Player" tab, which holds the
+    // artwork (left) and the lyrics (right); rmpc-focus adds that tab only
+    // while this view is on. Bottom: time, progress bar and how to get back.
+    layout: Split(
+        direction: Vertical,
+        panes: [
+            (
+                size: "6",
+                borders: "ALL",
+                border_symbols: Rounded,
+                pane: Split(
+                    direction: Vertical,
+                    panes: [
+                        (size: "1", pane: Component("title")),
+                        (size: "1", pane: Component("artist")),
+                        (size: "1", pane: Component("album")),
+                        (size: "1", pane: Component("details")),
+                    ],
+                ),
+            ),
+            (size: "100%", pane: Pane(TabContent)),
+            (
+                size: "3",
+                borders: "ALL",
+                border_symbols: Rounded,
+                border_title: [(kind: Text(" f  back "), style: (fg: "{{colors.on_surface_variant.default.hex}}"))],
+                border_title_alignment: Right,
+                pane: Split(
+                    direction: Horizontal,
+                    panes: [
+                        (size: "1", pane: Pane(Empty())),
+                        (size: "8", pane: Component("elapsed")),
+                        (size: "100%", pane: Pane(ProgressBar)),
+                        (size: "8", pane: Component("duration")),
+                        (size: "1", pane: Pane(Empty())),
+                    ],
+                ),
+            ),
+        ],
+    ),
+    components: {
+        "title": Pane(Property(
+            content: [
+                (kind: Property(Song(Title)), style: (modifiers: "Bold"),
+                    default: (kind: Property(Song(Filename)), style: (modifiers: "Bold"))),
+            ], align: Center, scroll_speed: 1
+        )),
+        "artist": Pane(Property(
+            content: [
+                (kind: Property(Song(Artist)), style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
+                    default: (kind: Text("Unknown artist"), style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"))),
+            ], align: Center, scroll_speed: 1
+        )),
+        "album": Pane(Property(
+            content: [
+                (kind: Property(Song(Album)), style: (fg: "{{colors.on_surface_variant.default.hex}}"),
+                    default: (kind: Text("Unknown album"), style: (fg: "{{colors.on_surface_variant.default.hex}}"))),
+                (kind: Group([
+                    (kind: Text(" · ")),
+                    (kind: Property(Song(Other("date")))),
+                ]), style: (fg: "{{colors.on_surface_variant.default.hex}}")),
+            ], align: Center, scroll_speed: 1
+        )),
+        // Format details, e.g. "FLAC · 44.1 kHz · 16 bit · 900 kbps".
+        "details": Pane(Property(
+            content: [
+                (kind: Group([
+                    (kind: Property(Song(FileExtension))),
+                ]), style: (fg: "{{colors.outline.default.hex}}")),
+                (kind: Group([
+                    (kind: Text(" · ")),
+                    (kind: Property(Song(SampleRate()))),
+                    (kind: Text(" Hz")),
+                ]), style: (fg: "{{colors.outline.default.hex}}")),
+                (kind: Group([
+                    (kind: Text(" · ")),
+                    (kind: Property(Song(Bits()))),
+                    (kind: Text(" bit")),
+                ]), style: (fg: "{{colors.outline.default.hex}}")),
+                (kind: Group([
+                    (kind: Text(" · ")),
+                    (kind: Property(Status(Bitrate))),
+                    (kind: Text(" kbps")),
+                ]), style: (fg: "{{colors.outline.default.hex}}")),
+            ], align: Center
+        )),
+        "elapsed": Pane(Property(
+            content: [(kind: Property(Status(Elapsed)), style: (fg: "{{colors.on_surface_variant.default.hex}}"))],
+            align: Left,
+        )),
+        "duration": Pane(Property(
+            content: [(kind: Property(Status(Duration)), style: (fg: "{{colors.on_surface_variant.default.hex}}"))],
+            align: Right,
+        )),
+    },
+)
