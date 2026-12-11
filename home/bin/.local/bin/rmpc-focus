@@ -34,6 +34,12 @@ if [[ -e $mark ]]; then
     exit 0
 fi
 
+# focus.ron only exists once `theme` has run since this view was added.
+if [[ ! -e $config/focus.ron ]]; then
+    rmpc remote status --level warn "No player view yet: pick your theme again (Super+T) once"
+    exit 0
+fi
+
 # Remember the tab, e.g. {"activetab":"Queue"} -> Queue.
 tab=$(rmpc remote query activetab | sed -n 's/.*"activetab":"\([^"]*\)".*/\1/p')
 

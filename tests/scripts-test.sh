@@ -1098,6 +1098,11 @@ EOF
 chmod +x "$rf/bin/rmpc"
 focus() { PID=$1 HOME="$rf/home" XDG_RUNTIME_DIR="$rf/run" RF_LOG="$rf/log" PATH="$rf/bin:$PATH" "$repo/home/bin/.local/bin/rmpc-focus"; }
 focus 111
+check "rmpc-focus: says so when theme has not made focus.ron yet" grep -q "rmpc remote status --level warn" "$rf/log"
+check "rmpc-focus: changes nothing without focus.ron" not test -e "$rf/run/rmpc-focus-111"
+touch "$rf/home/.config/rmpc/focus.ron"
+: >"$rf/log"
+focus 111
 check "rmpc-focus: first F loads the player config" grep -qx "rmpc remote set config $rf/run/rmpc-focus-config.ron PID=111" "$rf/log"
 check "rmpc-focus: first F loads the player theme" grep -qx "rmpc remote set theme $rf/home/.config/rmpc/focus.ron PID=111" "$rf/log"
 player="$rf/run/rmpc-focus-config.ron"
