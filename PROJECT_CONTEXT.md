@@ -151,7 +151,14 @@ Right / Space and the media keys (work while locked, `bindl`).
   numbers after the highest, links, `dots save`), *Remove* (numbers close
   up, the desktop wall is fixed), *Tidy* (offered when `walls` opens, or
   `walls tidy`: walls deleted by hand, e.g. in Luciole, leave the repo and
-  number gaps close in every theme folder, one question, one `dots save`). **Test walls never go under
+  number gaps close in every theme folder, one question, one `dots save`),
+  *Shrink* (`walls shrink [-n]`, every theme folder: a wall over 2560x1440
+  is made just big enough to cover a 1440p screen, `-resize 2560x1440^>`,
+  quality 90, no crop, never enlarged; skipped if under 10% smaller; lists
+  before/after sizes, one question, one `dots save`). *Add* applies the
+  same 1440p cap, so walls stay small. Why: 4K-9K walls made swaybg,
+  matugen and the picker slow; on 2026-12-12 a test run on the repo shrank
+  53 walls, 128 MB to 54 MB, in 12 s on the cloud machine. **Test walls never go under
   `~/Pictures/Wallpapers`**: `dots save` adopts everything there into the
   public repo, and git keeps it forever (history had to be rewritten once).
 - **Picker** (Super+W, `rofi-wallpaper.sh`): one row of 5 wide previews,
@@ -426,7 +433,7 @@ Not stowed:
 
 - **Live checks David hasn't confirmed yet** (tests pass, but passing
   tests are not proof): `walls` (menu, kitty previews, file window,
-  tidy after deleting walls in Luciole);
+  tidy after deleting walls in Luciole, `walls shrink` on his PC);
   `games` with MangoHud and gamemode in Balatro, and whether it really
   draws on the Radeon (after the runpm=0 reboot: `gpu glxinfo -B` should
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test
