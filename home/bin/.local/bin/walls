@@ -6,6 +6,8 @@
 #   walls add [FILE…]  add the walls waiting in ~/Pictures/new-walls (or the
 #                      FILEs given) as the next numbers, then save to GitHub
 #   walls remove       pick walls to delete, close up the numbers, save
+#   walls shrink [-n]  make walls bigger than 1440p smaller, in every theme
+#                      folder (-n: only show what it would do), then save
 #   walls tidy         after deleting walls yourself (in Luciole, say): take
 #                      them out of the repo too and close the number gaps,
 #                      in every theme folder, then save. `walls` and `walls
@@ -21,8 +23,9 @@
 #
 # Try: Enter shows the highlighted wall on the desktop, Delete throws it away
 #      (it was only a test file), Esc leaves. The right side shows it.
-# Add: each picture becomes a JPG (ImageMagick, quality 92; a JPG is kept as
-#      it is) named after the highest number, so after 23.jpg comes 24.jpg.
+# Add: each picture becomes a JPG (ImageMagick, quality 90; a JPG no bigger
+#      than 1440p is kept as it is) named after the highest number, so after
+#      23.jpg comes 24.jpg. Bigger pictures are made 1440p on the way in.
 #      Walls from new-walls are moved; a picture picked in the file window
 #      is copied, so the original stays where it was.
 # Remove: Tab picks several. The picked walls are deleted and the ones after
@@ -31,7 +34,13 @@
 # Tidy: delete walls any way you like; next time `walls` opens it lists what
 #      it will fix (deleted walls, numbers moving down, the desktop wall if
 #      it was one of them), asks once and saves once.
-# Add, Remove and Tidy ask once, then run `dots save`, which uploads it.
+# Shrink: a wall bigger than 1440p is made just big enough to cover a
+#      2560x1440 screen (never cropped, never made bigger; the shape stays,
+#      so a wide wall stays wide and swaybg fills the screen with it as
+#      before). Smaller walls load and give their colours much faster. It
+#      lists every wall with its size before and after, then asks; a wall
+#      that would not get much smaller is left alone.
+# Add, Remove, Shrink and Tidy ask once, then run `dots save`, which uploads it.
 #
 # Nothing runs in the background: it only does something when you run it.
 
@@ -72,7 +81,7 @@ while (($#)); do
     case $1 in
         --theme) theme=${2:-}; shift 2 || fail "--theme needs a name" ;;
         --theme=*) theme=${1#--theme=}; shift ;;
-        -h | --help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h | --help) sed -n '2,45p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) args+=("$1"); shift ;;
     esac
 done
@@ -111,6 +120,27 @@ relink() {
     stow --no-folding -d "$repo/home" -t "$HOME" --restow wallpapers ||
         fail "stow could not link the walls; they are in $stored"
     rm -f "$thumbs/Pictures%Wallpapers%$theme%"* 2>/dev/null
+}
+# Walls never need to be bigger than this: 1440p, in case of a 1440p screen.
+max=2560x1440
+quality=90
+# too_big FILE: wider than 2560 and taller than 1440, so it could be made
+# smaller and still cover a 1440p screen.
+too_big() {
+    local w h
+    read -r w h < <(magick identify -ping -format '%w %h\n' "$1[0]" 2>/dev/null)
+    ((${w:-0} > ${max%x*} && ${h:-0} > ${max#*x}))
+}
+# to_jpg FILE OUT: FILE as a JPG no bigger than 1440p. "^>" shrinks it until
+# one side fits and never enlarges; jpeg:size lets a huge JPG load at half
+# or quarter size, which is much faster on a slow PC. [0]: first GIF frame.
+to_jpg() {
+    magick -define jpeg:size="$max" "$1[0]" -auto-orient -resize "$max^>" -strip \
+        -quality "$quality" "jpg:$2"
+}
+size_of() {   # FILE: "2560x1440, 0.8 MB"
+    magick identify -ping -format '%wx%h' "$1[0]" 2>/dev/null
+    awk -v b="$(stat -c %s -- "$1")" 'BEGIN { printf ", %.1f MB", b / 1048576 }'
 }
 save() {
     say ""
@@ -157,7 +187,7 @@ add_walls() {
     n=$last
     for f in "$@"; do
         n=$((n + 1))
-        case ${f,,} in *.jpg | *.jpeg) how="kept as it is" ;; *) how="made into a JPG" ;; esac
+        case ${f,,} in *.jpg | *.jpeg) how="kept as it is, or made 1440p if bigger" ;; *) how="made into a JPG" ;; esac
         printf '   %s  ->  %s.jpg  (%s)\n' "${f##*/}" "$n" "$how"
     done
     if [[ $mode == move ]]; then say "They leave ~/Pictures/new-walls."; else say "The originals stay where they are."; fi
@@ -174,9 +204,8 @@ add_walls() {
             failed=$((failed + 1)); continue
         fi
         case ${f,,} in
-            *.jpg | *.jpeg) cp -- "$f" "$stored/.$n.part" ;;
-            # [0]: only the first frame of a GIF.
-            *) magick "${f}[0]" -auto-orient -quality 92 "jpg:$stored/.$n.part" ;;
+            *.jpg | *.jpeg) if too_big "$f"; then to_jpg "$f" "$stored/.$n.part"; else cp -- "$f" "$stored/.$n.part"; fi ;;
+            *) to_jpg "$f" "$stored/.$n.part" ;;
         esac
         # Written under a hidden name first, renamed once it is complete.
         if [[ -s $stored/.$n.part ]] && mv -n -- "$stored/.$n.part" "$out"; then
@@ -236,6 +265,60 @@ cmd_add_picked() {
     fi
     [[ -n $f ]] || return 0
     cmd_add "$f"
+}
+
+# --- Shrink -------------------------------------------------------------------
+
+parts=()
+cmd_shrink() {
+    local dry=${1:-} f part before after b a done_=0 saved_b=0
+    [[ -z $dry || $dry == -n ]] || fail "walls shrink takes only -n"
+    command -v magick >/dev/null || fail "ImageMagick is missing. Install it with  s imagemagick"
+    parts=()
+    trap 'rm -f -- "${parts[@]}"; exit 130' INT TERM
+    say "Looking for walls bigger than 1440p in every theme (big ones take a few seconds each) …"
+    for f in "$package/Pictures/Wallpapers"/*/*; do
+        case ${f,,} in *.jpg | *.jpeg) ;; *) continue ;; esac
+        [[ -f $f ]] && too_big "$f" || continue
+        part="${f%/*}/.${f##*/}.part"
+        parts+=("$part")
+        before=$(size_of "$f")
+        if ! to_jpg "$f" "$part" || [[ ! -s $part ]]; then
+            say "   ${f#"$package/Pictures/Wallpapers/"}: could not be shrunk, left as it is."
+            rm -f -- "$part"; continue
+        fi
+        b=$(stat -c %s -- "$f"); a=$(stat -c %s -- "$part")
+        if ((a * 10 > b * 9)); then   # under 10% smaller: not worth it
+            say "   ${f#"$package/Pictures/Wallpapers/"}: $before, already small enough."
+            rm -f -- "$part"; continue
+        fi
+        after=$(size_of "$part")
+        printf '   %s: %s  ->  %s\n' "${f#"$package/Pictures/Wallpapers/"}" "$before" "$after"
+        done_=$((done_ + 1)); saved_b=$((saved_b + b - a))
+    done
+    if ((done_ == 0)); then
+        say "No wall is bigger than 1440p. Nothing to do."
+        trap - INT TERM; return 0
+    fi
+    say ""
+    awk -v n="$done_" -v b="$saved_b" 'BEGIN { printf "%d wall(s) can shrink, saving %.0f MB.\n", n, b / 1048576 }'
+    if [[ $dry == -n ]]; then
+        rm -f -- "${parts[@]}"; trap - INT TERM
+        say "Dry run (-n): nothing was changed."
+        return 0
+    fi
+    if ! ask "Replace them with the smaller ones and save to GitHub?"; then
+        rm -f -- "${parts[@]}"; trap - INT TERM
+        say "Nothing was changed."
+        return 1
+    fi
+    for part in "${parts[@]}"; do
+        [[ -f $part ]] || continue
+        f="${part%/*}/${part##*/.}"; f=${f%.part}
+        mv -f -- "$part" "$f" && touch -- "$f"   # newer than its old preview
+    done
+    trap - INT TERM
+    save "Walls: $done_ shrunk to 1440p"
 }
 
 # --- Remove and tidy ----------------------------------------------------------
@@ -436,6 +519,7 @@ menu() {
         rows+=$'\n'"add"$'\t'"Add the new walls      they become $theme walls $next, $((next + 1)) …"
         rows+=$'\n'"pick"$'\t'"Add a picture …        choose one in the file window"
         rows+=$'\n'"remove"$'\t'"Remove walls           from the $(walls_in_repo | wc -l) $theme walls"
+        rows+=$'\n'"shrink"$'\t'"Shrink big walls       make walls over 1440p smaller, every theme"
         pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
             --header $'Walls ('"$theme"$')\nEnter: pick   Esc: leave') || return 0
         case ${pick%%$'\t'*} in
@@ -443,6 +527,7 @@ menu() {
             add) cmd_add ;;
             pick) cmd_add_picked ;;
             remove) cmd_remove ;;
+            shrink) cmd_shrink ;;
         esac
         say ""
     done
@@ -454,5 +539,6 @@ case ${1:-} in
     add) shift; cmd_add "$@" ;;
     remove | rm) cmd_remove ;;
     tidy) tidy ;;
+    shrink) shift; cmd_shrink "$@" ;;
     *) fail "unknown command $1 (try walls --help)" ;;
 esac

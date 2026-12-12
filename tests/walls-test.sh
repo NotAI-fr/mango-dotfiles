@@ -8,7 +8,9 @@
 # - fzf picks every line matching the next answer in $FAKE_FZF ("KEY|PATTERN";
 #   ESC means Esc). It saves the list it was shown.
 # - stow links every file of the package into the home, like stow does.
-# - magick copies the picture (fails for pictures named bad.*).
+# - magick copies the picture (fails for pictures named bad.*); with -resize
+#   it writes "small 000…" (106 bytes) instead. `magick identify` reads the size from a file
+#   whose first word is WxH (else 1920x1080), and logs as "identify".
 # - dots, wallpaper and pick-file write down how they were called.
 # Passing here does NOT prove the previews draw in kitty or that the real
 # fzf, stow and dots behave the same on David's PC.
@@ -53,11 +55,17 @@ while (($#)); do case $1 in -d) d=$2; shift 2 ;; -t) t=$2; shift 2 ;; --*) shift
     mkdir -p "$t/$(dirname "$f")"; ln -sfn "$d/$p/$f" "$t/$f"
 done'
 fake "$fakes/magick" '
+if [[ $1 == identify ]]; then
+    echo "identify $*" >>"$FAKE_LOG"
+    f=${!#}; read -r size _ <"${f%\[0\]}"
+    [[ $size =~ ^([0-9]+)x([0-9]+)$ ]] || size=1920x1080
+    [[ " $* " == *" %wx%h "* ]] && printf %s "$size" || echo "${size/x/ }"; exit 0
+fi
 echo "magick $*" >>"$FAKE_LOG"
-src=${1%\[0\]}
+for a in "$@"; do [[ $a == *"[0]" ]] && src=${a%\[0\]}; done
 [[ ${src##*/} == bad.* ]] && exit 1
 dest=${!#}
-cp "$src" "${dest#jpg:}"'
+if [[ " $* " == *" -resize "* && $(head -c 9 "$src") =~ ^[0-9]+x ]]; then echo "small $(printf "%0100d" 0)" >"${dest#jpg:}"; else cp "$src" "${dest#jpg:}"; fi'
 
 # A fresh home and repo for each scenario: material-you walls 1-5 ("w1"…),
 # each a link into the repo, like stow leaves them.
@@ -254,15 +262,15 @@ new_home
 for f in a-sky.png b-sea.JPG "c city.webp" d-notes.txt; do echo "$f" >"$home/Pictures/new-walls/$f"; done
 run n add
 check "add: numbers after the highest wall" said "a-sky.png  ->  6.jpg  (made into a JPG)"
-check "add: a JPG is kept as it is" said "b-sea.JPG  ->  7.jpg  (kept as it is)"
+check "add: a JPG is kept as it is" said "b-sea.JPG  ->  7.jpg  (kept as it is"
 check "add: skips files that are not pictures" said "Skipping d-notes.txt"
 check "add: answering no converts nothing" not logged "magick"
 check "add: answering no keeps the originals" test -f "$home/Pictures/new-walls/a-sky.png"
 run y add
-check "add: converts at quality 92" logged "magick $home/Pictures/new-walls/a-sky.png[0] -auto-orient -quality 92"
+check "add: converts at quality 90, never over 1440p" logged "magick -define jpeg:size=2560x1440 $home/Pictures/new-walls/a-sky.png[0] -auto-orient -resize 2560x1440^> -strip -quality 90"
 check "add: PNG becomes 6.jpg in the repo" is "$stored/6.jpg" a-sky.png
 check "add: JPG copied unchanged to 7.jpg" is "$stored/7.jpg" b-sea.JPG
-check "add: JPG is not re-encoded" not logged "b-sea.JPG"
+check "add: JPG is not re-encoded" not logged "magick -define jpeg:size=2560x1440 $home/Pictures/new-walls/b-sea.JPG"
 check "add: a name with a space works" is "$stored/8.jpg" "c city.webp"
 check "add: linked into ~ straight away" is "$folder/8.jpg" "c city.webp"
 check "add: originals leave new-walls" not test -e "$home/Pictures/new-walls/b-sea.JPG"
@@ -292,11 +300,59 @@ new_home
 echo picked >"$home/pic.webp"
 answers '|^pick' 'ESC'
 FAKE_PICK="$home/pic.webp" run y
-check "menu: offers try, add, pick and remove" test "$(cut -f1 "$work/fzf.list1" | tr '\n' ' ')" = "try add pick remove "
+check "menu: offers try, add, pick and remove" test "$(cut -f1 "$work/fzf.list1" | tr '\n' ' ')" = "try add pick remove shrink "
 check "menu: shows the next number" grep -q "material-you walls 6, 7" "$work/fzf.list1"
 check "menu: the file window is asked" logged "pick-file --title Pick a wall to add to material-you"
 check "menu: the picked picture is added" is "$stored/6.jpg" picked
 check "menu: comes back after a job" test -f "$work/fzf.list2"
+
+# --- Shrink ------------------------------------------------------------------------
+
+big="4000x3000 $(printf '%0200d' 0)"   # a big wall: its size, then bytes
+small="small $(printf '%0100d' 0)"     # what the fake makes of it
+new_home
+echo "$big" >"$stored/2.jpg"
+echo "3000x1300 $(printf '%0200d' 0)" >"$stored/3.jpg"   # wide but under 1440 tall
+echo "$big" >"$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/1.jpg"
+run "" shrink -n
+check "shrink -n: lists a big wall in this theme" said "material-you/2.jpg: 4000x3000"
+check "shrink -n: and in other themes" said "gruvbox/1.jpg: 4000x3000"
+check "shrink -n: leaves small walls out" not said "material-you/1.jpg"
+check "shrink -n: never shrinks below 1440 tall" not said "material-you/3.jpg"
+check "shrink -n: counts them" said "2 wall(s) can shrink"
+check "shrink -n: changes nothing" is "$stored/2.jpg" "$big"
+check "shrink -n: leaves no half-written files" test -z "$(find "$repo/home/wallpapers" -name '.*')"
+check "shrink -n: does not save" not logged "dots"
+run n shrink
+check "shrink: answering no changes nothing" is "$stored/2.jpg" "$big"
+check "shrink: answering no leaves no files" test -z "$(find "$repo/home/wallpapers" -name '.*')"
+check "shrink: answering no does not save" not logged "dots"
+run y shrink
+check "shrink: replaces the big wall, same name" is "$stored/2.jpg" "$small"
+check "shrink: in every theme" is "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/1.jpg" "$small"
+check "shrink: small walls untouched" is "$stored/1.jpg" w1
+check "shrink: the link still works" is "$folder/2.jpg" "$small"
+check "shrink: covers 1440p, never enlarges" logged "-resize 2560x1440^>"
+check "shrink: saves once" logged "dots save Walls: 2 shrunk to 1440p"
+check "shrink: no half-written files" test -z "$(find "$repo/home/wallpapers" -name '.*')"
+
+new_home
+echo "$big" >"$home/Pictures/new-walls/huge.jpg"
+run y add
+check "add: a JPG over 1440p is made 1440p" is "$stored/6.jpg" "$small"
+
+new_home
+echo "4000x3000 x" >"$stored/2.jpg"   # tiny already: shrinking would not help
+run y shrink
+check "shrink: a wall that would not get smaller is left" is "$stored/2.jpg" "4000x3000 x"
+check "shrink: says so" said "already small enough"
+check "shrink: nothing to do, nothing saved" not logged "dots"
+
+new_home
+answers '|Shrink' 'ESC'
+run "" 
+check "menu: offers Shrink" grep -q "Shrink big walls" "$work/fzf.list1"
+check "menu: Shrink runs" said "No wall is bigger than 1440p"
 
 # --- Try ---------------------------------------------------------------------------
 
