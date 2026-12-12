@@ -203,7 +203,10 @@ Right / Space and the media keys (work while locked, `bindl`).
 - **VPN:** one tile opening a rofi server menu (last server on top,
   Disconnect while connected). Proton's WireGuard files, saved by
   `vpn add` in `~/.local/share/vpn/`, become NetworkManager connections
-  that never auto-connect. No Proton app.
+  that never auto-connect. No Proton app. Each connect sets DNS priority
+  -50, so only Proton's DNS is used (2026-12-12 checks found the router
+  listed as backup DNS, leaking lookups to the UK ISP). All NL servers
+  geolocate to NL; an "India" result is a site's out-of-date IP database.
 - **Mic off:** `mic-mute` mutes every PipeWire input (not monitors); a
   `pactl subscribe` guard, running only while on, mutes mics that appear
   later. Survives reboots (`~/.local/state/mic-mute`).

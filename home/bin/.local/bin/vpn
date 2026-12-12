@@ -131,6 +131,11 @@ on() {
         [[ $current == "$name" ]] && { say "Already connected to $name"; return; }
         nmcli connection down "$current" >/dev/null 2>&1 || true
     done
+    # Use only Proton's DNS while connected. Without this your router stays
+    # on the DNS list as a backup, and lookups can slip past the tunnel to
+    # your internet provider (a "DNS leak"): sites then see a UK resolver.
+    nmcli connection modify "$name" ipv4.dns-priority -50 ipv6.dns-priority -50 \
+        >/dev/null 2>&1 || true
     if nmcli connection up "$name" >/dev/null 2>&1; then
         mkdir -p "${last_file%/*}"
         echo "$name" >"$last_file"

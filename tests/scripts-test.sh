@@ -899,6 +899,7 @@ check "vpn: adding the same server twice refused" grep -q "already set up" "$vp/
 vpn toggle true >/dev/null
 check "vpn: first connect picks the Netherlands" test "$(cat "$vp/nm/active")" = NL-FREE-12
 check "vpn: SwayNC sees true" test "$(vpn swaync)" = true
+check "vpn: only Proton DNS while connected (no leak to the router)" vlog "nmcli connection modify NL-FREE-12 ipv4.dns-priority -50 ipv6.dns-priority -50"
 vpn toggle false >/dev/null
 check "vpn: SwayNC false disconnects" test "$(vpn swaync)" = false
 echo "󰖂  CH-FREE-3" >"$vp/nm/answer"
