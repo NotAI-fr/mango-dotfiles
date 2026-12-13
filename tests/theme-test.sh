@@ -117,6 +117,26 @@ check "vesktop GIF hover tint not cleared" grep -q '#gif-picker-tab-panel \[clas
 check "luciole is not light glass (0.95)" grep -qx 'background_opacity = 0.95' "$repo/home/luciole/.config/luciole/config.toml"
 check "qt6ct line does not have 21 colours" same "$(grep '^active_colors=' "$home/.config/qt6ct/colors/theme.conf" | tr ',' '\n' | grep -c '#ff[0-9A-F]\{6\}')" 21
 
+# 4a. Obsidian: the snippet goes into every vault in Obsidian's list (and the
+#     Flatpak's), written in place, and a vault that no longer exists is skipped.
+home="$work/home-obsidian"
+mkdir -p "$home/.config/obsidian" "$home/Notes" "$home/School vault" \
+    "$home/.var/app/md.obsidian.Obsidian/config/obsidian" "$home/FlatNotes"
+printf '{"vaults":{"a1":{"path":"%s","ts":1,"open":true},"b2":{"path":"%s","ts":2},"c3":{"path":"%s","ts":3}}}' \
+    "$home/Notes" "$home/School vault" "$home/Gone" >"$home/.config/obsidian/obsidian.json"
+printf '{\n  "vaults": {\n    "d4": {\n      "path": "%s"\n    }\n  }\n}\n' "$home/FlatNotes" \
+    >"$home/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json"
+check "theme failed with Obsidian vaults" run_theme "$theme" "$home" "" monochrome >/dev/null
+for vault in Notes "School vault" FlatNotes; do
+    check "obsidian snippet missing in $vault" cmp -s "$home/.config/obsidian/mango.css" "$home/$vault/.obsidian/snippets/mango.css"
+done
+check "obsidian: a missing vault was created" not test -e "$home/Gone"
+check "obsidian text colour is not the palette's" grep -qx '  --text-normal: #D4D4D4;' "$home/Notes/.obsidian/snippets/mango.css"
+inode=$(stat -c %i "$home/Notes/.obsidian/snippets/mango.css")
+check "theme failed the second time" run_theme "$theme" "$home" "" gruvbox >/dev/null
+check "obsidian snippet not rewritten in place (Obsidian would miss it)" same "$(stat -c %i "$home/Notes/.obsidian/snippets/mango.css")" "$inode"
+check "obsidian snippet did not follow the theme change" grep -qx '  --text-normal: #EBDBB2;' "$home/Notes/.obsidian/snippets/mango.css"
+
 # 4b. qimgv (image viewer) takes the Qt colours qt6ct gets from the theme,
 # and pictures open in it. Whether it looks right is only visible live.
 check "qimgv does not use the system (qt6ct) colours" \

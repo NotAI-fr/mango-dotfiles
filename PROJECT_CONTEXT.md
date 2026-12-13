@@ -130,8 +130,8 @@ Right / Space and the media keys (work while locked, `bindl`).
 - **Folder icons** take the accent colour: `theme` keeps a small
   `~/.local/share/icons/Papirus-Dark` folder of links to the nearest
   Papirus colour. No password, no `papirus-folders`.
-- **Reloads:** Mango, Waybar, SwayNC, kitty and cava reload at once; rmpc
-  and Luciole update by themselves; rofi, wlogout and hyprlock on next open;
+- **Reloads:** Mango, Waybar, SwayNC, kitty and cava reload at once; rmpc,
+  Luciole and Obsidian update by themselves; rofi, wlogout and hyprlock on next open;
   GTK/Qt apps and Kate when restarted (on purpose, nothing flashes).
   Browsers and Electron apps only follow dark mode.
 
@@ -321,8 +321,16 @@ rmpc + mpd,
 mpdscribble (Last.fm), cava, mpv (ModernZ), Syncthing, qimgv (image viewer
 and quick editor: X crop, R resize, F2 rename; follows qt6ct colours),
 Luciole (file manager and the portal's file chooser), Helium, Proton Pass,
-Vesktop, Fragments, budslink (Sony WF-C510 earbuds; `budslink-git`), the
+Vesktop, Fragments, Obsidian (study notes), budslink (Sony WF-C510 earbuds; `budslink-git`), the
 Claude app, power-profiles-daemon, umu-launcher, gamemode, MangoHud.
+
+**Obsidian:** `theme` fills `themes/templates/.config/obsidian/mango.css`
+and copies it into every vault listed in Obsidian's `obsidian.json` (normal
+or Flatpak) as `<vault>/.obsidian/snippets/mango.css`, written in place so
+Obsidian re-applies it with no restart. Switch it on once per vault
+(Settings > Appearance > CSS snippets; base colour scheme Dark). Built for
+reading: Kate's text/background pair, muted text never below the second
+text colour, highlights a solid accent box, Obsidian's own fonts.
 
 **rmpc player view (F):** F swaps rmpc to a full-screen player (song info,
 artwork, lyrics, progress bar) and F again goes back to the tab it came
@@ -453,8 +461,10 @@ Not stowed:
   visible on hover in Vesktop's GIF picker (selector not checked against
   the live Discord page); kitty at 95% opacity over busy walls; ox's
   note colours in all 4 themes (readability step 2 of 4; step 1, bars and
-  selection, confirmed good by David 2026-12-13; next: Obsidian snippet,
-  brighter Monochrome accent).
+  selection, confirmed good by David 2026-12-13); the Obsidian snippet
+  (step 3: copied into his vaults, switched on once per vault, live
+  recolour without a restart per Obsidian's docs, none of it seen in a real
+  Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:
