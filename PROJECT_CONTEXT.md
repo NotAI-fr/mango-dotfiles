@@ -313,7 +313,10 @@ Right / Space and the media keys (work while locked, `bindl`).
 
 kitty + fish (starship, zoxide; kitty background 95% solid since text
 was hard to read over busy walls at 85%; Ctrl+Shift+A then M/L/1/D
-changes it per window), fastfetch, btop, ox, Kate, rmpc + mpd,
+changes it per window), fastfetch, btop, ox (uses kitty's 16 colours by
+name; status bar and tabs are light text on a dark strip and selections
+dark text on the accent, since light-on-accent measured 1.3-2.4:1), Kate,
+rmpc + mpd,
 mpdscribble (Last.fm), cava, mpv (ModernZ), Syncthing, qimgv (image viewer
 and quick editor: X crop, R resize, F2 rename; follows qt6ct colours),
 Luciole (file manager and the portal's file chooser), Helium, Proton Pass,
@@ -447,7 +450,10 @@ Not stowed:
   the Intel encoder; rmpc's F player view (tested in a real rmpc 0.12 in a
   test terminal, not yet in his kitty with real artwork); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
-  the live Discord page); kitty at 95% opacity over busy walls.
+  the live Discord page); kitty at 95% opacity over busy walls; ox's
+  status bar, tabs and selection colours in all 4 themes (readability
+  step 1 of 4; next: ox note colours, Obsidian snippet, brighter
+  Monochrome accent).
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:
