@@ -244,6 +244,7 @@ Right / Space and the media keys (work while locked, `bindl`).
 | Radeon | `gpu PROGRAM` runs it with `DRI_PRIME=1` |
 | File chooser for scripts | `pick-file`: the XDG portal's "Open file" window (Luciole) |
 | Discord music status | mpd-discord-rpc (patched for album art) + `mpd-discord-art` (status, logs, restart, tunnel url) |
+| Flashcards | `study` (fzf menus): lives in David's **private** repo NotAI-fr/Study (`~/Study`, with his notes and decks), not here; it finds its decks next to itself and syncs itself. The dotfiles only list its packages (python, fzf, obsidian, xdg-utils) and `install.sh` clones the repo (needs `gh auth login`) and links `~/.local/bin/study` |
 
 ### Games
 
@@ -525,3 +526,11 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
     the config explains the 0%.
   Tests: games 120 pass (unchanged). Not checked live: workspace switching
   in Ultrakill's fullscreen after a Mango reload, the MHz reading.
+- **2026-12-13 (`study` set up by the dotfiles):** David's flashcard app
+  `study` was a hand-made link to `~/Study/study.py`. It stays in its own
+  private repo (where its notes and decks are, which this public repo must
+  not hold, and where the study chat keeps working on it); install.sh now
+  clones that repo and makes the link, and pacman.txt lists what it needs.
+  Tests: install 116 pass, dots 80 pass; `install.sh --dry-run` on archtop
+  sees the repo and link already there. Not checked: a real fresh install
+  (the clone needs the GitHub sign-in first).
