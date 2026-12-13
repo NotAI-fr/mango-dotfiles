@@ -75,6 +75,11 @@ fake makepkg "$log_line"'; cp "'"$stash"'/paru" "'"$fakes"'/paru"'
 fake pipx "$log_line"
 fake cargo "$log_line"
 fake kwriteconfig6 "$log_line"
+# GitHub: signed in only when FAKE_GH_AUTH=yes; a clone makes a fake Study repo.
+fake gh '[[ $1 == auth ]] && { [[ ${FAKE_GH_AUTH:-} == yes ]]; exit; }
+'"$log_line"'
+[[ $1 == repo && $2 == clone ]] && mkdir -p "$4/.git" && touch "$4/study.py"
+exit 0'
 # The Radeon setting: copying into /etc and rebuilding the boot image are only
 # logged; `install` into the home folder (mpd-discord-rpc) is real.
 fake mkinitcpio "$log_line"
@@ -192,6 +197,9 @@ check "juice-lyrics not installed with pipx" logged "pipx install git+https://gi
 check "mpd-discord-rpc source not fetched at the release" logged "git clone --depth 1 --branch v1.11.0 https://github.com/JakeStanger/mpd-discord-rpc.git"
 check "a failed RPC build was not reported" said "Could not build the patched mpd-discord-rpc"
 check "mpd-discord-rpc turned on without its program" not logged "mpd-discord-rpc.service"
+check "study cloned without a GitHub sign-in" not logged "gh repo clone"
+check "missing sign-in for study not explained" said "study is not set up"
+check "study linked without its repo" not test -L "$home/.local/bin/study"
 check "no-secrets run didn't explain the skip" said "No --secrets file given"
 check "shell not changed to /usr/bin/fish" logged "chsh -s /usr/bin/fish"
 check "the install changed files in the repo" test "$(git -C "$repo" status --porcelain --ignored)" = "$repo_before"
@@ -323,6 +331,17 @@ new_home secrets-missing
 installer --secrets "$work/nope.tar.gz"
 check "missing secrets file not refused" test $? -ne 0
 check "missing secrets file still ran things" test ! -s "$FAKE_LOG"
+
+# study: signed in to GitHub, the Study repo is cloned and linked; a re-run
+# leaves both alone.
+new_home study
+FAKE_GH_AUTH=yes installer
+check "Study repo not cloned" logged "gh repo clone NotAI-fr/Study $home/Study"
+check "study not linked to ~/Study/study.py" test "$(readlink "$home/.local/bin/study")" = "$home/Study/study.py"
+: >"$FAKE_LOG"
+FAKE_GH_AUTH=yes installer
+check "re-run cloned the Study repo again" not logged "gh repo clone"
+check "re-run didn't say study is linked" said "study command is already linked"
 
 echo "$passes passed, $failures failed"
 ((failures == 0))

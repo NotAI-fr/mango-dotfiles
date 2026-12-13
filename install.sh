@@ -24,8 +24,8 @@
 #   5. Colours (`theme`), and the GTK theme, icons, cursor and font.
 #   6. Your saved private files (only with --secrets), the background
 #      services (network, Bluetooth, power profiles, sound, mpd, Syncthing,
-#      mpdscribble), the Radeon kept powered on, and your own tools: juice-lyrics and the Discord music
-#      status with album art.
+#      mpdscribble), the Radeon kept powered on, and your own tools: juice-lyrics, the Discord music
+#      status with album art, and `study` (from your private Study repo).
 #   7. fish as your shell, and ly as the login screen (tty1 still works too).
 
 set -euo pipefail
@@ -373,6 +373,26 @@ fi
 if [[ -x $HOME/.local/bin/mpd-discord-rpc ]] || $dry_run; then
     run systemctl --user enable --now mpd-discord-rpc.service ||
         warn "Could not turn on mpd-discord-rpc."
+fi
+
+# study, your flashcard app. It lives in your private Study repo (~/Study),
+# next to the cards and notes it reads, and keeps itself in sync with GitHub.
+# Here it is only downloaded (that needs `gh auth login` first) and linked as
+# the `study` command. Its menus need fzf; Ctrl-O in its notes opens Obsidian.
+study_dir="$HOME/Study"
+if [[ -d $study_dir/.git ]]; then
+    info "Your Study repo is already in ~/Study."
+elif gh auth status >/dev/null 2>&1 || $dry_run; then
+    run gh repo clone NotAI-fr/Study "$study_dir" ||
+        warn "Could not download your Study repo (gh repo clone NotAI-fr/Study ~/Study)."
+else
+    warn "study is not set up: sign in with \`gh auth login\`, then run install.sh again."
+fi
+if [[ $(readlink "$HOME/.local/bin/study" 2>/dev/null) == "$study_dir/study.py" ]]; then
+    info "The study command is already linked."
+elif [[ -f $study_dir/study.py ]] || $dry_run; then
+    run mkdir -p "$HOME/.local/bin"
+    run ln -sfn "$study_dir/study.py" "$HOME/.local/bin/study"
 fi
 
 # mpdscribble sends what you play to Last.fm. It needs the login from the
