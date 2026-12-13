@@ -468,15 +468,17 @@ colors.editor_fg = white
 colors.line_number_fg = grey
 colors.line_number_bg = transparent
 
-colors.status_bg = darkblue
+-- Bars and selections: dark strip with light text, or the accent with dark
+-- text, never light text on the light accent (that measured 1.3-2.4:1).
+colors.status_bg = black
 colors.status_fg = white
 
 colors.highlight = cyan
 
 colors.tab_inactive_bg = transparent
 colors.tab_inactive_fg = white
-colors.tab_active_bg = darkblue
-colors.tab_active_fg = white
+colors.tab_active_bg = black
+colors.tab_active_fg = blue
 
 colors.split_bg = transparent
 colors.split_fg = darkblue
@@ -488,13 +490,13 @@ colors.warning_fg = yellow
 colors.error_bg = transparent
 colors.error_fg = red
 
-colors.selection_bg = darkgrey
-colors.selection_fg = cyan
+colors.selection_bg = blue
+colors.selection_fg = black
 
 colors.file_tree_bg = transparent
 colors.file_tree_fg = white
-colors.file_tree_selection_bg = darkgrey
-colors.file_tree_selection_fg = cyan
+colors.file_tree_selection_bg = blue
+colors.file_tree_selection_fg = black
 
 colors.file_tree_red = red
 colors.file_tree_orange = darkyellow
