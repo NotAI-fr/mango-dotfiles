@@ -311,7 +311,9 @@ Right / Space and the media keys (work while locked, `bindl`).
 
 ### Apps
 
-kitty + fish (starship, zoxide), fastfetch, btop, ox, Kate, rmpc + mpd,
+kitty + fish (starship, zoxide; kitty background 95% solid since text
+was hard to read over busy walls at 85%; Ctrl+Shift+A then M/L/1/D
+changes it per window), fastfetch, btop, ox, Kate, rmpc + mpd,
 mpdscribble (Last.fm), cava, mpv (ModernZ), Syncthing, qimgv (image viewer
 and quick editor: X crop, R resize, F2 rename; follows qt6ct colours),
 Luciole (file manager and the portal's file chooser), Helium, Proton Pass,
@@ -445,7 +447,7 @@ Not stowed:
   the Intel encoder; rmpc's F player view (tested in a real rmpc 0.12 in a
   test terminal, not yet in his kitty with real artwork); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
-  the live Discord page).
+  the live Discord page); kitty at 95% opacity over busy walls.
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:
