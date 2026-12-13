@@ -320,6 +320,21 @@ color_folders() {
     rm -f "$HOME/.cache/icon-cache.kcache"
 }
 
+# Obsidian keeps snippets inside each vault, not in one place, so copy the
+# filled snippet into every vault in Obsidian's own list of vaults (the
+# Flatpak keeps that list elsewhere). It is written in place, so Obsidian
+# sees the change and re-applies the snippet without a restart.
+obsidian_snippet="$HOME/.config/obsidian/mango.css"
+for list in "$HOME/.config/obsidian/obsidian.json" \
+    "$HOME/.var/app/md.obsidian.Obsidian/config/obsidian/obsidian.json"; do
+    [[ -f $list ]] || continue
+    while IFS= read -r vault; do
+        [[ -d $vault ]] || continue
+        mkdir -p "$vault/.obsidian/snippets"
+        cat "$obsidian_snippet" >"$vault/.obsidian/snippets/mango.css"
+    done < <(grep -o '"path" *: *"[^"]*"' "$list" | sed 's/.*: *"\(.*\)"$/\1/')
+done
+
 # Step 4: remember the theme and wallpaper, show the wallpaper, reload what is running.
 echo "$name" >"$current_file"
 if [[ -n $wallpaper && $wallpaper != "$(cat "$wallpaper_file" 2>/dev/null)" ]]; then

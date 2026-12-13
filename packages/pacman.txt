@@ -101,6 +101,7 @@ btop
 kate
 syncthing
 fragments
+obsidian                # notes for studying; `theme` colours it (snippet "mango")
 
 # Logins that survive a reboot: the keyring keeps apps' saved login keys.
 # ly unlocks it with your password when you log in (its PAM file already
