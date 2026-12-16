@@ -1,20 +1,31 @@
 #!/usr/bin/env bash
-# Screenshot of a dragged area (Super+S, and the SwayNC panel button).
-# slurp lets you drag the area, grim takes the picture. It is saved to
-# ~/Pictures/Screenshots AND put on the clipboard, so you can paste it at once.
+# Screenshot of a dragged area.
+#   screenshot        copy to the clipboard only (Super+S)
+#   screenshot save   copy AND save to ~/Pictures/Screenshots
+#                     (Super+Shift+S, and the SwayNC panel button)
+# slurp lets you drag the area, grim takes the picture.
 # Escape while dragging takes nothing.
 
 set -uo pipefail
 
-folder="$HOME/Pictures/Screenshots"
-file="$folder/shot_$(date +%Y-%m-%d_%H%M%S).png"
-
 area=$(slurp) || exit 0
 [[ -n $area ]] || exit 0
 
-mkdir -p "$folder"
-if grim -g "$area" - | tee "$file" | wl-copy --type image/png; then
-    notify-send "Screenshot" "󰄀 Copied and saved to Pictures/Screenshots"
+if [[ ${1:-} == save ]]; then
+    folder="$HOME/Pictures/Screenshots"
+    file="$folder/shot_$(date +%Y-%m-%d_%H%M%S).png"
+    mkdir -p "$folder"
+    grim -g "$area" - | tee "$file" | wl-copy --type image/png
+    status=$?
+    ok="󰄀 Copied and saved to Pictures/Screenshots"
+else
+    grim -g "$area" - | wl-copy --type image/png
+    status=$?
+    ok="󰄀 Copied"
+fi
+
+if [[ $status -eq 0 ]]; then
+    notify-send "Screenshot" "$ok"
 else
     notify-send "Screenshot" "Could not take the screenshot"
     exit 1

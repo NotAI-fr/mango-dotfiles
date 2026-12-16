@@ -95,8 +95,8 @@ These are agreed. Don't reopen them without new evidence.
 
 Space launcher, Q kitty, E Luciole, R Helium, C close, F fullscreen,
 Shift+F floating, arrows focus, Shift+arrows move, minus hide/restore
-(scratchpad), N SwayNC panel, L lock, Esc wlogout, S area screenshot (saved
-to `~/Pictures/Screenshots` and copied), P record (press again to stop), V
+(scratchpad), N SwayNC panel, L lock, Esc wlogout, S area screenshot (copied
+only), Shift+S area screenshot (copied and saved to `~/Pictures/Screenshots`), P record (press again to stop), V
 clipboard, B Bluetooth, X calculator (rofi-calc), T theme menu, W wallpaper
 picker, Shift+T bar menu, Shift+W Wi-Fi menu, Shift+N night light, Shift+C
 caffeine, Shift+R reload Mango, Waybar and SwayNC. Media: Super+Alt+Left /
