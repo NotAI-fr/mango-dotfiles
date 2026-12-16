@@ -101,7 +101,8 @@ The reasoning behind most of this is in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md)
 | `Super+X` | calculator |
 | `Super+B` | Bluetooth |
 | `Super+Shift+W` | Wi-Fi |
-| `Super+S` | screenshot an area |
+| `Super+S` | screenshot an area (copy) |
+| `Super+Shift+S` | screenshot an area (copy and save) |
 | `Super+P` | start / stop recording |
 | `Super+Shift+N` | night light |
 | `Super+Shift+C` | caffeine (no auto-lock) |

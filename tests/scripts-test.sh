@@ -181,14 +181,16 @@ ANSWERS=("")
 run "$rofi_dir/rofi-record.sh"
 check "recorder: Escape records nothing" not grep -q "^wf-recorder" "$log"
 
-# 4. Screenshot: one key, drag an area, saved AND copied.
+# 4. Screenshot: drag an area. Plain = copy only; "save" = copy AND save.
 ANSWERS=()
 run "$cli_dir/screenshot"
 check "screenshot: drags an area" logged "slurp"
 check "screenshot: takes the area" logged "grim -g 10,20 300x200 -"
-check "screenshot: saves the file" eval "ls \"\$home\"/Pictures/Screenshots/shot_*.png >/dev/null"
-check "screenshot: also copies a PNG" logged "wl-copy --type image/png"
-check "screenshot: save folder made" test -d "$home/Pictures/Screenshots"
+check "screenshot: copies a PNG" logged "wl-copy --type image/png"
+check "screenshot: plain key saves nothing" not eval "ls \"\$home\"/Pictures/Screenshots/shot_*.png >/dev/null 2>&1"
+run "$cli_dir/screenshot" save
+check "screenshot save: saves the file" eval "ls \"\$home\"/Pictures/Screenshots/shot_*.png >/dev/null"
+check "screenshot save: also copies a PNG" logged "wl-copy --type image/png"
 FAIL="slurp" run "$cli_dir/screenshot"
 check "screenshot: Escape takes nothing" not logged "grim"
 

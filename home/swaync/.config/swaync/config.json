@@ -73,7 +73,7 @@
         },
         {
           "label": "󰄀  Screenshot",
-          "command": "swaync-client --close-panel >/dev/null; $HOME/.config/mango/cli/screenshot"
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.config/mango/cli/screenshot save"
         },
         {
           "label": "󰍭  Mic off",
