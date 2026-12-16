@@ -57,13 +57,13 @@ These are agreed. Don't reopen them without new evidence.
     changes there, or results GitHub doesn't have yet, it leaves Study
     alone and says so (the `study` app syncs itself when opened and quit).
     It never commits, merges, pushes or edits files in Study, and it reports
-    (never fixes) a broken or missing `~/.local/bin/study` link.
+    (never fixes) a missing `~/Study/study.py`.
   - `dots doctor`: a read-only check-up in one go: every repo file linked
     into `~` (missing, real file in the way, link elsewhere, whole package
     unlinked, dead links), every name in `pacman.txt`/`aur.txt` installed
     (`pacman -T`, so "provides" count), the active theme valid and every
     template's colour file in `~` present and filled (no `{{`), and
-    `~/.local/bin/study` linked to `~/Study/study.py`. Each problem gets a
+    `~/Study` cloned with its `study.py`. Each problem gets a
     `fix:` line; it exits 1 if anything is wrong and never changes a file
     (it only reads `~/Study`, never runs git there).
   No background service: it only acts when run.
@@ -257,7 +257,7 @@ Right / Space and the media keys (work while locked, `bindl`).
 | Radeon | `gpu PROGRAM` runs it with `DRI_PRIME=1` |
 | File chooser for scripts | `pick-file`: the XDG portal's "Open file" window (Luciole) |
 | Discord music status | mpd-discord-rpc (patched for album art) + `mpd-discord-art` (status, logs, restart, tunnel url) |
-| Flashcards | `study` (fzf menus): lives in David's **private** repo NotAI-fr/Study (`~/Study`, with his notes and decks), not here; it finds its decks next to itself and syncs itself. The dotfiles only list its packages (python, fzf, obsidian, xdg-utils) and `install.sh` clones the repo (needs `gh auth login`) and links `~/.local/bin/study` |
+| Flashcards | `study` (fzf menus): lives in David's **private** repo NotAI-fr/Study (`~/Study`, with his notes and decks), not here; it finds its decks next to itself and syncs itself. The dotfiles only list its packages (python, fzf, obsidian, xdg-utils) and `install.sh` clones the repo (needs `gh auth login`). The `study` command is a two-line script in `home/bin` (`exec python3 ~/Study/study.py`), stowed like any dotfile; nothing links straight to `study.py` |
 
 ### Games
 
@@ -565,3 +565,12 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
   notes resolves, it has no symlinks, and `study.py` is executable in git,
   so a pull keeps the link working. Tests: dots 107 pass (27 new, fake
   Study repo and fake GitHub). Not checked live on archtop.
+- **2026-12-16 (`study` is the repo's script, not a link):** the first
+  live `dots doctor` on archtop flagged `~/.local/bin/study` pointing into
+  the repo. On 2026-12-14 the hand-made link had become a two-line script
+  (`exec python3 ~/Study/study.py`) and `dots save` adopted it, so stow now
+  links it. That works, and it is simpler than a direct link (needs no run
+  permission, no special case), so it is now the only way: install.sh no
+  longer makes its own link (that would fight stow), and doctor and pull
+  check `~/Study/study.py` instead. Tests: dots-doctor 24, dots 104,
+  install 115 (as a normal user) pass.

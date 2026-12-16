@@ -267,7 +267,6 @@ git -C "$work/study-src" push -q "$work/study.git" main
 git clone -q "$work/study.git" "$home/Study"
 git -C "$work/study-src" remote add origin "$work/study.git"
 git -C "$work/study-src" fetch -q origin && git -C "$work/study-src" branch -q -u origin/main
-ln -s "$home/Study/study.py" "$home/.local/bin/study"
 study_elsewhere() {   # study_elsewhere MESSAGE: a change made on another device
     echo "$1" >>"$work/study-src/reviews.log"
     git -C "$work/study-src" -c user.name=t -c user.email=t@t commit -qam "$1"
@@ -277,7 +276,7 @@ check "dotfiles not clean before the Study tests" test -z "$(git -C "$repo" stat
 
 out=$(dots pull)
 check "Study up to date not said: $out" grep -q "Study: already up to date" <<<"$out"
-check "a good study link was complained about: $out" not grep -q "study\` command" <<<"$out"
+check "a good Study was complained about: $out" not grep -q "study.py is gone" <<<"$out"
 
 study_elsewhere "Review: 3 cards"
 out=$(dots pull)
@@ -337,18 +336,12 @@ check "refused dotfiles pull did not fail" test "$code" -ne 0
 check "Study not updated after a refused dotfiles pull: $out" grep -q "Study: brought in" <<<"$out"
 git -C "$repo" checkout -q -- .
 
-# Broken and missing `study` links are reported, never changed.
+# study.py gone: reported (the `study` command runs it), nothing changed.
 mv "$home/Study/study.py" "$home/Study/moved.py"
 out=$(dots pull)
-check "a dead study link not reported: $out" grep -q "points at a file that is gone" <<<"$out"
-check "the dead study link was changed" eval "[[ -L '$home/.local/bin/study' && \$(readlink '$home/.local/bin/study') == '$home/Study/study.py' ]]"
+check "a missing study.py not reported: $out" grep -q "study.py is gone" <<<"$out"
+check "dots put study.py back itself" test ! -e "$home/Study/study.py"
 mv "$home/Study/moved.py" "$home/Study/study.py"
-rm "$home/.local/bin/study"
-out=$(dots pull)
-check "a missing study command not reported: $out" grep -q "command is missing" <<<"$out"
-check "dots made the study link itself" test ! -e "$home/.local/bin/study"
-ln -s "$home/Study/study.py" "$home/.local/bin/study"
-check "the study link counts as unsaved dotfiles work" eval 'dots status | grep -q "nothing"'
 
 # No ~/Study at all: nothing about Study is said.
 mv "$home/Study" "$work/Study-away"

@@ -199,7 +199,6 @@ check "a failed RPC build was not reported" said "Could not build the patched mp
 check "mpd-discord-rpc turned on without its program" not logged "mpd-discord-rpc.service"
 check "study cloned without a GitHub sign-in" not logged "gh repo clone"
 check "missing sign-in for study not explained" said "study is not set up"
-check "study linked without its repo" not test -L "$home/.local/bin/study"
 check "no-secrets run didn't explain the skip" said "No --secrets file given"
 check "shell not changed to /usr/bin/fish" logged "chsh -s /usr/bin/fish"
 check "the install changed files in the repo" test "$(git -C "$repo" status --porcelain --ignored)" = "$repo_before"
@@ -332,16 +331,15 @@ installer --secrets "$work/nope.tar.gz"
 check "missing secrets file not refused" test $? -ne 0
 check "missing secrets file still ran things" test ! -s "$FAKE_LOG"
 
-# study: signed in to GitHub, the Study repo is cloned and linked; a re-run
-# leaves both alone.
+# study: signed in to GitHub, the Study repo is cloned; a re-run leaves it
+# alone. The `study` command is the repo's own script, linked by stow.
 new_home study
 FAKE_GH_AUTH=yes installer
 check "Study repo not cloned" logged "gh repo clone NotAI-fr/Study $home/Study"
-check "study not linked to ~/Study/study.py" test "$(readlink "$home/.local/bin/study")" = "$home/Study/study.py"
+check "install.sh made its own study link (it would fight stow's)" not logged "ln -sfn"
 : >"$FAKE_LOG"
 FAKE_GH_AUTH=yes installer
 check "re-run cloned the Study repo again" not logged "gh repo clone"
-check "re-run didn't say study is linked" said "study command is already linked"
 
 echo "$passes passed, $failures failed"
 ((failures == 0))
