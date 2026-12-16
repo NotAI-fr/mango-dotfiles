@@ -8,6 +8,8 @@
 #   dots undo --all     put every changed file back (asks first)
 #   dots pull           bring in changes made elsewhere (on GitHub, another PC)
 #                       and link any new files; `dots sync` does the same
+#   dots doctor         check links, apps, theme colours and `study`; it only
+#                       looks and says how to fix each problem, never fixes
 #
 # Why it is needed: your configs are links into ~/mango-dotfiles, so editing
 # ~/.config/kitty/kitty.conf edits the repo straight away. Git remembers every
@@ -434,11 +436,123 @@ cmd_undo() {
     say "Reload to see it: Super+Shift+R (apps you have open may need restarting)."
 }
 
+# doctor: a read-only check-up. Each problem gets one line saying what is
+# wrong and one saying how to fix it. Nothing is changed.
+cmd_doctor() {
+    local problems=0 file pkg rel target real_packages missing current name study
+    local -A linked=() unlinked=()
+    problem() { say "  ✗ $1"; say "      fix: $2"; problems=$((problems + 1)); }
+    real_packages=$(cd "$packages" && pwd -P)
+
+    say "Links (your configs in ~ pointing into the repo):"
+    while IFS= read -r file; do
+        pkg=${file%%/*}
+        rel=${file#*/}
+        target=$HOME/$rel
+        # Anything there means the package is set up here, even if wrongly.
+        [[ -e $target || -L $target ]] && linked[$pkg]=1
+        if [[ -L $target && $(readlink -f "$target") == "$real_packages/$file" ]]; then
+            :
+        elif [[ -L $target ]]; then
+            problem "~/$rel is a link to somewhere else ($(readlink "$target"))" \
+                "rm ~/$rel && stow --no-folding -d $packages -t ~ --restow $pkg"
+        elif [[ -e $target ]]; then
+            problem "~/$rel is a real file, not a link, so the repo no longer sees its changes" \
+                "keep this copy: \`dots save\`; keep the repo's: rm ~/$rel && stow --no-folding -d $packages -t ~ --restow $pkg"
+        else
+            unlinked[$pkg]+="$rel"$'\n'
+        fi
+    done < <(find "$packages" -mindepth 2 -type f -printf '%P\n' | sort)
+    for pkg in $(printf '%s\n' "${!unlinked[@]}" | sort); do
+        if [[ -z ${linked[$pkg]:-} ]]; then
+            problem "$pkg is not linked at all" "stow --no-folding -d $packages -t ~ --restow $pkg"
+            continue
+        fi
+        while IFS= read -r rel; do
+            [[ -n $rel ]] || continue
+            problem "~/$rel is missing (deleted, or new and not linked yet)" \
+                "link it: stow --no-folding -d $packages -t ~ --restow $pkg (or \`dots save\` if you deleted it on purpose)"
+        done <<<"${unlinked[$pkg]}"
+    done
+    while IFS= read -r rel; do
+        [[ -n $rel ]] && problem "~/$rel points at a file that is gone from the repo" "\`dots save\` removes it (or rm ~/$rel)"
+    done < <(dead_links)
+    ((problems == 0)) && say "  ✓ all linked"
+
+    local before=$problems
+    say ""
+    say "Apps in packages/pacman.txt and aur.txt:"
+    if command -v pacman >/dev/null; then
+        # pacman -T prints every name that nothing installed provides.
+        missing=$(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/pacman.txt" "$repo/packages/aur.txt" |
+            xargs -r pacman -T 2>/dev/null)
+        if [[ -n $missing ]]; then
+            missing=$(paste -sd' ' <<<"$missing")
+            problem "not installed: $missing" "paru -S --needed $missing"
+        fi
+    else
+        problem "pacman was not found, so the apps could not be checked" "run this on the Arch PC"
+    fi
+    ((problems == before)) && say "  ✓ all installed"
+
+    before=$problems
+    say ""
+    say "Theme colours:"
+    current=$([[ -x $here/theme ]] && "$here/theme" --current 2>/dev/null)
+    if [[ -z $current ]]; then
+        problem "no theme is set (~/.config/current-theme is missing)" "theme monochrome (or catppuccin, gruvbox, material-you)"
+    elif ! "$here/theme" --list 2>/dev/null | grep -qxF -- "$current"; then
+        problem "the theme in ~/.config/current-theme, '$current', does not exist" "theme monochrome (or catppuccin, gruvbox, material-you)"
+    else
+        while IFS= read -r rel; do
+            if [[ ! -f $HOME/$rel ]]; then
+                problem "~/$rel (a colour file) is missing" "theme $current"
+            elif grep -q '{{' "$HOME/$rel"; then
+                problem "~/$rel still has unfilled {{...}} colours" "theme $current"
+            fi
+        done < <(find "$templates" -type f -printf '%P\n' | sort)
+    fi
+    ((problems == before)) && say "  ✓ $current, every colour file filled"
+
+    before=$problems
+    say ""
+    say "study:"
+    study=$HOME/Study
+    if [[ ! -d $study/.git ]]; then
+        problem "~/Study is not there (or is not a git repo)" "gh repo clone NotAI-fr/Study ~/Study"
+    elif [[ ! -f $study/study.py ]]; then
+        problem "~/Study/study.py is missing" "cd ~/Study && git status (it may have been moved or renamed)"
+    else
+        name=$(readlink "$HOME/.local/bin/study" 2>/dev/null)
+        if [[ $name != "$study/study.py" ]]; then
+            if [[ -L $HOME/.local/bin/study ]]; then
+                problem "~/.local/bin/study points at $name, not ~/Study/study.py" "ln -sfn ~/Study/study.py ~/.local/bin/study"
+            elif [[ -e $HOME/.local/bin/study ]]; then
+                problem "~/.local/bin/study is a real file, not a link to ~/Study/study.py" "rm ~/.local/bin/study && ln -s ~/Study/study.py ~/.local/bin/study"
+            else
+                problem "the study command is missing" "ln -s ~/Study/study.py ~/.local/bin/study"
+            fi
+        elif [[ ! -x $study/study.py ]]; then
+            problem "~/Study/study.py can't be run (not executable)" "chmod +x ~/Study/study.py"
+        fi
+    fi
+    ((problems == before)) && say "  ✓ linked to ~/Study/study.py"
+
+    say ""
+    if ((problems == 0)); then
+        say "All good."
+    else
+        say "$problems problem(s) found. Nothing was changed."
+        return 1
+    fi
+}
+
 case ${1:-status} in
     status) cmd_status ;;
     save) shift; cmd_save "$*" ;;
     undo) shift; cmd_undo "${1:-}" ;;
     pull | sync) cmd_pull ;;
-    -h | --help | help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
-    *) fail "unknown command '$1' (try: dots status, dots save, dots undo, dots pull)" ;;
+    doctor) cmd_doctor ;;
+    -h | --help | help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) fail "unknown command '$1' (try: dots status, dots save, dots undo, dots pull, dots doctor)" ;;
 esac

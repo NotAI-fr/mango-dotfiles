@@ -53,6 +53,14 @@ These are agreed. Don't reopen them without new evidence.
     links to deleted files, re-runs `theme` or reloads the desktop if those
     files changed, and prints a `paru -S` line for new package names. It
     never installs packages itself.
+  - `dots doctor`: a read-only check-up in one go: every repo file linked
+    into `~` (missing, real file in the way, link elsewhere, whole package
+    unlinked, dead links), every name in `pacman.txt`/`aur.txt` installed
+    (`pacman -T`, so "provides" count), the active theme valid and every
+    template's colour file in `~` present and filled (no `{{`), and
+    `~/.local/bin/study` linked to `~/Study/study.py`. Each problem gets a
+    `fix:` line; it exits 1 if anything is wrong and never changes a file
+    (it only reads `~/Study`, never runs git there).
   No background service: it only acts when run.
 - **One bash install script**, `install.sh`. It installs
   `packages/pacman.txt` and `packages/aur.txt` (unknown names are listed at
@@ -417,7 +425,7 @@ Not stowed:
   `themes/templates/` (one colour template per app, path = output path),
   `themes/matugen/config.toml` (Matugen's fixed settings).
 - `install.sh`, `packages/pacman.txt`, `packages/aur.txt`.
-- `tests/`: `dots-test.sh`, `install-test.sh`, `theme-test.sh`,
+- `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`.
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
   throwaway home folder.
@@ -457,7 +465,8 @@ Not stowed:
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test
   failed"); the Claude app keeping
   its login after a reboot; `rf` / `sf` in a real fish; recordings through
-  the Intel encoder; rmpc's F player view (tested in a real rmpc 0.12 in a
+  the Intel encoder; `dots doctor` on his real home folder (it may list
+  things the tests didn't foresee); rmpc's F player view (tested in a real rmpc 0.12 in a
   test terminal, not yet in his kitty with real artwork); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
   the live Discord page); kitty at 95% opacity over busy walls; ox's
@@ -534,3 +543,8 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
   Tests: install 116 pass, dots 80 pass; `install.sh --dry-run` on archtop
   sees the repo and link already there. Not checked: a real fresh install
   (the clone needs the GitHub sign-in first).
+- **2026-12-16 (`dots doctor`):** one read-only command to check the whole
+  setup when something feels off, instead of guessing. Kept inside `dots`
+  (no new script, no timer). Tests: dots-doctor 22 pass (fake pacman and
+  theme, real stow, checks nothing is changed), dots 81 pass, shellcheck
+  clean. Not run on archtop yet.
