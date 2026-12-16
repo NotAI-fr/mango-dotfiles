@@ -250,6 +250,112 @@ out=$(echo y | dots save)
 check "offline save did not explain: $out" grep -q "uploading failed" <<<"$out"
 check "offline save did not commit" test -z "$(git -C "$repo" status --porcelain)"
 
+# 8. Study (~/Study, its own repo): pull brings it forward only as a plain
+# step forward, never changes its files or history otherwise, and checks the
+# `study` link. A fake Study repo and a fake "GitHub" for it.
+git -C "$repo" remote set-url origin "$work/github.git"
+git -C "$repo" push -q origin main 2>/dev/null
+sgit() { git -C "$home/Study" "$@"; }
+git init -q --bare -b main "$work/study.git"
+git init -q -b main "$work/study-src"
+printf '#!/usr/bin/env python3\nprint("study")\n' >"$work/study-src/study.py"
+chmod +x "$work/study-src/study.py"
+echo "# log" >"$work/study-src/reviews.log"
+git -C "$work/study-src" -c user.name=t -c user.email=t@t add -A
+git -C "$work/study-src" -c user.name=t -c user.email=t@t commit -q -m "Study start"
+git -C "$work/study-src" push -q "$work/study.git" main
+git clone -q "$work/study.git" "$home/Study"
+git -C "$work/study-src" remote add origin "$work/study.git"
+git -C "$work/study-src" fetch -q origin && git -C "$work/study-src" branch -q -u origin/main
+ln -s "$home/Study/study.py" "$home/.local/bin/study"
+study_elsewhere() {   # study_elsewhere MESSAGE: a change made on another device
+    echo "$1" >>"$work/study-src/reviews.log"
+    git -C "$work/study-src" -c user.name=t -c user.email=t@t commit -qam "$1"
+    git -C "$work/study-src" push -q origin main
+}
+check "dotfiles not clean before the Study tests" test -z "$(git -C "$repo" status --porcelain)"
+
+out=$(dots pull)
+check "Study up to date not said: $out" grep -q "Study: already up to date" <<<"$out"
+check "a good study link was complained about: $out" not grep -q "study\` command" <<<"$out"
+
+study_elsewhere "Review: 3 cards"
+out=$(dots pull)
+check "Study change not brought in: $out" grep -q "Study: brought in 1 new change" <<<"$out"
+check "Study commit not listed: $out" grep -q "Review: 3 cards" <<<"$out"
+check "Study not at GitHub's version" test "$(sgit rev-parse HEAD)" = "$(git -C "$work/study.git" rev-parse main)"
+
+# Unsaved study work: left alone, file untouched.
+study_elsewhere "Review: 4 cards"
+echo "my answer" >>"$home/Study/reviews.log"
+head_before=$(sgit rev-parse HEAD)
+out=$(dots pull)
+check "Study with unsaved work not skipped: $out" grep -q "Study: left alone, it has changes" <<<"$out"
+check "Study moved over unsaved work" test "$(sgit rev-parse HEAD)" = "$head_before"
+check "Study unsaved work was changed" eval "tail -n1 '$home/Study/reviews.log' | grep -qx 'my answer'"
+check "Study stash or commit made" test -z "$(sgit stash list)"
+sgit checkout -q -- reviews.log
+
+# A new untracked note counts as unsaved too.
+echo "note" >"$home/Study/new-note.md"
+out=$(dots pull)
+check "Study with a new note not skipped: $out" grep -q "Study: left alone, it has changes" <<<"$out"
+check "the new note was touched" test -f "$home/Study/new-note.md"
+rm "$home/Study/new-note.md"
+
+# Results committed here but not uploaded, while GitHub moved on: left alone
+# (no merge, no rebase, no push); the study app joins them itself.
+sgit -c user.name=t -c user.email=t@t commit -q --allow-empty -m "Review here"
+head_before=$(sgit rev-parse HEAD)
+github_before=$(git -C "$work/study.git" rev-parse main)
+out=$(dots pull)
+check "Study with unuploaded results not skipped: $out" grep -q "GitHub doesn't have yet" <<<"$out"
+check "Study history was changed" test "$(sgit rev-parse HEAD)" = "$head_before"
+check "Study was pushed by dots" test "$(git -C "$work/study.git" rev-parse main)" = "$github_before"
+sgit reset -q --hard origin/main
+
+# No network for Study: says so, dots pull itself still fine.
+sgit remote set-url origin "$work/nowhere.git"
+out=$(dots pull)
+check "offline Study not explained: $out" grep -q "Study: could not reach GitHub" <<<"$out"
+sgit remote set-url origin "$work/study.git"
+
+# Not on a branch: left alone.
+sgit checkout -q --detach
+head_before=$(sgit rev-parse HEAD)
+out=$(dots pull)
+check "detached Study not skipped: $out" grep -q "not on a branch" <<<"$out"
+check "detached Study moved" test "$(sgit rev-parse HEAD)" = "$head_before"
+sgit checkout -q main
+dots pull >/dev/null
+
+# A refused dotfiles pull still updates Study, and keeps its failure code.
+study_elsewhere "Review: 5 cards"
+echo "font_size 31" >"$home/.config/kitty/kitty.conf"
+out=$(dots pull); code=$?
+check "refused dotfiles pull did not fail" test "$code" -ne 0
+check "Study not updated after a refused dotfiles pull: $out" grep -q "Study: brought in" <<<"$out"
+git -C "$repo" checkout -q -- .
+
+# Broken and missing `study` links are reported, never changed.
+mv "$home/Study/study.py" "$home/Study/moved.py"
+out=$(dots pull)
+check "a dead study link not reported: $out" grep -q "points at a file that is gone" <<<"$out"
+check "the dead study link was changed" eval "[[ -L '$home/.local/bin/study' && \$(readlink '$home/.local/bin/study') == '$home/Study/study.py' ]]"
+mv "$home/Study/moved.py" "$home/Study/study.py"
+rm "$home/.local/bin/study"
+out=$(dots pull)
+check "a missing study command not reported: $out" grep -q "command is missing" <<<"$out"
+check "dots made the study link itself" test ! -e "$home/.local/bin/study"
+ln -s "$home/Study/study.py" "$home/.local/bin/study"
+check "the study link counts as unsaved dotfiles work" eval 'dots status | grep -q "nothing"'
+
+# No ~/Study at all: nothing about Study is said.
+mv "$home/Study" "$work/Study-away"
+out=$(dots pull)
+check "Study talked about without ~/Study: $out" not grep -q "Study" <<<"$out"
+mv "$work/Study-away" "$home/Study"
+
 if command -v shellcheck >/dev/null; then
     check "shellcheck found problems" shellcheck "$real_repo/home/bin/.local/bin/dots"
 else

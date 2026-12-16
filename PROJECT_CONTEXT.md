@@ -52,7 +52,12 @@ These are agreed. Don't reopen them without new evidence.
     merges GitHub's changes (abandons cleanly on a clash), re-links, removes
     links to deleted files, re-runs `theme` or reloads the desktop if those
     files changed, and prints a `paru -S` line for new package names. It
-    never installs packages itself.
+    never installs packages itself. Then it brings `~/Study` (the private
+    flashcard repo) up to date, but only by fast-forward: with unsaved
+    changes there, or results GitHub doesn't have yet, it leaves Study
+    alone and says so (the `study` app syncs itself when opened and quit).
+    It never commits, merges, pushes or edits files in Study, and it reports
+    (never fixes) a broken or missing `~/.local/bin/study` link.
   - `dots doctor`: a read-only check-up in one go: every repo file linked
     into `~` (missing, real file in the way, link elsewhere, whole package
     unlinked, dead links), every name in `pacman.txt`/`aur.txt` installed
@@ -475,6 +480,7 @@ Not stowed:
   (step 3: copied into his vaults, switched on once per vault, live
   recolour without a restart per Obsidian's docs, none of it seen in a real
   Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
+  `dots pull` updating `~/Study` (tested only with fake repos).
 - **Pending on David (needs sudo):** if not done yet,
   `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
   libva-intel-driver`. Also the Radeon setting:
@@ -548,3 +554,14 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
   (no new script, no timer). Tests: dots-doctor 22 pass (fake pacman and
   theme, real stow, checks nothing is changed), dots 81 pass, shellcheck
   clean. Not run on archtop yet.
+- **2026-12-16 (`dots pull` updates Study):** `dots pull` now also brings
+  `~/Study` up to date, by fast-forward only, after the dotfiles part (also
+  when that part refused over unsaved work, keeping its failure code). Why
+  fast-forward only: the `study` app already commits, rebases and pushes
+  itself, so dots must never make history there. Unsaved changes, local
+  results not uploaded yet, no branch, or no network: Study is left as it
+  is, with a plain note. Read-only check of the Study repo first: the app
+  compiles, its JSON commands run, every Obsidian `[[link#heading]]` in its
+  notes resolves, it has no symlinks, and `study.py` is executable in git,
+  so a pull keeps the link working. Tests: dots 107 pass (27 new, fake
+  Study repo and fake GitHub). Not checked live on archtop.
