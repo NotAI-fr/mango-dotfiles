@@ -377,8 +377,9 @@ fi
 
 # study, your flashcard app. It lives in your private Study repo (~/Study),
 # next to the cards and notes it reads, and keeps itself in sync with GitHub.
-# Here it is only downloaded (that needs `gh auth login` first) and linked as
-# the `study` command. Its menus need fzf; Ctrl-O in its notes opens Obsidian.
+# Here it is only downloaded (that needs `gh auth login` first). The `study`
+# command is a two-line script in home/bin, linked with the rest in step 4,
+# that runs ~/Study/study.py. Its menus need fzf; Ctrl-O in its notes opens Obsidian.
 study_dir="$HOME/Study"
 if [[ -d $study_dir/.git ]]; then
     info "Your Study repo is already in ~/Study."
@@ -387,12 +388,6 @@ elif gh auth status >/dev/null 2>&1 || $dry_run; then
         warn "Could not download your Study repo (gh repo clone NotAI-fr/Study ~/Study)."
 else
     warn "study is not set up: sign in with \`gh auth login\`, then run install.sh again."
-fi
-if [[ $(readlink "$HOME/.local/bin/study" 2>/dev/null) == "$study_dir/study.py" ]]; then
-    info "The study command is already linked."
-elif [[ -f $study_dir/study.py ]] || $dry_run; then
-    run mkdir -p "$HOME/.local/bin"
-    run ln -sfn "$study_dir/study.py" "$HOME/.local/bin/study"
 fi
 
 # mpdscribble sends what you play to Last.fm. It needs the login from the

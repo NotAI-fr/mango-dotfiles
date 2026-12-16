@@ -9,7 +9,7 @@
 #   dots pull           bring in changes made elsewhere (on GitHub, another PC)
 #                       and link any new files; `dots sync` does the same.
 #                       It also brings your Study repo (~/Study) up to date
-#   dots doctor         check links, apps, theme colours and `study`; it only
+#   dots doctor         check links, apps, theme colours and ~/Study; it only
 #                       looks and says how to fix each problem, never fixes
 #
 # Why it is needed: your configs are links into ~/mango-dotfiles, so editing
@@ -42,7 +42,7 @@
 # when that is a plain step forward. It never commits, pushes, merges or
 # changes a file there itself: with unsaved changes, or study results GitHub
 # doesn't have yet, it leaves Study alone and says so (opening and closing
-# `study` sorts both out). Then it checks the `study` command still works.
+# `study` sorts both out). Then it checks ~/Study/study.py is still there.
 
 # "~/" in messages is text to read, not a path to expand.
 # shellcheck disable=SC2088,SC2001
@@ -387,7 +387,7 @@ study_dir=$HOME/Study
 study_git() { GIT_TERMINAL_PROMPT=0 git --no-pager -C "$study_dir" "$@"; }
 
 pull_study() {
-    local incoming outgoing before link=$HOME/.local/bin/study
+    local incoming outgoing before
     [[ -d $study_dir/.git ]] || return 0      # Study is not set up on this PC
     say ""
     if ! study_git symbolic-ref -q HEAD >/dev/null ||
@@ -415,14 +415,10 @@ pull_study() {
             say "Study: GitHub's changes could not be brought in, so it was left as it is. Ask for help."
         fi
     fi
-    # The `study` command is a link to ~/Study/study.py (install.sh makes it).
-    if [[ -L $link && ! -e $link ]]; then
-        say "Study: the \`study\` command points at a file that is gone ($(readlink "$link"))."
-        say "  If ~/Study/study.py exists, fix it with: ln -sfn ~/Study/study.py ~/.local/bin/study"
-    elif [[ ! -e $link && -f $study_dir/study.py ]]; then
-        say "Study: the \`study\` command is missing. Add it with: ln -sfn ~/Study/study.py ~/.local/bin/study"
-    elif [[ -e $link && ! -x $link ]]; then
-        say "Study: the \`study\` command can't be run (study.py lost its run permission). Ask for help."
+    # The `study` command (home/bin, linked like any other dotfile) runs
+    # ~/Study/study.py, so that file has to be there.
+    if [[ ! -f $study_dir/study.py ]]; then
+        say "Study: ~/Study/study.py is gone, so the \`study\` command can't start. Ask for help."
     fi
     return 0
 }
@@ -493,7 +489,7 @@ cmd_undo() {
 # doctor: a read-only check-up. Each problem gets one line saying what is
 # wrong and one saying how to fix it. Nothing is changed.
 cmd_doctor() {
-    local problems=0 file pkg rel target real_packages missing current name study
+    local problems=0 file pkg rel target real_packages missing current study
     local -A linked=() unlinked=()
     problem() { say "  ✗ $1"; say "      fix: $2"; problems=$((problems + 1)); }
     real_packages=$(cd "$packages" && pwd -P)
@@ -576,21 +572,9 @@ cmd_doctor() {
         problem "~/Study is not there (or is not a git repo)" "gh repo clone NotAI-fr/Study ~/Study"
     elif [[ ! -f $study/study.py ]]; then
         problem "~/Study/study.py is missing" "cd ~/Study && git status (it may have been moved or renamed)"
-    else
-        name=$(readlink "$HOME/.local/bin/study" 2>/dev/null)
-        if [[ $name != "$study/study.py" ]]; then
-            if [[ -L $HOME/.local/bin/study ]]; then
-                problem "~/.local/bin/study points at $name, not ~/Study/study.py" "ln -sfn ~/Study/study.py ~/.local/bin/study"
-            elif [[ -e $HOME/.local/bin/study ]]; then
-                problem "~/.local/bin/study is a real file, not a link to ~/Study/study.py" "rm ~/.local/bin/study && ln -s ~/Study/study.py ~/.local/bin/study"
-            else
-                problem "the study command is missing" "ln -s ~/Study/study.py ~/.local/bin/study"
-            fi
-        elif [[ ! -x $study/study.py ]]; then
-            problem "~/Study/study.py can't be run (not executable)" "chmod +x ~/Study/study.py"
-        fi
     fi
-    ((problems == before)) && say "  ✓ linked to ~/Study/study.py"
+    # The `study` command itself is a repo file, so Links above checks it.
+    ((problems == before)) && say "  ✓ ~/Study/study.py is there for the \`study\` command"
 
     say ""
     if ((problems == 0)); then
