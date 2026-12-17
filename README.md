@@ -75,6 +75,54 @@ It doesn't track installed packages (those go in `packages/` by hand), and a new
 
 The reasoning behind most of this is in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
+## Tools
+
+Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run any of them in a terminal; each script starts with a comment that explains it in full. `install.sh` installs everything they need unless the last column says otherwise.
+
+| Command | What it does | Needs anything extra? |
+| --- | --- | --- |
+| `games` | Searchable list of my Windows games. Installs them from a `setup.exe`, plays them through Proton GE (umu), with MangoHud, gamemode and the Radeon per game. | Proton GE downloads itself on first play. For another PC, see below. |
+| `theme NAME` | Switches the whole desktop to one colour theme (`Super+T`). | |
+| `wallpaper FILE` | Sets the wallpaper; under Material You it recolours everything. | |
+| `walls` | Menu to try new walls from `~/Pictures/new-walls`, add the keepers (as numbered JPGs) or remove some. | |
+| `bar-layout NAME` | Switches the Waybar layout (`Super+Shift+T`). | |
+| `dots` | Saves, undoes and pulls the dotfiles without git (see above). `dots doctor` checks the setup for problems. | |
+| `folder-sync` | Makes one folder an exact copy of another (my music onto the USB stick). Saves pairs as presets. | |
+| `cache-clean` (`cc`) | Frees space from old package downloads and build folders. Asks first; `-n` only shows what would go. | |
+| `secrets-backup DIR` | Packs logins and keys that never go in git (Syncthing, Last.fm, VPN) into one archive. | |
+| `vpn` | Proton VPN on and off, and a server menu (the VPN tile in SwayNC). | Free WireGuard files from [account.protonvpn.com](https://account.protonvpn.com) (Downloads > WireGuard), added once with `vpn add FILE`. |
+| `buds` | Earbuds ambient sound on and off (the Ambient tile in SwayNC). | Sony earbuds paired, and budslink (AUR, in `aur.txt`). |
+| `mic-mute` | Turns every microphone off and on (the Mic off tile in SwayNC). | |
+| `gpu PROGRAM` | Runs a program on the Radeon instead of the Intel chip. | A laptop with two graphics chips. |
+| `pick-file` | Opens the normal "Open file" window from a script (used by `games`). | |
+| `rmpc-focus` | What `F` does in rmpc: a full-screen player with art and lyrics. | |
+| `mpd-discord-art` | Start, stop or check the Discord "listening to" status with album art. | Built from source by `install.sh` (needs `rust`). |
+| `study` | My flashcard app. | My private [Study](https://github.com/NotAI-fr/Study) repo in `~/Study`; `install.sh` clones it after `gh auth login`. |
+| `999` | Juice WRLD lyrics. | [juice-lyrics](https://github.com/NotAI-fr/juice-lyrics), installed by `install.sh` with pipx. |
+
+Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-shortcuts.fish):
+
+| | |
+| --- | --- |
+| `s NAME` | install a package and add it to the package lists |
+| `r NAME` | remove a package, what came with it, and its line in the lists |
+| `sf` | search every package (repos and AUR) and install the picked ones |
+| `rf` | search what I installed and remove the picked ones |
+| `syu` | update everything |
+| `cc` | `cache-clean` |
+| `f` | fastfetch |
+| `c` | clear the terminal |
+
+### `games` on another PC
+
+`games` works on its own on any Arch Linux PC, without the rest of this setup. Paste this into a terminal as a normal user:
+
+```
+bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)
+```
+
+It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the official repos and copies `games` and `pick-file` to `~/.local/bin`. "Check for updates" in `games` keeps it current, and adding ` --remove` to the end of that line takes it away again (games and saves stay).
+
 ## Keybinds
 
 | Keys | |
