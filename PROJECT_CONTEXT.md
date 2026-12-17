@@ -5,7 +5,7 @@ what has been decided, what was rejected, where things live and what is
 still open. If another file in the repo disagrees with this one, this one
 wins.
 
-Last updated: 2026-12-10 (tidy-up: the day-by-day log was replaced by this
+Last updated: 2026-12-17; structure from 2026-12-10 (tidy-up: the day-by-day log was replaced by this
 current-state summary; the old log is in git history, see section 8).
 
 ## 1. Direction
@@ -274,6 +274,24 @@ Right / Space and the media keys (work while locked, `bindl`).
   fails inside umu's container), MangoHud (default on; started with the
   `mangohud` command so OpenGL games show it too; horizontal strip from
   `home/mangohud/`, pinned to the chip the game runs on).
+- **Rendering (2026-12-17), one per-game choice, nothing more:** Auto
+  (DXVK, default), OpenGL (`PROTON_USE_WINED3D=1`, for old chips without
+  Vulkan) or Safe mode (OpenGL plus `PROTON_NO_ESYNC=1 PROTON_NO_FSYNC=1`,
+  for a game that won't start). `render =` line in the .conf (missing =
+  Auto); Ctrl-E, Rendering. FSR, frame caps and other Proton options left
+  out on purpose (the free `env` line still takes any of them).
+- **Winetricks (2026-12-17):** Ctrl-W "fix" offers the usual verbs
+  (vcrun2022, d3dx9, d3dcompiler_47, xact, dotnet48, corefonts; Tab picks
+  several) or typed ones, and runs `umu-run winetricks` in the game's
+  prefix. That is the winetricks inside GE-Proton (umu's own feature), so
+  **no `winetricks` package** (it would be an unused second copy).
+- **Updates (2026-12-17):** umu already downloads a newer GE-Proton when a
+  game starts, but never deletes old ones (about 1 GB each). The list's
+  "Check for updates" (`games update`) runs `umu-run createprefix` in a
+  throwaway prefix to fetch the newest now, offers to delete GE-Proton
+  versions that aren't the newest or pinned by a game, then, only for a
+  friend's plain-file copy, reruns the installer with `--update` and
+  restarts. David's copy is a stow link, so `dots pull` updates it instead.
 - **No 32-bit (multilib) drivers** (David declined, 2026-12-10). Revisit
   only if a game needs them. Lutris is not used.
 - **For friends (2026-12-10):** `extras/games-install.sh` puts the same
@@ -281,7 +299,9 @@ Right / Space and the media keys (work while locked, `bindl`).
   main onto another Arch PC, after `pacman -S --needed umu-launcher fzf
   gamemode mangohud python-gobject`. One command, rerun to update:
   `bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)`;
-  `--remove` takes the scripts away. So `games` must not depend on the
+  `--remove` takes the scripts away; `--update` (what "Check for updates"
+  runs) skips the welcome text. pacman is only called (with sudo) when
+  `pacman -T` says a package is missing. So `games` must not depend on the
   dots, the theme or this laptop: chips are found by `boot_vga` (main =
   drives the screen, second = the other one), the gpu question is only
   asked on PCs with two chips, and NVIDIA's own driver gets its offload
@@ -574,3 +594,13 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
   longer makes its own link (that would fight stow), and doctor and pull
   check `~/Study/study.py` instead. Tests: dots-doctor 24, dots 104,
   install 115 (as a normal user) pass.
+- **2026-12-17 (`games` ready for a friend):** David wants to give `games`
+  to a friend (Arch). Added the Rendering choice, the winetricks fix menu
+  and "Check for updates" (see section 3, Games). Also fixed: Ctrl-W with
+  nothing typed used to call `umu-run winetricks` with no verbs, which umu
+  refuses. Tests: games 160 pass (40 new: fake umu "downloads" a GE, fake
+  curl for the friend's self-update), shellcheck clean; installer run by
+  hand as a normal user with a fake pacman (asks for sudo only when a
+  package is missing). Not checked live: a real GE download and pruning
+  on archtop, real winetricks verbs, OpenGL/Safe mode in a real game, and
+  the friend's self-update from GitHub (needs this merged to main first).

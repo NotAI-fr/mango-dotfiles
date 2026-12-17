@@ -13,8 +13,9 @@
 # and, if you have no MangoHud settings yet, a MangoHud.conf (the in-game
 # overlay: FPS, CPU/GPU load and temperatures, Right Shift + F12 hides it).
 #
-# Run the same command again to update. Add --remove to take the two
-# scripts away again (your games, their saves and settings stay).
+# To update later, pick "Check for updates" in games (or run this again).
+# Add --remove to take the two scripts away again (your games, their saves
+# and settings stay).
 #
 # Packages it installs (official Arch repos, nothing from the AUR):
 #   umu-launcher    runs Windows games through Proton without Steam
@@ -22,6 +23,9 @@
 #   gamemode        keeps the CPU at full speed while a game runs
 #   mangohud        the in-game overlay
 #   python-gobject  lets pick-file talk to the desktop's file window
+# Proton GE (the Wine that runs the games) and winetricks (fixes for games
+# that miss a Windows part) aren't packages: umu downloads Proton GE when the
+# first game starts and keeps it up to date, and winetricks comes inside it.
 
 set -euo pipefail
 
@@ -35,6 +39,9 @@ die() { printf 'games-install: %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -ne 0 ]] || die "run this as your normal user, not as root (it asks for the password itself)"
 
+update=""
+[[ ${1:-} == --update ]] && update=1   # games' "Check for updates" runs it like this
+
 if [[ ${1:-} == --remove ]]; then
     rm -f -- "$bin/games" "$bin/pick-file"
     say "Removed games and pick-file from $bin."
@@ -47,10 +54,16 @@ command -v pacman >/dev/null || die "this installer is for Arch Linux (and Arch-
 command -v curl >/dev/null || die "curl is missing: sudo pacman -S curl"
 
 say "1. Packages: ${packages[*]}"
-if [[ -n ${GAMES_SKIP_PACMAN:-} ]]; then
-    say "   (skipped)"
+# pacman -T lists the ones not installed yet, so the password is only
+# asked for when something is missing.
+missing=$(pacman -T "${packages[@]}" 2>/dev/null || true)
+if [[ -z $missing ]]; then
+    say "   All there."
+elif [[ -n ${GAMES_SKIP_PACMAN:-} ]]; then
+    say "   (skipped: $missing)"
 else
-    sudo pacman -S --needed "${packages[@]}"
+    # shellcheck disable=SC2086  # one package name per word
+    sudo pacman -S --needed $missing
 fi
 
 # Download into a temporary folder first, so a broken download never
@@ -65,7 +78,7 @@ fetch() {   # fetch REPO_PATH FILE
 say "2. Scripts in $bin"
 fetch home/bin/.local/bin/games games
 fetch home/bin/.local/bin/pick-file pick-file
-head -n1 "$tmp/games" | grep -q bash || die "the downloaded games doesn't look like a script"
+[[ $(head -n1 "$tmp/games") == *bash* ]] || die "the downloaded games doesn't look like a script"
 mkdir -p "$bin"
 install -m 755 "$tmp/games" "$bin/games"
 install -m 755 "$tmp/pick-file" "$bin/pick-file"
@@ -81,6 +94,8 @@ else
     say "   Added $hud (a thin strip across the top; Right Shift + F12 hides it)."
 fi
 
+[[ -z $update ]] || exit 0
+
 say ""
 say "Done. Start it with: games"
 if [[ :$PATH: != *":$bin:"* ]]; then
@@ -94,5 +109,7 @@ if [[ :$PATH: != *":$bin:"* ]]; then
 fi
 say ""
 say "How it works: games installs or adds a game, then it shows up in your app menu."
-say "The first game you start downloads Proton (about 1 GB), so that one takes a while."
+say "The first game you start downloads Proton GE (about 1 GB), so that one takes a while."
+say "Proton GE keeps itself up to date; \"Check for updates\" in games also tidies old"
+say "versions away and updates games itself. A game that won't run: Ctrl-E, Rendering."
 say "Each game lives in its own folder in ~/Games. \`games --help\` lists everything."
