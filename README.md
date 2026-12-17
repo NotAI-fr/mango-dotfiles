@@ -115,13 +115,14 @@ Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-
 
 ### `games` on another PC
 
-`games` works on its own on any Arch Linux PC, without the rest of this setup. Paste this into a terminal as a normal user:
+`games` works on its own on any Arch Linux PC, without the rest of this setup. Paste these two lines into a terminal as a normal user (they work in fish and bash):
 
 ```
-bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)
+curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh -o /tmp/games-install.sh
+bash /tmp/games-install.sh
 ```
 
-It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the official repos and copies `games` and `pick-file` to `~/.local/bin`. "Check for updates" in `games` keeps it current, and adding ` --remove` to the end of that line takes it away again (games and saves stay).
+It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the official repos and copies `games` and `pick-file` to `~/.local/bin`. "Check for updates" in `games` keeps it current, and the same two lines with ` --remove` at the end of the second take it away again (games and saves stay).
 
 ## Keybinds
 

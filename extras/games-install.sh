@@ -4,7 +4,10 @@
 #
 # Paste this into a terminal, as your normal user (not root):
 #
-#   bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)
+#   curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh -o /tmp/games-install.sh
+#   bash /tmp/games-install.sh
+#
+# (Two lines so it works in any shell, fish included; fish can't do bash <(...).)
 #
 # It asks for your password once (to install packages), then copies two
 # small scripts to ~/.local/bin:
@@ -14,8 +17,8 @@
 # overlay: FPS, CPU/GPU load and temperatures, Right Shift + F12 hides it).
 #
 # To update later, pick "Check for updates" in games (or run this again).
-# Add --remove to take the two scripts away again (your games, their saves
-# and settings stay).
+# Run it with --remove (bash /tmp/games-install.sh --remove) to take the
+# two scripts away again (your games, their saves and settings stay).
 #
 # Packages it installs (official Arch repos, nothing from the AUR):
 #   umu-launcher    runs Windows games through Proton without Steam
