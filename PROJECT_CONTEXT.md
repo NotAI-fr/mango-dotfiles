@@ -454,7 +454,8 @@ Not stowed:
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`.
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
   throwaway home folder.
-- `README.md` (GitHub front page) and `screenshots/`.
+- `README.md` (GitHub front page) and `screenshots/`. Its Tools table lists every
+  command in home/bin with what it needs beyond install.sh; add a row for a new one.
 
 ### How the pieces talk
 
