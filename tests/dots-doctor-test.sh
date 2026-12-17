@@ -38,6 +38,7 @@ case $1 in
 esac
 EOF
 chmod +x "$repo/home/bin/.local/bin/theme"
+cp "$real_repo/home/bin/.local/bin/study" "$repo/home/bin/.local/bin/study"
 echo "font_size 12" >"$repo/home/kitty/.config/kitty/kitty.conf"
 echo "include colors.conf" >"$repo/home/kitty/.config/kitty/theme.conf"
 echo "x" >"$repo/home/rofi/.config/rofi/config.rasi"
@@ -61,13 +62,12 @@ EOF
 chmod +x "$fakes/pacman"
 printf 'kitty\nstow\nox-bin\n' >"$fakes/installed"
 
-# A healthy setup: theme applied, Study cloned and linked.
+# A healthy setup: theme applied, Study cloned (the `study` command is the
+# repo's own script, linked by stow like the rest).
 echo gruvbox >"$home/.config/current-theme"
 echo "#123456" >"$home/.config/kitty/colors.conf"
 mkdir -p "$home/Study/.git"
 printf '#!/usr/bin/env python3\n' >"$home/Study/study.py"
-chmod +x "$home/Study/study.py"
-ln -s "$home/Study/study.py" "$home/.local/bin/study"
 
 doctor() { HOME="$home" PATH="$fakes:$PATH" "$home/.local/bin/dots" doctor 2>&1; }
 snapshot() { (cd "$work" && find home mango-dotfiles -not -path '*/.git/*' -printf '%p %l %s\n' | sort; git -C "$repo" status --porcelain); }
@@ -85,7 +85,7 @@ for f in "$home"/.config/rofi/*; do rm "$f"; done                     # package 
 ln -s "$repo/home/kitty/.config/kitty/gone.conf" "$home/.config/kitty/gone.conf"   # dead link
 printf 'kitty\nstow\n' >"$fakes/installed"                            # ox-bin not installed
 echo "{{colors.primary.default.hex}}" >"$home/.config/kitty/colors.conf"   # unfilled colours
-rm "$home/.local/bin/study"                                           # study link gone
+rm "$home/.local/bin/study"                                           # study command's link gone
 
 before=$(snapshot)
 out=$(doctor)
@@ -102,14 +102,19 @@ check "installed app reported as missing: $out" not grep -qE "not installed:.*(k
 check "no install hint: $out" grep -qF "paru -S --needed ox-bin" <<<"$out"
 check "unfilled colours not reported: $out" grep -q "unfilled" <<<"$out"
 check "no theme fix hint: $out" grep -qF "fix: theme gruvbox" <<<"$out"
-check "missing study link not reported: $out" grep -q "study command is missing" <<<"$out"
+check "missing study command not reported: $out" grep -qF "~/.local/bin/study is missing" <<<"$out"
 check "every problem lacks a fix line: $out" test "$(grep -c '✗' <<<"$out")" -eq "$(grep -c 'fix:' <<<"$out")"
 check "problem count wrong: $out" grep -q "^7 problem(s) found" <<<"$out"
 
-# 3. Study pointing elsewhere, and Study missing.
-ln -s "$work/old/study.py" "$home/.local/bin/study"
+# 3. The real setup on archtop (2026-12-16): ~/.local/bin/study is stow's
+#    link to the repo's script. That is fine, not a problem.
+stow --no-folding -d "$repo/home" -t "$home" --restow bin
 out=$(doctor)
-check "study pointing elsewhere not reported: $out" grep -qF "points at $work/old/study.py" <<<"$out"
+check "the repo's study script was flagged: $out" not grep -q "study.*points at\|study is missing" <<<"$out"
+check "study section not happy: $out" grep -qF "~/Study/study.py is there" <<<"$out"
+mv "$home/Study/study.py" "$home/Study/moved.py"
+out=$(doctor)
+check "missing study.py not reported: $out" grep -qF "~/Study/study.py is missing" <<<"$out"
 rm -rf "$home/Study"
 out=$(doctor)
 check "missing ~/Study not reported: $out" grep -qF "~/Study is not there" <<<"$out"

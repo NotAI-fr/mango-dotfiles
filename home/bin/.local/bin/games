@@ -6,8 +6,9 @@
 #   games install [SETUP.exe]   run a game's installer, then pick the game's exe
 #   games add [GAME.exe]        add a game that's already unpacked
 #   games play NAME             play a game (what the app launcher runs)
-#   games edit NAME             change its settings (GPU, gamemode, Proton...)
-#   games winetricks NAME       run winetricks in the game's prefix
+#   games edit NAME             change its settings (GPU, rendering, Proton...)
+#   games winetricks NAME       fix a game with winetricks (fonts, Visual C++...)
+#   games update                newest Proton GE, tidy old ones, update games
 #   games folder NAME           open the game's folder
 #   games remove NAME           take a game off the list (asks about its prefix)
 #   games list                  print your games
@@ -23,6 +24,7 @@
 #       prefix = ~/Games/dead-cells
 #       exe = drive_c/GOG Games/Dead Cells/DeadCells.exe
 #       flags = gpu gamemode mangohud
+#       render = auto
 #       proton = GE-Proton
 #       env = DXVK_HUD=fps
 #       args = -windowed
@@ -44,12 +46,13 @@ state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/games"
 games_dir="${GAMES_DIR:-$HOME/Games}"
 compat_dir="$HOME/.local/share/Steam/compatibilitytools.d"   # where umu keeps Proton
 default_proton=GE-Proton
+installer_url=${GAMES_INSTALLER:-https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh}
 
 die() { echo "$me: $*" >&2; exit 1; }
 say() { printf '%s\n' "$*"; }
 
 usage() {
-    sed -n '5,13s/^# \{0,1\}//p' "$self"
+    sed -n '5,14s/^# \{0,1\}//p' "$self"
     exit "${1:-0}"
 }
 
@@ -168,6 +171,7 @@ save_game() {   # save_game SLUG NAME PREFIX EXE FLAGS
         say "prefix = $(shorten "$3")"
         say "exe = $4"
         say "flags = $5"
+        say "render = auto"
         say "proton = $default_proton"
         say "env = "
         say "args = "
@@ -217,6 +221,14 @@ game_env() {   # fills the array named env_vars
             env_vars+=(DRI_PRIME=1)
         fi
     fi
+    # Rendering (see render_modes): auto leaves Proton alone (DXVK: DirectX
+    # through Vulkan). opengl uses WineD3D, DirectX through OpenGL, for old
+    # graphics chips without Vulkan. safe is opengl with esync/fsync off too,
+    # for a game that won't start at all.
+    case $(get "$slug" render) in
+        opengl) env_vars+=(PROTON_USE_WINED3D=1) ;;
+        safe) env_vars+=(PROTON_USE_WINED3D=1 PROTON_NO_ESYNC=1 PROTON_NO_FSYNC=1) ;;
+    esac
     # shellcheck disable=SC2046  # env is a list of NAME=value words
     for kv in $(get "$slug" env); do
         if [[ $kv =~ ^[A-Za-z_][A-Za-z0-9_]*=.*$ ]]; then env_vars+=("$kv")
@@ -548,6 +560,26 @@ pick_proton() {
     printf '%s' "$pick"
 }
 
+# The three ways a game can draw. Nothing else on purpose: most games need
+# no change, and these cover old graphics chips and games that won't start.
+render_label() {
+    case $1 in
+        opengl) echo "OpenGL (WineD3D)" ;;
+        safe) echo "Safe mode" ;;
+        *) echo "Auto (DXVK)" ;;
+    esac
+}
+
+pick_render() {
+    local rows pick
+    rows="auto"$'\t'"Auto (DXVK)        the default, fastest on most PCs"
+    rows+=$'\n'"opengl"$'\t'"OpenGL (WineD3D)   DXVK off: for old graphics chips without Vulkan"
+    rows+=$'\n'"safe"$'\t'"Safe mode          OpenGL, esync and fsync off: for a game that won't start"
+    pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
+        --header $'How the game draws (DirectX 12 games need Auto)\nEnter: pick   Esc: keep the current one') || return 1
+    printf '%s' "${pick%%$'\t'*}"
+}
+
 edit_game() {
     local slug rows pick value exe before
     slug=$(find_game "$1")
@@ -556,6 +588,7 @@ edit_game() {
         rows+=$'\n'"gpu"$'\t'"$(printf '%-16s %s' "Second GPU" "$(has_flag "$slug" gpu && echo on || echo off)")"
         rows+=$'\n'"gamemode"$'\t'"$(printf '%-16s %s' gamemode "$(has_flag "$slug" gamemode && echo on || echo off)")"
         rows+=$'\n'"mangohud"$'\t'"$(printf '%-16s %s' "MangoHud" "$(has_flag "$slug" mangohud && echo on || echo off)")"
+        rows+=$'\n'"render"$'\t'"$(printf '%-16s %s' Rendering "$(render_label "$(get "$slug" render)")")"
         rows+=$'\n'"proton"$'\t'"$(printf '%-16s %s' Proton "$(get "$slug" proton)")"
         rows+=$'\n'"env"$'\t'"$(printf '%-16s %s' "Extra settings" "$(get "$slug" env)")"
         rows+=$'\n'"args"$'\t'"$(printf '%-16s %s' "Launch options" "$(get "$slug" args)")"
@@ -569,10 +602,11 @@ edit_game() {
                 value=$(echo "$value" | tr -d '\t')
                 [[ -n ${value// /} ]] && set_key "$slug" name "$value" ;;
             gpu | gamemode | mangohud) toggle_flag "$slug" "${pick%%$'\t'*}" ;;
+            render) value=$(pick_render) && set_key "$slug" render "$value" ;;
             proton) value=$(pick_proton) && set_key "$slug" proton "$value" ;;
             env)
                 say "Extra settings, as NAME=value separated by spaces. Examples:"
-                say "  DXVK_HUD=fps (frame counter)   PROTON_USE_WINED3D=1 (OpenGL instead of Vulkan)"
+                say "  DXVK_HUD=fps (frame counter)   PROTON_ENABLE_WAYLAND=1 (no XWayland)"
                 read -rep "> " -i "$(get "$slug" env)" value && set_key "$slug" env "$value" ;;
             args)
                 say "Options passed to the game's exe, separated by spaces (for example -windowed)."
@@ -593,18 +627,101 @@ edit_game() {
     write_desktop "$slug"
 }
 
+# Winetricks installs Windows bits a game may be missing. umu runs the
+# winetricks that comes inside Proton GE, so there's nothing extra to install.
+# Without verbs it offers the usual fixes (Tab picks several).
 winetricks() {
-    local slug verbs env_vars
+    local slug verbs=() picks line env_vars
     slug=$(find_game "$1")
     shift
     need_umu
     verbs=("$@")
     if ((${#verbs[@]} == 0)); then
-        say "Winetricks installs Windows bits a game may need (for example vcrun2019 d3dx9 xact)."
-        read -rep "Verbs, or Enter to open the winetricks window: " -a verbs || return 0
+        picks=$(printf '%s\n' \
+            "vcrun2022"$'\t'"vcrun2022       Visual C++ 2015-2022 (most common fix)" \
+            "d3dx9"$'\t'"d3dx9           DirectX 9 extras (older games)" \
+            "d3dcompiler_47"$'\t'"d3dcompiler_47  DirectX shader compiler" \
+            "xact"$'\t'"xact            old DirectX sound (no sound in older games)" \
+            "dotnet48"$'\t'".NET 4.8         games made with .NET (slow to install)" \
+            "corefonts"$'\t'"corefonts       Windows fonts (missing or boxy text)" \
+            "+type"$'\t'"- Type other verbs" |
+            SHELL=bash fzf --multi --delimiter '\t' --with-nth 2 --no-sort \
+                --header "Fix $(get "$slug" name) with winetricks"$'\nTab: pick several   Enter: install   Esc: cancel') || return 0
+        while IFS= read -r line; do
+            [[ ${line%%$'\t'*} == +type ]] && continue
+            verbs+=("${line%%$'\t'*}")
+        done <<<"$picks"
+        if [[ $picks == *+type* ]]; then
+            say "Verbs separated by spaces (the list: winetricks.org, or ask the game's ProtonDB page)."
+            read -rep "> " -a line || line=()
+            verbs+=("${line[@]}")
+        fi
+        ((${#verbs[@]})) || return 0
     fi
     game_env "$slug"
+    say "Installing ${verbs[*]} into $(shorten "$(prefix_of "$slug")")... (windows may pop up; click through them)"
     env "${env_vars[@]}" umu-run winetricks "${verbs[@]}"
+}
+
+# --- Updating ---------------------------------------------------------------
+
+# games update: the newest Proton GE, old ones tidied away, and this script
+# itself brought up to date (unless it's a link into a dotfiles repo, which
+# updates with the repo).
+update_all() {
+    local tmp_prefix err=0 latest d name keep=() old=() size s p
+    need_umu
+    say "1. Proton GE"
+    # umu checks for a newer GE each time a game starts and downloads it
+    # then; this does that now. It needs a prefix to start, so it gets a
+    # throwaway one.
+    tmp_prefix=$(mktemp -d)
+    WINEPREFIX=$tmp_prefix GAMEID=umu-default PROTONPATH=GE-Proton umu-run createprefix >"$state_dir/update.log" 2>&1 || err=$?
+    rm -rf -- "$tmp_prefix"
+    ((err == 0)) || say "   umu stopped with an error ($err); log: $(shorten "$state_dir/update.log")"
+    latest=$(newest_ge)
+    if [[ -n $latest ]]; then say "   Newest: $latest"
+    else say "   No Proton GE downloaded yet (no internet?)."; fi
+
+    say "2. Old Proton GE versions"
+    # Kept: the newest, and any version a game was set to on purpose.
+    [[ -n $latest ]] && keep+=("$latest")
+    for s in $(slugs); do
+        p=$(get "$s" proton)
+        [[ $p == *GE-Proton[0-9]* ]] && keep+=("$(basename "$(expand "$p")")")
+    done
+    for d in "$compat_dir"/GE-Proton[0-9]*/; do
+        [[ -d $d ]] || continue
+        name=$(basename "$d")
+        [[ " ${keep[*]} " == *" $name "* ]] || old+=("$name")
+    done
+    if ((${#old[@]} == 0)) || [[ -z $latest ]]; then
+        say "   Nothing to tidy."
+    else
+        size=$(cd "$compat_dir" && du -csh -- "${old[@]}" 2>/dev/null | tail -n1 | cut -f1)
+        say "   Not used any more: ${old[*]}"
+        if ask "   Delete them (${size:-?})?" y; then
+            for name in "${old[@]}"; do rm -rf -- "${compat_dir:?}/$name"; done
+            say "   Deleted."
+        fi
+    fi
+
+    say "3. The games manager"
+    if [[ -L $0 || $self == */mango-dotfiles/* ]]; then
+        say "   It comes from your dotfiles, so \`dots pull\` updates it."
+        return 0
+    fi
+    if bash <(curl -fsSL "$installer_url") --update; then
+        say ""
+        say "Up to date. Starting the new version..."
+        exec "$self"
+    fi
+    say "   Couldn't update it (no internet?). Everything else is done."
+}
+
+newest_ge() {
+    local d
+    for d in "$compat_dir"/GE-Proton[0-9]*/; do [[ -d $d ]] && basename "$d"; done | sort -V | tail -n1
 }
 
 open_folder() {
@@ -659,6 +776,11 @@ preview() {
             say "then lists the new exes so you can pick the game." ; return ;;
         +add) say "Add a game that's already unpacked: pick its .exe."
             say ""; say "It gets a fresh prefix of its own in $(shorten "$games_dir")."; return ;;
+        +update) say "Check for updates:"
+            say ""; say "- downloads the newest Proton GE (games also do this when they start)"
+            say "- deletes old Proton GE versions no game uses (asks first)"
+            say "- updates the games manager itself"
+            say ""; say "Proton GE here: $(newest_ge)"; return ;;
     esac
     [[ -f $(conf_of "$slug") ]] || return 0
     get "$slug" name
@@ -670,6 +792,7 @@ preview() {
     fi
     flags=$(get "$slug" flags)
     say "2nd GPU   $([[ " $flags " == *" gpu "* ]] && echo on || echo off)   gamemode $([[ " $flags " == *" gamemode "* ]] && echo on || echo off)   MangoHud $([[ " $flags " == *" mangohud "* ]] && echo on || echo off)"
+    say "Rendering $(render_label "$(get "$slug" render)")"
     say "Proton    $(get "$slug" proton)"
     [[ -n $(get "$slug" env) ]] && say "Settings  $(get "$slug" env)"
     [[ -n $(get "$slug" args) ]] && say "Options   $(get "$slug" args)"
@@ -685,6 +808,7 @@ rows() {
     for s in $(slugs); do printf '%s\t%s\n' "$s" "$(get "$s" name)"; done | sort -t$'\t' -k2 -f
     printf '+install\t+ Install a game from its setup.exe\n'
     printf '+add\t+ Add a game that is already unpacked\n'
+    printf '+update\t+ Check for updates\n'
 }
 
 menu() {
@@ -693,7 +817,7 @@ menu() {
     while true; do
         out=$(rows | SHELL=bash fzf --query "$query" --delimiter '\t' --with-nth 2 --no-sort \
             --expect ctrl-e,ctrl-w,ctrl-o,ctrl-d \
-            --header $'Enter: play  Ctrl-E: edit  Ctrl-W: winetricks\nCtrl-O: folder  Ctrl-D: remove  Esc: leave' \
+            --header $'Enter: play  Ctrl-E: edit  Ctrl-W: fix (winetricks)\nCtrl-O: folder  Ctrl-D: remove  Esc: leave' \
             --preview "$(printf '%q' "$self") preview {1}" --preview-window 'right,50%,wrap') || return 0
         query=''
         key=$(head -n1 <<<"$out")
@@ -702,6 +826,7 @@ menu() {
         case $slug:$key in
             +install:*) install_game ;;
             +add:*) add_game ;;
+            +update:*) update_all ;;
             *:ctrl-e) edit_game "$slug"; continue ;;
             *:ctrl-w) winetricks "$slug" ;;
             *:ctrl-o) open_folder "$slug"; continue ;;
@@ -728,6 +853,7 @@ case $command in
     remove | rm) need_name "$@"; remove_game "$*" ;;
     winetricks) need_name "$@"; winetricks "$@" ;;
     folder) need_name "$@"; open_folder "$*" ;;
+    update) update_all ;;
     preview) preview "${1:-}" ;;
     *) menu "$command${*:+ $*}" ;;
 esac

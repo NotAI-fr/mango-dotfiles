@@ -5,7 +5,7 @@ what has been decided, what was rejected, where things live and what is
 still open. If another file in the repo disagrees with this one, this one
 wins.
 
-Last updated: 2026-12-10 (tidy-up: the day-by-day log was replaced by this
+Last updated: 2026-12-17; structure from 2026-12-10 (tidy-up: the day-by-day log was replaced by this
 current-state summary; the old log is in git history, see section 8).
 
 ## 1. Direction
@@ -57,13 +57,13 @@ These are agreed. Don't reopen them without new evidence.
     changes there, or results GitHub doesn't have yet, it leaves Study
     alone and says so (the `study` app syncs itself when opened and quit).
     It never commits, merges, pushes or edits files in Study, and it reports
-    (never fixes) a broken or missing `~/.local/bin/study` link.
+    (never fixes) a missing `~/Study/study.py`.
   - `dots doctor`: a read-only check-up in one go: every repo file linked
     into `~` (missing, real file in the way, link elsewhere, whole package
     unlinked, dead links), every name in `pacman.txt`/`aur.txt` installed
     (`pacman -T`, so "provides" count), the active theme valid and every
     template's colour file in `~` present and filled (no `{{`), and
-    `~/.local/bin/study` linked to `~/Study/study.py`. Each problem gets a
+    `~/Study` cloned with its `study.py`. Each problem gets a
     `fix:` line; it exits 1 if anything is wrong and never changes a file
     (it only reads `~/Study`, never runs git there).
   No background service: it only acts when run.
@@ -257,7 +257,7 @@ Right / Space and the media keys (work while locked, `bindl`).
 | Radeon | `gpu PROGRAM` runs it with `DRI_PRIME=1` |
 | File chooser for scripts | `pick-file`: the XDG portal's "Open file" window (Luciole) |
 | Discord music status | mpd-discord-rpc (patched for album art) + `mpd-discord-art` (status, logs, restart, tunnel url) |
-| Flashcards | `study` (fzf menus): lives in David's **private** repo NotAI-fr/Study (`~/Study`, with his notes and decks), not here; it finds its decks next to itself and syncs itself. The dotfiles only list its packages (python, fzf, obsidian, xdg-utils) and `install.sh` clones the repo (needs `gh auth login`) and links `~/.local/bin/study` |
+| Flashcards | `study` (fzf menus): lives in David's **private** repo NotAI-fr/Study (`~/Study`, with his notes and decks), not here; it finds its decks next to itself and syncs itself. The dotfiles only list its packages (python, fzf, obsidian, xdg-utils) and `install.sh` clones the repo (needs `gh auth login`). The `study` command is a two-line script in `home/bin` (`exec python3 ~/Study/study.py`), stowed like any dotfile; nothing links straight to `study.py` |
 
 ### Games
 
@@ -274,6 +274,24 @@ Right / Space and the media keys (work while locked, `bindl`).
   fails inside umu's container), MangoHud (default on; started with the
   `mangohud` command so OpenGL games show it too; horizontal strip from
   `home/mangohud/`, pinned to the chip the game runs on).
+- **Rendering (2026-12-17), one per-game choice, nothing more:** Auto
+  (DXVK, default), OpenGL (`PROTON_USE_WINED3D=1`, for old chips without
+  Vulkan) or Safe mode (OpenGL plus `PROTON_NO_ESYNC=1 PROTON_NO_FSYNC=1`,
+  for a game that won't start). `render =` line in the .conf (missing =
+  Auto); Ctrl-E, Rendering. FSR, frame caps and other Proton options left
+  out on purpose (the free `env` line still takes any of them).
+- **Winetricks (2026-12-17):** Ctrl-W "fix" offers the usual verbs
+  (vcrun2022, d3dx9, d3dcompiler_47, xact, dotnet48, corefonts; Tab picks
+  several) or typed ones, and runs `umu-run winetricks` in the game's
+  prefix. That is the winetricks inside GE-Proton (umu's own feature), so
+  **no `winetricks` package** (it would be an unused second copy).
+- **Updates (2026-12-17):** umu already downloads a newer GE-Proton when a
+  game starts, but never deletes old ones (about 1 GB each). The list's
+  "Check for updates" (`games update`) runs `umu-run createprefix` in a
+  throwaway prefix to fetch the newest now, offers to delete GE-Proton
+  versions that aren't the newest or pinned by a game, then, only for a
+  friend's plain-file copy, reruns the installer with `--update` and
+  restarts. David's copy is a stow link, so `dots pull` updates it instead.
 - **No 32-bit (multilib) drivers** (David declined, 2026-12-10). Revisit
   only if a game needs them. Lutris is not used.
 - **For friends (2026-12-10):** `extras/games-install.sh` puts the same
@@ -281,7 +299,9 @@ Right / Space and the media keys (work while locked, `bindl`).
   main onto another Arch PC, after `pacman -S --needed umu-launcher fzf
   gamemode mangohud python-gobject`. One command, rerun to update:
   `bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)`;
-  `--remove` takes the scripts away. So `games` must not depend on the
+  `--remove` takes the scripts away; `--update` (what "Check for updates"
+  runs) skips the welcome text. pacman is only called (with sudo) when
+  `pacman -T` says a package is missing. So `games` must not depend on the
   dots, the theme or this laptop: chips are found by `boot_vga` (main =
   drives the screen, second = the other one), the gpu question is only
   asked on PCs with two chips, and NVIDIA's own driver gets its offload
@@ -565,3 +585,22 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
   notes resolves, it has no symlinks, and `study.py` is executable in git,
   so a pull keeps the link working. Tests: dots 107 pass (27 new, fake
   Study repo and fake GitHub). Not checked live on archtop.
+- **2026-12-16 (`study` is the repo's script, not a link):** the first
+  live `dots doctor` on archtop flagged `~/.local/bin/study` pointing into
+  the repo. On 2026-12-14 the hand-made link had become a two-line script
+  (`exec python3 ~/Study/study.py`) and `dots save` adopted it, so stow now
+  links it. That works, and it is simpler than a direct link (needs no run
+  permission, no special case), so it is now the only way: install.sh no
+  longer makes its own link (that would fight stow), and doctor and pull
+  check `~/Study/study.py` instead. Tests: dots-doctor 24, dots 104,
+  install 115 (as a normal user) pass.
+- **2026-12-17 (`games` ready for a friend):** David wants to give `games`
+  to a friend (Arch). Added the Rendering choice, the winetricks fix menu
+  and "Check for updates" (see section 3, Games). Also fixed: Ctrl-W with
+  nothing typed used to call `umu-run winetricks` with no verbs, which umu
+  refuses. Tests: games 160 pass (40 new: fake umu "downloads" a GE, fake
+  curl for the friend's self-update), shellcheck clean; installer run by
+  hand as a normal user with a fake pacman (asks for sudo only when a
+  package is missing). Not checked live: a real GE download and pruning
+  on archtop, real winetricks verbs, OpenGL/Safe mode in a real game, and
+  the friend's self-update from GitHub (needs this merged to main first).
