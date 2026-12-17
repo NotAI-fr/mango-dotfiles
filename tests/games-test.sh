@@ -42,6 +42,7 @@ fake umu-run '
     echo "umu-run $*"
     echo "  cwd=$PWD"
     echo "  WINEPREFIX=$WINEPREFIX PROTONPATH=$PROTONPATH GAMEID=$GAMEID DRI_PRIME=${DRI_PRIME:-} DXVK_HUD=${DXVK_HUD:-} MANGOHUD=${MANGOHUD:-} NV=${__NV_PRIME_RENDER_OFFLOAD:-} HUDFILE=${MANGOHUD_CONFIGFILE:-}"
+    echo "  WINED3D=${PROTON_USE_WINED3D:-} NO_ESYNC=${PROTON_NO_ESYNC:-} NO_FSYNC=${PROTON_NO_FSYNC:-}"
     if [[ -n ${MANGOHUD_CONFIGFILE:-} ]]; then sed "s/^/  hud: /" "$MANGOHUD_CONFIGFILE"; fi
 } >>"$FAKE_LOG"
 if [[ ${1,,} == *setup*.exe ]]; then
@@ -53,6 +54,11 @@ if [[ ${1,,} == *setup*.exe ]]; then
     head -c 300 /dev/zero >"$c/GOG Games/Dead Cells/Launcher.exe"
     head -c 9000 /dev/zero >"$c/GOG Games/Dead Cells/unins000.exe"
     head -c 9000 /dev/zero >"$c/GOG Games/Dead Cells/redist/vcredist_x64.exe"
+fi
+# createprefix with PROTONPATH=GE-Proton: "downloads" the newest GE.
+if [[ $1 == createprefix && $PROTONPATH == GE-Proton ]]; then
+    mkdir -p "$HOME/.local/share/Steam/compatibilitytools.d/${FAKE_NEWEST_GE:-GE-Proton10-26}"
+    touch "$WINEPREFIX/made-by-umu"
 fi
 exit "${FAKE_UMU_EXIT:-0}"'
 fake mangohud 'echo "mangohud $*" >>"$FAKE_LOG"; exec "$@"'
@@ -234,8 +240,83 @@ check "edit: launcher file follows the name" grep -qx "Name=Dead Cells GOTY" "$d
 g '' -- winetricks dead-cells vcrun2019 d3dx9
 check "winetricks: runs in the game's prefix" logged "umu-run winetricks vcrun2019 d3dx9"
 check "winetricks: with the game's Proton" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton9-20"
+: >"$log"
+g '' '|^vcrun2022' -- winetricks dead-cells
+check "winetricks menu: offers the usual fixes" shown 1 "Visual C++"
+check "winetricks menu: Tab picks several" logged "fzf --multi"
+check "winetricks menu: picked verb installed" logged "umu-run winetricks vcrun2022"
+: >"$log"
+g 'xna40 physx' '|^\+type' -- winetricks dead-cells
+check "winetricks menu: other verbs typed" logged "umu-run winetricks xna40 physx"
+: >"$log"
+g '' 'ESC' -- winetricks dead-cells
+check "winetricks menu: Esc runs nothing (umu fails without verbs)" not logged "umu-run winetricks"
+check "winetricks: no system winetricks package needed (umu uses GE's)" not grep -qE '^winetricks([[:space:]]|$)' "$repo/packages/pacman.txt"
 g '' -- folder dead-cells
 check "folder: opens the game's folder" logged "xdg-open $prefix/drive_c/GOG Games/Dead Cells"
+
+# 6b. Rendering: Auto, OpenGL, Safe mode.
+check "render: new games start on Auto" conf_has dead-cells "render = auto"
+: >"$log"
+g '' -- play dead-cells
+check "render auto: DXVK left alone" logged "WINED3D= NO_ESYNC= NO_FSYNC="
+g '' -- preview dead-cells
+check "preview: rendering shown" said "Rendering Auto (DXVK)"
+g '' '|^render' '|^opengl' 'ESC' -- edit dead-cells
+check "edit: offers exactly three ways to render" test "$(wc -l <"$home/fzf.list2")" -eq 3
+check "edit: rendering saved" conf_has dead-cells "render = opengl"
+: >"$log"
+g '' -- play dead-cells
+check "render opengl: WineD3D on, sync left alone" logged "WINED3D=1 NO_ESYNC= NO_FSYNC="
+g '' '|^render' '|^safe' 'ESC' -- edit dead-cells
+: >"$log"
+g '' -- play dead-cells
+check "render safe: WineD3D on, esync and fsync off" logged "WINED3D=1 NO_ESYNC=1 NO_FSYNC=1"
+g '' -- preview dead-cells
+check "preview: safe mode shown" said "Rendering Safe mode"
+sed -i '/^render/d' "$conf"
+: >"$log"
+g '' -- play dead-cells
+check "render: older .conf without the line counts as Auto" logged "WINED3D= NO_ESYNC= NO_FSYNC="
+
+# 6c. Check for updates.
+compat="$home/.local/share/Steam/compatibilitytools.d"
+mkdir -p "$compat/GE-Proton9-1" "$compat/GE-Proton10-3" "$compat/UMU-Proton-9.0"
+head -c 4096 /dev/zero >"$compat/GE-Proton10-3/big"
+: >"$log"
+g $'
+' -- update
+check "update: asks umu for the newest GE" logged "umu-run createprefix"
+check "update: with PROTONPATH=GE-Proton" eval 'grep -A2 "umu-run createprefix" "$log" | grep -qF "PROTONPATH=GE-Proton GAMEID=umu-default"'
+check "update: throwaway prefix deleted" not eval 'grep -A2 "umu-run createprefix" "$log" | grep -oP "WINEPREFIX=\S+" | cut -d= -f2 | xargs -r test -d'
+check "update: names the newest" said "Newest: GE-Proton10-26"
+check "update: newest kept" test -d "$compat/GE-Proton10-26"
+check "update: a version a game is set to is kept" test -d "$compat/GE-Proton9-20"
+check "update: old unused GE deleted" not test -d "$compat/GE-Proton10-3"
+check "update: old unused GE deleted (version sort)" not test -d "$compat/GE-Proton9-1"
+check "update: other Protons untouched" test -d "$compat/UMU-Proton-9.0"
+check "update: a linked games is left to dots pull" said "dots pull"
+mkdir -p "$compat/GE-Proton10-4"
+g $'n
+' -- update
+check "update: answering n keeps old versions" test -d "$compat/GE-Proton10-4"
+g $'\n' -- update
+g '' -- update
+check "update: nothing old, nothing asked" said "Nothing to tidy."
+check "list: offers check for updates" eval 'g "" "ESC" -- "" ; shown 1 "Check for updates"'
+
+# A friend's copy (a plain file, not a link) updates itself via the installer.
+friend="$work/friend-bin"
+mkdir -p "$friend"
+cp "$games" "$friend/games"
+fake curl 'echo "curl $*" >>"$FAKE_LOG"; printf "%s\n" "echo \"installer \$*\" >>\"$FAKE_LOG\"" "exit ${FAKE_INSTALL_EXIT:-0}"'
+: >"$log"
+HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" XDG_STATE_HOME="$home/.local/state" \
+    PATH="$fakes:$PATH" FAKE_LOG="$log" FAKE_FZF="$home/fzf" FAKE_INSTALL_EXIT=1 "$friend/games" update >"$out" 2>&1 <<<''
+check "friend update: runs the installer from the repo" logged "curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh"
+check "friend update: installer told it's an update" logged "installer --update"
+check "friend update: says so when it fails" said "Couldn't update it"
+rm -f "$fakes/curl"
 
 # 7. A taken name is refused and asked again.
 g $'Dead Cells GOTY\nDead Cells 2\nn\nn\n' '|DeadCells.exe' -- install "$setup"
