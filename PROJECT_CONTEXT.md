@@ -298,7 +298,8 @@ Right / Space and the media keys (work while locked, `bindl`).
   `games`, `pick-file` and (only if they have none) `MangoHud.conf` from
   main onto another Arch PC, after `pacman -S --needed umu-launcher fzf
   gamemode mangohud python-gobject`. One command, rerun to update:
-  `bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)`;
+  `curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh -o /tmp/games-install.sh; bash /tmp/games-install.sh`
+  (two steps, not `bash <(...)`, which fish rejects; the friend uses fish);
   `--remove` takes the scripts away; `--update` (what "Check for updates"
   runs) skips the welcome text. pacman is only called (with sudo) when
   `pacman -T` says a package is missing. So `games` must not depend on the
