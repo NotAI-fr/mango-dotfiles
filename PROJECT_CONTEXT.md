@@ -606,3 +606,13 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
   package is missing). Not checked live: a real GE download and pruning
   on archtop, real winetricks verbs, OpenGL/Safe mode in a real game, and
   the friend's self-update from GitHub (needs this merged to main first).
+- **2026-12-17 (friend's install: umu-launcher not found):** umu-launcher
+  is in Arch's multilib repo, which a fresh Arch has switched off, so
+  `pacman -S` said "target not found". `games-install.sh` now checks with
+  `pacman -Si`; if it's missing, it offers to uncomment `[multilib]` in
+  /etc/pacman.conf and runs `sudo pacman -Syu --needed ...` (full update,
+  no partial upgrade); answering no prints the three manual steps and
+  stops. No AUR fallback (multilib is the official home, and the AUR
+  build is a -git one). Tested by hand with a fake pacman/sudo and a
+  copy of pacman.conf (only `[multilib]` uncommented, `multilib-testing`
+  left alone). Not checked on the friend's real PC.
