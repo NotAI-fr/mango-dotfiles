@@ -11,9 +11,6 @@
     "hide-empty": false,
     "on-click": "activate"
   },
-  "mango/layout": {
-    "format": "{symbol}"
-  },
   "custom/music": {
     // music.sh prints the song (or a stop square) whenever the player changes.
     "exec": "$HOME/.config/waybar/music.sh",
@@ -25,20 +22,6 @@
     "on-click": "playerctl previous",
     "on-click-middle": "playerctl play-pause",
     "on-click-right": "playerctl next"
-  },
-  "network": {
-    "format-wifi": "󰤨",
-    "format-ethernet": "󰈀",
-    "format-linked": "󰈀",
-    "format-disconnected": "󰤭",
-    "format-disabled": "󰤭",
-    "tooltip": true,
-    "tooltip-format": "",
-    "tooltip-format-wifi": "{essid}\n{signalStrength}% ({signalStrengthApp})\nIP {ipaddr}\nGateway {gwaddr}",
-    "tooltip-format-ethernet": "",
-    "tooltip-format-disconnected": "",
-    "tooltip-format-disabled": "",
-    "on-click": "nm-connection-editor"
   },
   "bluetooth": {
     "format": "󰂯",
@@ -72,31 +55,12 @@
     "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     "on-click-right": "pavucontrol"
   },
-  "cpu": {
-    "format": "󰍛 {usage}%",
-    "interval": 10,
-    "tooltip": false
-  },
-  "memory": {
-    "format": "󰘚 {percentage}%",
-    "interval": 30,
-    "tooltip": false
-  },
   "temperature": {
     "format": "󰔏 {temperatureC}°C",
     "format-warning": "󰸁 {temperatureC}°C",
     "format-critical": "󰸁 {temperatureC}°C",
     "critical-threshold": 80,
     "interval": 10,
-    "tooltip": false
-  },
-  "battery": {
-    "format": "{icon} {capacity}%",
-    "format-icons": {
-      "default": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂"],
-      "charging": ["󰢟", "󰢜", "󰂆", "󰂇", "󰂈", "󰢝", "󰂉", "󰢞", "󰂊", "󰂋"]
-    },
-    "interval": 60,
     "tooltip": false
   },
   "custom/weather": {

@@ -20,6 +20,4 @@ budslink-git            # earbuds app (Sony WF-C510: EQ, controls, transparency)
 mpd-discord-rpc         # Discord status for mpd: its service file; install.sh
                         # builds the patched program with album art over it
 claude-desktop          # Claude app
-wttr-bin                # weather in the terminal (wttr)
 qimgv                   # image viewer and quick editor (crop X, resize R, rename F2); Qt 6, tagged release
-osu-lazer-bin

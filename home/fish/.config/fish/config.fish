@@ -1,11 +1,10 @@
-# MangoWC Fish startup. Keep this file small; reusable commands live in
-# functions/ and simple shortcuts in conf.d/mango-shortcuts.fish.
+# MangoWC Fish startup. Keep this file small; shortcuts live in
+# conf.d/mango-shortcuts.fish.
 
 # Disable Fish's default welcome greeting.
 set -g fish_greeting
 
-# Cargo may already be initialized by conf.d/termplay.env.fish, which Fish
-# sources before this file. Only fall back when Cargo is not on PATH yet.
+# Rust's cargo tools (termplay and others), only if Rust is installed.
 if not contains -- $HOME/.cargo/bin $PATH
     if test -f $HOME/.cargo/env.fish
         source $HOME/.cargo/env.fish

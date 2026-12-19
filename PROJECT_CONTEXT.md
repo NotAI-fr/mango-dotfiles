@@ -5,7 +5,7 @@ what has been decided, what was rejected, where things live and what is
 still open. If another file in the repo disagrees with this one, this one
 wins.
 
-Last updated: 2026-12-17; structure from 2026-12-10 (tidy-up: the day-by-day log was replaced by this
+Last updated: 2026-12-19; structure from 2026-12-10 (tidy-up: the day-by-day log was replaced by this
 current-state summary; the old log is in git history, see section 8).
 
 ## 1. Direction
@@ -215,9 +215,11 @@ Right / Space and the media keys (work while locked, `bindl`).
   square when idle. It stops its playerctl on exit (it used to leak one per
   restart).
 - **On the bar:** workspaces, music, clock, weather (his town, every 15 min;
-  fine in the public repo), volume, Bluetooth, network, tray, the SwayNC
-  bell, power, and a red recording dot only while recording. **Not on the
-  bar:** night light, caffeine, power profile, updates.
+  fine in the public repo), volume, Bluetooth and temperature (the notch
+  leaves those two out), tray, the SwayNC bell and power. **Not on the
+  bar:** network (Wi-Fi is in SwayNC), night light, caffeine, power
+  profile, updates, a recording dot (removed 2026-12-19, David). Only
+  modules a bar uses are kept in `modules.jsonc`.
 
 ### SwayNC: notifications and quick settings
 
@@ -320,7 +322,9 @@ Right / Space and the media keys (work while locked, `bindl`).
   dots, the theme or this laptop: chips are found by `boot_vga` (main =
   drives the screen, second = the other one), the gpu question is only
   asked on PCs with two chips, and NVIDIA's own driver gets its offload
-  variables instead of `DRI_PRIME`.
+  variables instead of `DRI_PRIME`. umu-launcher is in Arch's multilib
+  repo, off on a fresh Arch: the installer offers to switch it on and runs
+  a full `pacman -Syu` (no partial upgrade).
 
 ### Graphics
 
@@ -334,6 +338,13 @@ Right / Space and the media keys (work while locked, `bindl`).
   idle battery. install.sh copies the file to `/etc/modprobe.d/` and runs
   `mkinitcpio -P` (amdgpu loads from the boot image) when it changed. Undo:
   delete the /etc file, `sudo mkinitcpio -P`, reboot.
+- **No program can take Mango's shortcuts** (`allow_shortcuts_inhibit=0`
+  in settings.conf, 2026-12-10): Wine's exclusive fullscreen used to grab
+  the keyboard, so workspaces couldn't be switched. Cost: a VM viewer
+  couldn't pass Super+keys through (none installed).
+- **MangoHud shows 0% GPU load on the Radeon**: this GCN 1 chip gives the
+  driver no load reading, so it can't be fixed in config. The strip shows
+  the GPU clock (MHz rises when working) instead.
 
 ### Look
 
@@ -361,8 +372,8 @@ Right / Space and the media keys (work while locked, `bindl`).
   comes from a `playerctl --follow` watcher started by `lock.sh`.
 - **Icons** Papirus-Dark (folders tinted per theme), **cursor** Bibata
   Modern, **GTK** adw-gtk3-dark, **Qt** qt6ct with a generated palette.
-- **fastfetch:** the small built-in Arch logo, about 59x16, labels in the
-  theme's blue/magenta/cyan.
+- **fastfetch:** a braille planet picture from `ascii.txt` (David likes it,
+  2026-12-19), labels in the theme's blue/magenta/cyan.
 
 ### Apps
 
@@ -376,7 +387,7 @@ rmpc + mpd,
 mpdscribble (Last.fm), cava, mpv (ModernZ), Syncthing, qimgv (image viewer
 and quick editor: X crop, R resize, F2 rename; follows qt6ct colours),
 Luciole (file manager and the portal's file chooser), Helium, Proton Pass,
-Vesktop, Fragments, Obsidian (study notes), budslink (Sony WF-C510 earbuds; `budslink-git`), the
+Vesktop, Fragments, Obsidian (study notes), Apostrophe (Markdown editor), budslink (Sony WF-C510 earbuds; `budslink-git`), the
 Claude app, power-profiles-daemon, umu-launcher, gamemode, MangoHud.
 
 **Obsidian:** `theme` fills `themes/templates/.config/obsidian/mango.css`
@@ -414,9 +425,9 @@ Don't bring these back without a new request from David.
 - **Wallpaper picker:** favourites, random, shrinking side cards, one big
   picture with dots, a plain grid, a big preview over a filmstrip. Named
   walls (numbers only).
-- **fastfetch:** custom, tall, braille and ASCII-art logos (all tried
-  2026-12-03; keep the small Arch logo).
-- **Recorder:** region recording.
+- **fastfetch:** the custom, tall and ASCII-art logos tried 2026-12-03
+  (the current planet picture is David's pick).
+- **Recorder:** region recording; a recording dot on the bar.
 - **Apps:** JetBrainsMono (FiraMono instead), gThumb (too slow to open),
   swayimg (view only), Lutris, Vesktop glass, `papirus-folders`, blur in
   Mango.
@@ -447,7 +458,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper |
 | `hypr` | `~/.config/hypr/` | hyprlock, hypridle, `scripts/lock.sh`, `scripts/weather.sh` |
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
-| `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc; `termplay.env.fish` for cargo tools) |
+| `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
 | `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `buds`, `secrets-backup`, `mpd-discord-art` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
@@ -485,8 +496,7 @@ Not stowed:
   `config.jsonc` (it includes `modules.jsonc`) and `style.css` (imports
   `colors.css`, a skin and `common.css`). Its buttons open other things:
   weather opens `weather-tui.sh`, power opens wlogout, the bell toggles
-  SwayNC, volume mutes (right click pavucontrol). `rofi-record.sh` sends
-  signal RTMIN+10 so the recording dot appears at once.
+  SwayNC, volume mutes (right click pavucontrol).
 - **SwayNC tiles** run the same scripts as the keys (`night-light`,
   `caffeine`, `vpn`, `mic-mute`, `buds`), with `toggle true|false`, and ask
   their state when the panel opens.
@@ -522,11 +532,6 @@ Not stowed:
   recolour without a restart per Obsidian's docs, none of it seen in a real
   Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
   `dots pull` updating `~/Study` (tested only with fake repos).
-- **Pending on David (needs sudo):** if not done yet,
-  `sudo pacman -S vulkan-intel vulkan-radeon mesa-utils mangohud
-  libva-intel-driver`. Also the Radeon setting:
-  `sudo install -Dm644 ~/mango-dotfiles/system/modprobe.d/amdgpu.conf
-  /etc/modprobe.d/amdgpu.conf`, `sudo mkinitcpio -P`, reboot.
 - **Games for a friend:** the installer was tested only in a container
   (fake pacman, files from the repo); not yet run on a real friend's PC.
   The NVIDIA offload path is untested on real hardware.
@@ -556,82 +561,6 @@ Anything not yet seen live is listed as unverified (section 5).
 
 ## 8. History
 
-Until 2026-12-10 this file also kept a day-by-day progress log (about 1,900
-lines). It was replaced by this summary to keep the file readable. Every
-earlier version, with the reasons and test evidence for each change, is in
-git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
-(PRs 1-66).
-- **2026-12-10 (Radeon works; fullscreen games and the GPU 0%):** After the
-  on-PC thread set amdgpu runpm=0 (the Radeon kept failing to wake from
-  its power-off), Ultrakill (DXVK) runs on "AMD Radeon HD 8600M Series".
-  Two follow-ups from David:
-  - In Ultrakill's fullscreen he couldn't switch workspaces; Balatro
-    (borderless) was fine. Wine's exclusive fullscreen grabs the keyboard
-    through Xwayland, which uses the keyboard-shortcuts-inhibit protocol,
-    and Mango honours it by default (`allow_shortcuts_inhibit`, default 1,
-    found in mangowc's source and docs/window-management/rules.md). Now
-    `allow_shortcuts_inhibit=0` in settings.conf: no program can take
-    Mango's shortcuts. Cost: a VM or remote-desktop viewer couldn't pass
-    Super+keys through (none installed).
-  - MangoHud's GPU load reads 0% on the Radeon: MangoHud reads AMD load
-    only from gpu_metrics or gpu_busy_percent (amdgpu.cpp), and the SI
-    power code doesn't provide a load reading for this GCN 1 chip. Can't
-    be fixed in config. The load can't be hidden without hiding the GPU
-    temperature too (both are in MangoHud's gpu_stats block), so the
-    strip keeps it, adds `gpu_core_clock` (MHz: rises when working), and
-    the config explains the 0%.
-  Tests: games 120 pass (unchanged). Not checked live: workspace switching
-  in Ultrakill's fullscreen after a Mango reload, the MHz reading.
-- **2026-12-13 (`study` set up by the dotfiles):** David's flashcard app
-  `study` was a hand-made link to `~/Study/study.py`. It stays in its own
-  private repo (where its notes and decks are, which this public repo must
-  not hold, and where the study chat keeps working on it); install.sh now
-  clones that repo and makes the link, and pacman.txt lists what it needs.
-  Tests: install 116 pass, dots 80 pass; `install.sh --dry-run` on archtop
-  sees the repo and link already there. Not checked: a real fresh install
-  (the clone needs the GitHub sign-in first).
-- **2026-12-16 (`dots doctor`):** one read-only command to check the whole
-  setup when something feels off, instead of guessing. Kept inside `dots`
-  (no new script, no timer). Tests: dots-doctor 22 pass (fake pacman and
-  theme, real stow, checks nothing is changed), dots 81 pass, shellcheck
-  clean. Not run on archtop yet.
-- **2026-12-16 (`dots pull` updates Study):** `dots pull` now also brings
-  `~/Study` up to date, by fast-forward only, after the dotfiles part (also
-  when that part refused over unsaved work, keeping its failure code). Why
-  fast-forward only: the `study` app already commits, rebases and pushes
-  itself, so dots must never make history there. Unsaved changes, local
-  results not uploaded yet, no branch, or no network: Study is left as it
-  is, with a plain note. Read-only check of the Study repo first: the app
-  compiles, its JSON commands run, every Obsidian `[[link#heading]]` in its
-  notes resolves, it has no symlinks, and `study.py` is executable in git,
-  so a pull keeps the link working. Tests: dots 107 pass (27 new, fake
-  Study repo and fake GitHub). Not checked live on archtop.
-- **2026-12-16 (`study` is the repo's script, not a link):** the first
-  live `dots doctor` on archtop flagged `~/.local/bin/study` pointing into
-  the repo. On 2026-12-14 the hand-made link had become a two-line script
-  (`exec python3 ~/Study/study.py`) and `dots save` adopted it, so stow now
-  links it. That works, and it is simpler than a direct link (needs no run
-  permission, no special case), so it is now the only way: install.sh no
-  longer makes its own link (that would fight stow), and doctor and pull
-  check `~/Study/study.py` instead. Tests: dots-doctor 24, dots 104,
-  install 115 (as a normal user) pass.
-- **2026-12-17 (`games` ready for a friend):** David wants to give `games`
-  to a friend (Arch). Added the Rendering choice, the winetricks fix menu
-  and "Check for updates" (see section 3, Games). Also fixed: Ctrl-W with
-  nothing typed used to call `umu-run winetricks` with no verbs, which umu
-  refuses. Tests: games 160 pass (40 new: fake umu "downloads" a GE, fake
-  curl for the friend's self-update), shellcheck clean; installer run by
-  hand as a normal user with a fake pacman (asks for sudo only when a
-  package is missing). Not checked live: a real GE download and pruning
-  on archtop, real winetricks verbs, OpenGL/Safe mode in a real game, and
-  the friend's self-update from GitHub (needs this merged to main first).
-- **2026-12-17 (friend's install: umu-launcher not found):** umu-launcher
-  is in Arch's multilib repo, which a fresh Arch has switched off, so
-  `pacman -S` said "target not found". `games-install.sh` now checks with
-  `pacman -Si`; if it's missing, it offers to uncomment `[multilib]` in
-  /etc/pacman.conf and runs `sudo pacman -Syu --needed ...` (full update,
-  no partial upgrade); answering no prints the three manual steps and
-  stops. No AUR fallback (multilib is the official home, and the AUR
-  build is a -git one). Tested by hand with a fake pacman/sudo and a
-  copy of pacman.conf (only `[multilib]` uncommented, `multilib-testing`
-  left alone). Not checked on the friend's real PC.
+This file keeps no day-by-day log: decisions go in section 2 or 3, open
+checks in section 5. The reasons and test evidence for every change are in
+git (`git log -p -- PROJECT_CONTEXT.md`) and in the pull requests on GitHub.
