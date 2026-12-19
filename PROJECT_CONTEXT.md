@@ -342,7 +342,13 @@ Right / Space and the media keys (work while locked, `bindl`).
   dropped). Vesktop's GIF picker shows only an accent ring on hover
   (Discord's hover tint used a colour the theme makes solid and hid the
   GIF). Rofi: accent border and selection tint, rounded rows, no row
-  lines.
+  lines; the selected row's text is the normal text colour (accent text
+  on the tint was 3.6:1 with Gruvbox's darker accents, 2026-12-19).
+- **Power menu (wlogout) hover:** deep accent (primary_container) with an
+  accent outline, not a bright accent fill, which hid the grey icons.
+- **Kate numbers and constants are magenta** (Gruvbox purple, Catppuccin
+  pink), so they no longer match Gruvbox's yellow keywords. Under Material
+  You magenta becomes the secondary colour, the same as types.
 - **Lock screen:** white text over a darkened blurred screenshot, glass
   cards for weather/clock/date and for now playing with clickable
   previous/play/next. No text shadows (they lagged the HD 4400). Media info
