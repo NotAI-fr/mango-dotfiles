@@ -29,12 +29,28 @@ if test -d $HOME/.config/mango/cli
     fish_add_path --path --prepend --move $HOME/.config/mango/cli
 end
 
-if command -q starship
-    starship init fish | source
+# starship (the prompt) and zoxide (`z`) each print a setup script for fish.
+# Running them on every new terminal costs two extra programs, which is
+# noticeable on this dual-core, so the scripts are saved in ~/.cache/fish and
+# only made again when the program is updated (its file is newer).
+function __mango_cached_init --argument-names name
+    set -l bin (command -s $name); or return
+    set -l cache ~/.cache/fish/$name-init.fish
+    if not test -s $cache; or test (path mtime $bin) -gt (path mtime $cache)
+        mkdir -p ~/.cache/fish
+        # starship's short init runs starship again; --print-full-init does not.
+        switch $name
+            case starship
+                starship init fish --print-full-init >$cache
+            case '*'
+                $name init fish >$cache
+        end
+    end
+    source $cache
 end
-if command -q zoxide
-    zoxide init fish | source
-end
+__mango_cached_init starship
+__mango_cached_init zoxide
+functions -e __mango_cached_init
 
 # Fish saves history immediately, shares it across sessions, and removes
 # duplicate entries by default. Existing Zsh history is deliberately untouched.
