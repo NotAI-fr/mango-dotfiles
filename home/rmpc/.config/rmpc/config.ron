@@ -52,9 +52,6 @@
             "z":       ToggleRepeat,
             "X":       ToggleRandom,
 
-            // F (or 6): the Player tab, big artwork, song details, lyrics.
-            "6":       SwitchToTab("Player"),
-            "f":       SwitchToTab("Player"),
         },
 
         navigation: {
@@ -162,34 +159,6 @@
         (
             name: "Search",
             pane: Pane(Search),
-        ),
-        // Player: artwork on the left; on the right the song details
-        // ("player_info" in the theme file) and 5 lyric lines, the one being
-        // sung in the middle. Every part has its own box (David's call).
-        // Volume, repeat, shuffle and the progress bar stay in rmpc's header
-        // and footer as on every tab.
-        (
-            name: "Player",
-            pane: Split(
-                direction: Horizontal,
-                panes: [
-                    (size: "45%", borders: "ALL", border_symbols: Rounded, pane: Pane(AlbumArt)),
-                    (size: "55%", pane: Split(
-                        direction: Vertical,
-                        panes: [
-                            (size: "5", borders: "ALL", border_symbols: Rounded, pane: Component("player_info")),
-                            (size: "100%", borders: "ALL", border_symbols: Rounded, pane: Split(
-                                direction: Vertical,
-                                panes: [
-                                    (size: "45%", pane: Pane(Empty())),
-                                    (size: "5", pane: Pane(Lyrics)),
-                                    (size: "45%", pane: Pane(Empty())),
-                                ],
-                            )),
-                        ],
-                    )),
-                ],
-            ),
         ),
     ],
 )

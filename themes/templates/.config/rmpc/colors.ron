@@ -191,28 +191,6 @@
         ],
     ),
     components: {
-        // The Player tab's song details (the tab itself is in config.ron):
-        // title, artist, then e.g. "WRLD ON DRUGS · 2018 · mp3 · 320 kbps".
-        "player_info": Split(
-            direction: Vertical,
-            panes: [
-                (size: "1", pane: Pane(Property(content: [
-                    (kind: Property(Song(Title)), style: (modifiers: "Bold"),
-                        default: (kind: Property(Song(Filename)), style: (modifiers: "Bold"))),
-                ], align: Center, scroll_speed: 1))),
-                (size: "1", pane: Pane(Property(content: [
-                    (kind: Property(Song(Artist)), style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
-                        default: (kind: Text("Unknown artist"), style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"))),
-                ], align: Center, scroll_speed: 1))),
-                (size: "1", pane: Pane(Property(content: [
-                    (kind: Property(Song(Album)), style: (fg: "{{colors.on_surface_variant.default.hex}}"),
-                        default: (kind: Text("Unknown album"), style: (fg: "{{colors.on_surface_variant.default.hex}}"))),
-                    (kind: Group([(kind: Text(" · ")), (kind: Property(Song(Other("date"))))]), style: (fg: "{{colors.on_surface_variant.default.hex}}")),
-                    (kind: Group([(kind: Text(" · ")), (kind: Property(Song(FileExtension)))]), style: (fg: "{{colors.outline.default.hex}}")),
-                    (kind: Group([(kind: Text(" · ")), (kind: Property(Status(Bitrate))), (kind: Text(" kbps"))]), style: (fg: "{{colors.outline.default.hex}}")),
-                ], align: Center, scroll_speed: 1))),
-            ],
-        ),
         "state": Pane(Property(
             content: [
                 (kind: Text("["), style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold")),

@@ -1087,13 +1087,6 @@ check "SwayNC: Mic off button runs mic-mute" grep -qF 'mic-mute toggle $SWAYNC_T
 # shellcheck disable=SC2016  # the literal text in launch.conf
 check "login restores mic mute" grep -qx 'exec_once=$HOME/.local/bin/mic-mute restore' "$repo/home/mango/.config/mango/config.d/launch.conf"
 
-# rmpc's Player tab: big artwork, song details and a few lyric lines, each
-# in its own box; F and 6 open it.
-rc="$repo/home/rmpc/.config/rmpc/config.ron"
-check "rmpc: has a Player tab" grep -qF 'name: "Player"' "$rc"
-check "rmpc: Player tab shows 5 lyric lines" grep -qF '(size: "5", pane: Pane(Lyrics))' "$rc"
-check "rmpc: F opens the Player tab" grep -qF '"f":       SwitchToTab("Player")' "$rc"
-check "rmpc: the theme defines the Player tab's song details" grep -qF '"player_info":' "$repo/themes/templates/.config/rmpc/colors.ron"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]
