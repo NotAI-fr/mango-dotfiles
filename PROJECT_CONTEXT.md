@@ -375,7 +375,13 @@ running rmpc a config whose only tab is "Player" plus the theme
 Changing theme drops rmpc back to the normal view. The player shows only 5
 lyric lines, each part in its own box (David: without boxes it blends), and zooms kitty's text 1.5x (`kitten @ set-font-size` over
 kitty's `listen_on` socket; a terminal can't size text per pane), both set at
-the top of `rmpc-focus`.
+the top of `rmpc-focus`. A second boxed line under the progress bar shows
+playing/paused, repeat, shuffle, single, consume (bold accent = on, grey =
+off) and a volume slider. If rmpc is closed while the player shows, a
+helper waiting on rmpc's process resets kitty's text size, so the shell
+isn't left zoomed. The swap order (zoom, theme, config) avoids the blank
+frame rmpc leaves after a theme-only change.
+In the player, Esc goes back too, and 1-5 go back to that tab.
 
 ### Sound
 
