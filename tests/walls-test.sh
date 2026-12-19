@@ -170,6 +170,45 @@ FAKE_THEME=gruvbox run y remove
 check "remove: works on the theme you are on" not test -e "$repo/home/wallpapers/Pictures/Wallpapers/gruvbox/1.jpg"
 check "remove: leaves other themes alone" test -f "$stored/1.jpg"
 
+# Past 9: numbers sort as numbers (2 before 10), so renumbering never mixes
+# up 10, 11, 12 with 1, 2, and no picture is lost on the way.
+more_walls() {   # more_walls N: walls 6..N on top of new_home's 1-5
+    local i
+    for ((i = 6; i <= $1; i++)); do
+        echo "w$i" >"$stored/$i.jpg"
+        ln -s "$stored/$i.jpg" "$folder/$i.jpg"
+    done
+}
+new_home
+more_walls 12
+echo "$folder/11.jpg" >"$home/.config/current-wallpaper"
+answers '|/(2|10)\.jpg$'
+run y remove
+check "remove past 9: listed 1 to 12 in number order" is "$work/fzf.list1" "$(printf "$folder/%s.jpg\n" {1..12})"
+check "remove past 9: 10 walls left" test "$(find "$stored" -type f | wc -l)" = 10
+check "remove past 9: every kept picture, in order, numbered 1-10" \
+    eval '[[ $(for i in {1..10}; do cat "$stored/$i.jpg"; done | tr "\n" " ") == "w1 w3 w4 w5 w6 w7 w8 w9 w11 w12 " ]]'
+check "remove past 9: no 11 or 12 left" not test -e "$stored/11.jpg" -o -e "$stored/12.jpg"
+check "remove past 9: links in ~ match" is "$folder/10.jpg" w12
+check "remove past 9: no links left pointing at nothing" test -z "$(find "$folder" -xtype l)"
+check "remove past 9: the desktop wall (11) is now called 9" is "$home/.config/current-wallpaper" "$folder/9.jpg"
+echo picked >"$home/elsewhere.png"
+run n add "$home/elsewhere.png"
+check "add past 9: the next number is 11, not 2 or 10" said "elsewhere.png  ->  11.jpg"
+
+# A wall named other than a number keeps its name; other kinds of picture
+# keep their ending when they move down; nothing is overwritten.
+new_home
+echo "s" >"$stored/sunset.jpg"; ln -s "$stored/sunset.jpg" "$folder/sunset.jpg"
+echo "p6" >"$stored/6.png"; ln -s "$stored/6.png" "$folder/6.png"
+answers '|/1\.jpg$'
+run y remove
+check "remove: a named wall keeps its name" is "$stored/sunset.jpg" s
+check "remove: a PNG moves down as a PNG" is "$stored/5.png" p6
+check "remove: …and nothing is left at 6" not test -e "$stored/6.png"
+check "remove: the others move down" eval '[[ $(cat "$stored/1.jpg" "$stored/4.jpg") == $(printf "w2\nw5") ]]'
+check "remove: 6 pictures left" test "$(find "$stored" -type f | wc -l)" = 6
+
 # --- Tidy (walls deleted by hand) ---------------------------------------------------
 
 new_home

@@ -450,6 +450,45 @@ g $'y\ny\n' -- remove dead-cells
 check "remove: y y deletes the prefix in ~/Games" not test -e "$home/Games/dead-cells"
 check "remove: ~/Games itself stays" test -d "$home/Games"
 
+# 12b. Removing never deletes anything outside ~/Games, nor ~/Games itself,
+# nor a prefix another game still uses.
+new_home
+g $'Dead Cells\n\n\n' '|DeadCells.exe' -- install "$setup"
+g $'Dead Cells Launcher\n\n\n' -- add "$home/Games/dead-cells/drive_c/GOG Games/Dead Cells/Launcher.exe"
+check "shared: the second game uses the same prefix" conf_has dead-cells-launcher "prefix = ~/Games/dead-cells"
+g $'y\ny\n' -- remove dead-cells
+check "shared: a prefix another game uses is kept" test -f "$home/Games/dead-cells/drive_c/GOG Games/Dead Cells/Launcher.exe"
+check "shared: says why" said "Dead Cells Launcher still use(s) it"
+check "shared: the removed game is off the list" not test -e "$home/.config/games/dead-cells.conf"
+check "shared: the other game is still listed" test -f "$home/.config/games/dead-cells-launcher.conf"
+g $'y\ny\n' -- remove dead-cells-launcher
+check "shared: the last game out may delete it" not test -e "$home/Games/dead-cells"
+
+# Hand-edited prefixes that point at ~/Games itself, out of it with .., at
+# ~, or through a link inside ~/Games to somewhere else.
+mkdir -p "$home/Games/keep-me" "$home/Documents" "$work/outside-$homes"
+touch "$home/Games/keep-me/save.dat" "$home/Documents/thesis.odt" "$work/outside-$homes/save.dat"
+ln -s "$work/outside-$homes" "$home/Games/linked"
+for p in '~/Games' '~/Games/' '~/Games/../Documents' '~' '~/Games/linked' '~/Games/keep-me/..'; do
+    printf 'name = Odd\nprefix = %s\nexe = drive_c/odd.exe\n' "$p" >"$home/.config/games/odd.conf"
+    g $'y\ny\n' -- remove odd
+    check "odd prefix $p: the game is still removed" not test -e "$home/.config/games/odd.conf"
+done
+check "odd prefixes: ~/Games and what is in it survive" test -f "$home/Games/keep-me/save.dat"
+check "odd prefixes: ~/Documents survives" test -f "$home/Documents/thesis.odt"
+check "odd prefixes: a folder a link in ~/Games points to survives" test -f "$work/outside-$homes/save.dat"
+check "odd prefixes: the home folder survives" test -d "$home/Documents"
+
+# A cancelled install into a prefix that was already there (kept, with its
+# saves, when the game was removed before) never offers to delete it.
+mkdir -p "$home/Games/thing/drive_c/users"
+touch "$home/Games/thing/drive_c/users/save.dat"
+echo installer >"$home/Downloads/setup_thing.exe"
+g $'Thing\ny\n' 'ESC' -- install "$home/Downloads/setup_thing.exe"
+check "cancel into an old prefix: its saves are kept" test -f "$home/Games/thing/drive_c/users/save.dat"
+check "cancel into an old prefix: says it kept it" said "it was there before this install"
+check "cancel into an old prefix: nothing saved" not test -e "$home/.config/games/thing.conf"
+
 # 13. Other PCs (a friend's): one graphics chip, or an NVIDIA second chip.
 one="$work/one-gpu/class/drm"
 mkdir -p "$one/card0" "$work/one-gpu/devices/0000:00:02.0"
