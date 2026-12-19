@@ -381,6 +381,7 @@ off) and a volume slider. If rmpc is closed while the player shows, a
 helper waiting on rmpc's process resets kitty's text size, so the shell
 isn't left zoomed. The swap order (zoom, theme, config) avoids the blank
 frame rmpc leaves after a theme-only change.
+In the player, Esc goes back too, and 1-5 go back to that tab.
 
 ### Sound
 
