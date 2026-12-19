@@ -18,7 +18,6 @@ MIX_FILE="${XDG_RUNTIME_DIR:-/tmp}/rofi-record-mix"
 # ==========================================
 if pgrep -x "wf-recorder" > /dev/null; then
     pkill -INT -x "wf-recorder"
-    pkill -RTMIN+10 -x waybar   # hide the bar's red recording dot
     if [[ -f "$MIX_FILE" ]]; then
         sleep 1
         while read -r module; do pactl unload-module "$module"; done < "$MIX_FILE"
@@ -103,4 +102,3 @@ if ! $STARTED; then
     rm -f "$FILE"
     record -c libx264 -p preset=ultrafast -p crf=16 -x yuv420p
 fi
-pkill -RTMIN+10 -x waybar   # show the bar's red recording dot

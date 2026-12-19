@@ -37,15 +37,10 @@ window#waybar label {
  * "|" line on its left (from the old Polybar bar). */
 #workspaces,
 #custom-music,
-#network,
 #bluetooth,
 #wireplumber,
-#cpu,
-#memory,
 #temperature,
-#battery,
 #custom-weather,
-#custom-recording,
 #custom-notification,
 #custom-power,
 #clock,
@@ -150,11 +145,6 @@ window#waybar label {
     color: @fg_soft;
 }
 
-/* The recording dot is always red: it only shows while recording. */
-#custom-recording {
-    color: @error;
-}
-
 /* States worth noticing. */
 #bluetooth.connected,
 #custom-notification.notification,
@@ -171,10 +161,8 @@ window#waybar label {
     color: @fg_dim;
 }
 
-#network.disconnected,
 #temperature.warning,
-#temperature.critical,
-#battery.critical {
+#temperature.critical {
     color: @error;
 }
 

@@ -55,7 +55,6 @@ playerctl
 networkmanager
 bluez
 bluez-utils
-bc
 rsync
 curl
 imagemagick             # magick: walls turns new walls into JPGs
@@ -80,8 +79,8 @@ rofi-calc
 fzf                     # also the menus of `study`, the flashcard app
 
 # study, the flashcard app (~/Study): runs on Python, opens notes in Obsidian
+# (obsidian itself is under Apps)
 python
-obsidian
 xdg-utils               # xdg-open: how study hands a note to Obsidian
 less                    # git and man show long output through it
 
@@ -122,4 +121,4 @@ power-profiles-daemon   # power profiles; Mango sets "performance" at login
 python-pipx             # installs juice-lyrics (and its `999` command)
 rust                    # builds the patched mpd-discord-rpc (album art)
 cloudflared             # the art tunnel mpd-discord-rpc's supervisor starts
-apostrophe
+apostrophe              # Markdown editor
