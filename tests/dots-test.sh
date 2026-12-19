@@ -349,6 +349,69 @@ out=$(dots pull)
 check "Study talked about without ~/Study: $out" not grep -q "Study" <<<"$out"
 mv "$work/Study-away" "$home/Study"
 
+# 9. Names with spaces and accents. git puts such names in quotes in its
+# status list, and `dots undo` then asked git for a file called
+# '"home/.../my theme.conf"', which does not exist (fixed 2026-12-19).
+git -C "$other" fetch -q && git -C "$other" reset -q --hard origin/main
+check "dotfiles not clean before the names tests" test -z "$(git -C "$repo" status --porcelain)"
+echo "background #000000" >"$home/.config/kitty/my theme.conf"
+echo "x" >"$home/.config/kitty/café.conf"
+status=$(dots status)
+check "status does not list a new name with a space: $status" grep -qF "~/.config/kitty/my theme.conf" <<<"$status"
+check "status does not list a new name with an accent: $status" grep -qF "~/.config/kitty/café.conf" <<<"$status"
+echo y | dots save "Names" >/dev/null
+check "a name with a space was not adopted" test -L "$home/.config/kitty/my theme.conf"
+check "a name with an accent was not adopted" test -L "$home/.config/kitty/café.conf"
+check "the names were not committed" eval "git -C '$repo' ls-files -z | tr '\0' '\n' | grep -qx 'home/kitty/.config/kitty/my theme.conf'"
+echo "background #ffffff" >"$home/.config/kitty/my theme.conf"
+echo "y" >"$home/.config/kitty/café.conf"
+status=$(dots status)
+check "status quotes or mangles a changed name: $status" grep -qE '^  changed   ~/.config/kitty/my theme.conf$' <<<"$status"
+check "status shows an accent as a code: $status" grep -qE '^  changed   ~/.config/kitty/café.conf$' <<<"$status"
+out=$(printf '1 2\n' | dots undo 2>&1)
+check "undo failed on names with a space or accent: $out" not grep -q "dots:" <<<"$out"
+check "undo did not put the name with a space back" grep -qx "background #000000" "$home/.config/kitty/my theme.conf"
+check "undo did not put the name with an accent back" grep -qx "x" "$home/.config/kitty/café.conf"
+check "undo changed the spaced link into a file" test -L "$home/.config/kitty/my theme.conf"
+# Deleting one in ~ deletes it from the repo too.
+rm "$home/.config/kitty/my theme.conf"
+out=$(printf 'y\ny\n' | dots save 2>&1)
+check "a deleted name with a space stayed in the repo: $out" test ! -e "$repo/home/kitty/.config/kitty/my theme.conf"
+check "the café link went with it" test -L "$home/.config/kitty/café.conf"
+# One added on GitHub gets its link on pull.
+git -C "$other" fetch -q && git -C "$other" reset -q --hard origin/main
+echo "z" >"$other/home/kitty/.config/kitty/tab bar.conf"
+edit_elsewhere "Spaced name on GitHub"
+out=$(dots pull)
+check "pull did not link a name with a space: $out" test -L "$home/.config/kitty/tab bar.conf"
+check "pull showed the name in quotes: $out" grep -qE '^  new +~/.config/kitty/tab bar.conf$' <<<"$out"
+
+# 10. A whole package folder deleted in the repo: its links go, nothing else.
+# Before 2026-12-19 save stopped with "stow could not link newapp".
+check "newapp was not linked before the test" test -L "$home/.config/newapp/newapp.conf"
+rm -r "$repo/home/newapp"
+echo "mine" >"$home/.config/newapp/notes.txt"   # the app's own file, not ours
+out=$(dots status)
+check "status does not list the dead newapp link: $out" grep -qF "~/.config/newapp/newapp.conf" <<<"$out"
+out=$(echo y | dots save 2>&1)
+check "save stopped over a package folder deleted whole: $out" not grep -q "dots:" <<<"$out"
+check "the dead newapp link is still there" not test -L "$home/.config/newapp/newapp.conf"
+check "a file of the app's own next to it was removed" test -f "$home/.config/newapp/notes.txt"
+check "kitty's links went too" test -L "$home/.config/kitty/kitty.conf"
+
+# 11. Pull where a real file the repo never had (one dots skips, like a
+# log) sits where GitHub adds a file: it says so and never overwrites it.
+git -C "$other" fetch -q && git -C "$other" reset -q --hard origin/main
+echo "my own log" >"$home/.config/kitty/session.log"
+echo "from GitHub" >"$other/home/kitty/.config/kitty/session.log"
+edit_elsewhere "Log file on GitHub"
+out=$(dots pull 2>&1)
+check "pull did not say kitty could not be linked: $out" grep -q "COULD NOT LINK kitty" <<<"$out"
+check "pull overwrote a real file in ~" grep -qx "my own log" "$home/.config/kitty/session.log"
+check "pull broke kitty's other links" test -L "$home/.config/kitty/kitty.conf"
+rm "$home/.config/kitty/session.log"
+stow --no-folding -d "$repo/home" -t "$home" --restow kitty
+
 if command -v shellcheck >/dev/null; then
     check "shellcheck found problems" shellcheck "$real_repo/home/bin/.local/bin/dots"
 else

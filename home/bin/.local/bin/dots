@@ -62,8 +62,13 @@ ask() {   # ask "question": true on y/yes
     [[ ${answer,,} == y || ${answer,,} == yes ]]
 }
 # --no-pager: show git output straight in the terminal, never through less
-# (a PC without less got "cannot run less").
-git_() { git --no-pager -C "$repo" "$@"; }
+# (a PC without less got "cannot run less"). core.quotePath=false: names
+# with accents come out as they are, not as "\303\251" codes.
+git_() { git --no-pager -c core.quotePath=false -C "$repo" "$@"; }
+# Changed files, one `git status --porcelain` line each ("XY path"). -z keeps
+# names with spaces plain: without it git puts them in quotes, and the
+# quoted name then matched no file (`dots undo` failed on "my file.conf").
+changes() { git_ status --porcelain -z "$@" | tr '\0' '\n'; }
 
 [[ -d $repo/.git ]] || fail "no git repo at $repo"
 
@@ -173,7 +178,7 @@ show_changes() {
     while IFS= read -r line; do
         describe "$line"
         any=0
-    done < <(git_ status --porcelain --untracked-files=all)
+    done < <(changes --untracked-files=all)
     return $any
 }
 
@@ -235,11 +240,13 @@ cmd_save() {
     fi
     # Re-link every package with new, moved or deleted files: this links files
     # adopted above and files you put straight into the repo, and drops links
-    # to files you deleted there.
+    # to files you deleted there. A package folder deleted whole has nothing
+    # to link (stow would stop the save); its links go with the dead ones below.
     while read -r pkg; do
+        [[ -d $packages/$pkg ]] || continue
         stow --no-folding -d "$packages" -t "$HOME" --restow "$pkg" ||
             fail "stow could not link $pkg; the files are in $packages/$pkg"
-    done < <({ cut -f2 <<<"$adopt"; printf '%s\n' "$relink"; git_ status --porcelain --untracked-files=all |
+    done < <({ cut -f2 <<<"$adopt"; printf '%s\n' "$relink"; changes --untracked-files=all |
         sed -n 's|^...home/\([^/]*\)/.*|\1|p'; } | grep -v '^$' | sort -u)
 
     # Links left pointing at files that are no longer in the repo (stow
@@ -425,7 +432,7 @@ pull_study() {
 
 # Changed or deleted files that undo can put back, one repo path per line.
 undoable() {
-    git_ status --porcelain | while IFS= read -r line; do
+    changes | while IFS= read -r line; do
         case ${line:0:2} in
             "??") ;;                       # new: nothing saved to go back to
             *) say "${line:3}" ;;

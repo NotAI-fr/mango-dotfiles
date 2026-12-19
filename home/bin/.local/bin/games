@@ -469,7 +469,8 @@ install_game() {
     slug=${picked%%$'\t'*} name=${picked#*$'\t'}
     prefix="$games_dir/$slug"
 
-    [[ -d $prefix ]] && say "Note: $(shorten "$prefix") already exists; the installer runs inside it."
+    local existed=0
+    [[ -d $prefix ]] && existed=1 && say "Note: $(shorten "$prefix") already exists; the installer runs inside it."
     mkdir -p "$prefix" "$state_dir"
     before=$(mktemp)
     all_exes "$prefix" >"$before"
@@ -484,7 +485,11 @@ install_game() {
     if ! exe=$(pick_exe "$prefix" "$before"); then
         rm -f "$before"
         say "Nothing was saved."
-        if ask "Delete the prefix $(shorten "$prefix") too?" n; then remove_prefix "$prefix"; fi
+        # A prefix that was there before (one kept when a game was removed,
+        # with its saves) is never offered for deleting here.
+        if ((existed)); then
+            say "Kept $(shorten "$prefix"): it was there before this install."
+        elif ask "Delete the prefix $(shorten "$prefix") too?" n; then remove_prefix "$prefix"; fi
         return 0
     fi
     rm -f "$before"
@@ -756,7 +761,16 @@ remove_game() {
         "$state_dir/$slug-install.log"
     say "Removed $name from the list and the app launcher."
     [[ $exe != "$prefix/"* && -f $exe ]] && say "Its own folder is untouched: $(shorten "$(dirname "$exe")")"
-    if [[ -d $prefix ]]; then
+    # Another game in the same prefix (an exe added from inside it) still
+    # needs it: deleting it would delete that game too.
+    local other others=()
+    for other in $(slugs); do
+        [[ $(realpath -m -- "$(prefix_of "$other")") == "$(realpath -m -- "$prefix")" ]] &&
+            others+=("$(get "$other" name)")
+    done
+    if ((${#others[@]})); then
+        say "Kept $(shorten "$prefix"): $(printf '%s, ' "${others[@]}" | sed 's/, $//') still use(s) it."
+    elif [[ -d $prefix ]]; then
         size=$(du -sh -- "$prefix" 2>/dev/null | cut -f1)
         if ask "Also delete its prefix $(shorten "$prefix") (${size:-?})? Saves are often in there." n; then
             remove_prefix "$prefix"

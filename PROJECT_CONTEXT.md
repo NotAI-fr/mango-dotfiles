@@ -45,7 +45,10 @@ These are agreed. Don't reopen them without new evidence.
     colour files, app state, backups, secret-looking names, compiled
     programs or launchers in `~/.local/share/applications`), removes dead
     links into the repo, asks (default no) before deleting repo files whose
-    link you deleted, commits and pushes.
+    link you deleted, commits and pushes. A package folder deleted whole
+    in the repo just loses its links (it used to stop the save). Names
+    with spaces or accents work everywhere (`dots undo` failed on them
+    before 2026-12-19).
   - `dots undo`: pick files to put back as at the last save (fzf);
     `--all` asks first.
   - `dots pull` (alias `sync`): refuses while `dots status` shows anything,
@@ -269,6 +272,9 @@ Right / Space and the media keys (work while locked, `bindl`).
 - Install runs `setup.exe` in a fresh prefix and offers only the exes that
   appeared (installers, uninstallers and redistributables hidden). Add
   takes an unpacked exe. Every "where is the file" step uses `pick-file`.
+- Removing deletes a prefix only inside `~/Games`, only when no other game
+  uses it, and a cancelled install never offers to delete a prefix that
+  was there before (kept saves). (2026-12-19)
 - GE-Proton by default (umu fetches it). Per game: Radeon (`DRI_PRIME=1`),
   gamemode (default yes; run as `gamemoded -r`, because `gamemoderun`
   fails inside umu's container), MangoHud (default on; started with the
@@ -451,7 +457,11 @@ Not stowed:
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`.
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
-  throwaway home folder.
+  throwaway home folder. `dots-test.sh` needs `stow` and skips without it.
+  2026-12-19 additions: dots with file names holding spaces/accents, a
+  package folder deleted whole, pull never overwriting a real file; walls
+  renumbering past 9 and named/PNG walls; games removal only inside
+  ~/Games (odd hand-edited prefixes, links, shared prefixes).
 - `README.md` (GitHub front page) and `screenshots/`. Its Tools table lists every
   command in home/bin with what it needs beyond install.sh; add a row for a new one.
 
