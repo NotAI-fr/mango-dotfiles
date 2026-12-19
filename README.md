@@ -95,7 +95,6 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `mic-mute` | Turns every microphone off and on (the Mic off tile in SwayNC). | |
 | `gpu PROGRAM` | Runs a program on the Radeon instead of the Intel chip. | A laptop with two graphics chips. |
 | `pick-file` | Opens the normal "Open file" window from a script (used by `games`). | |
-| `rmpc-focus` | What `F` does in rmpc: a full-screen player with art and lyrics. | |
 | `mpd-discord-art` | Start, stop or check the Discord "listening to" status with album art. | Built from source by `install.sh` (needs `rust`). |
 | `study` | My flashcard app. | My private [Study](https://github.com/NotAI-fr/Study) repo in `~/Study`; `install.sh` clones it after `gh auth login`. |
 | `999` | Juice WRLD lyrics. | [juice-lyrics](https://github.com/NotAI-fr/juice-lyrics), installed by `install.sh` with pipx. |
