@@ -130,9 +130,12 @@ element alternate.active {
     text-color: var(active);
 }
 
+/* Selected row: accent tint behind normal text. Accent-coloured text on the
+ * tint was hard to read with darker accents (Gruvbox orange/blue/purple,
+ * 3.6:1); normal text there is 6.4:1 or more in every theme. */
 element selected.normal {
     background-color: var(accent-soft);
-    text-color: var(accent);
+    text-color: var(foreground);
 }
 
 element selected.urgent {

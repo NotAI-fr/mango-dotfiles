@@ -1087,13 +1087,31 @@ check "SwayNC: Mic off button runs mic-mute" grep -qF 'mic-mute toggle $SWAYNC_T
 # shellcheck disable=SC2016  # the literal text in launch.conf
 check "login restores mic mute" grep -qx 'exec_once=$HOME/.local/bin/mic-mute restore' "$repo/home/mango/.config/mango/config.d/launch.conf"
 
-# rmpc's Player tab: big artwork, song details and a few lyric lines, each
-# in its own box; F and 6 open it.
-rc="$repo/home/rmpc/.config/rmpc/config.ron"
-check "rmpc: has a Player tab" grep -qF 'name: "Player"' "$rc"
-check "rmpc: Player tab shows 5 lyric lines" grep -qF '(size: "5", pane: Pane(Lyrics))' "$rc"
-check "rmpc: F opens the Player tab" grep -qF '"f":       SwitchToTab("Player")' "$rc"
-check "rmpc: the theme defines the Player tab's song details" grep -qF '"player_info":' "$repo/themes/templates/.config/rmpc/colors.ron"
+
+# Speed fixes (2026-12-19): Vesktop starts after the bar, the Discord art
+# helper polls slowly, and fish caches the starship/zoxide setup.
+check "Vesktop starts 15 seconds after login" grep -qxF "exec_once=sh -c 'sleep 15; exec vesktop'" "$launch"
+sup="$repo/home/discord-rpc/.local/libexec/mpd-discord-rpc-embedded-art/supervisor.py"
+check "art helper checks the tunnel every 5 minutes" grep -qE '^HEALTH_INTERVAL = 300 ' "$sup"
+check "art helper looks at its programs every 5 seconds" grep -qE '^LOOP_SECONDS = 5 ' "$sup"
+check "art helper has no half-second loop left" not grep -q 'wait(0\.5)' "$sup"
+if command -v fish >/dev/null; then
+    fhome="$work/fishcache"; mkdir -p "$fhome/bin"
+    for tool in starship zoxide; do
+        printf '#!/bin/sh\necho "%s $*" >>"$HOME/calls"; echo "set -g %s_ok yes"\n' "$tool" "$tool" >"$fhome/bin/$tool"
+        chmod +x "$fhome/bin/$tool"
+    done
+    ffish() { HOME="$fhome" PATH="$fhome/bin:$PATH" fish --no-config -c "source '$repo/home/fish/.config/fish/config.fish'; echo \$starship_ok \$zoxide_ok" 2>/dev/null; }
+    check "fish: starship and zoxide set up (first terminal)" eval '[[ $(ffish) == "yes yes" ]]'
+    check "fish: setup still works from the cache" eval '[[ $(ffish) == "yes yes" ]]'
+    check "fish: each tool ran only once over two terminals" eval '[[ $(wc -l <"$fhome/calls") -eq 2 ]]'
+    check "fish: starship cached with its full init" grep -qx 'starship init fish --print-full-init' "$fhome/calls"
+    touch -d '+1 minute' "$fhome/bin/zoxide"
+    ffish >/dev/null
+    check "fish: an updated program makes its cache again" eval '[[ $(grep -c "^zoxide" "$fhome/calls") -eq 2 ]]'
+else
+    echo "skip: fish not installed (cache tests)"
+fi
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

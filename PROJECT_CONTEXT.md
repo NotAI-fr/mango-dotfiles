@@ -45,7 +45,10 @@ These are agreed. Don't reopen them without new evidence.
     colour files, app state, backups, secret-looking names, compiled
     programs or launchers in `~/.local/share/applications`), removes dead
     links into the repo, asks (default no) before deleting repo files whose
-    link you deleted, commits and pushes.
+    link you deleted, commits and pushes. A package folder deleted whole
+    in the repo just loses its links (it used to stop the save). Names
+    with spaces or accents work everywhere (`dots undo` failed on them
+    before 2026-12-19).
   - `dots undo`: pick files to put back as at the last save (fzf);
     `--all` asks first.
   - `dots pull` (alias `sync`): refuses while `dots status` shows anything,
@@ -100,8 +103,16 @@ These are agreed. Don't reopen them without new evidence.
 - **Startup** (`launch.conf`): portal environment, wallpaper, SwayNC (with
   `GSK_RENDERER=cairo`, about 30 MB lighter), Waybar via `bar-layout`, the
   clipboard watcher, hypridle, `night-light restore`, `mic-mute restore`,
-  mpd-mpris, Vesktop, and the `performance` power profile (through
+  mpd-mpris, Vesktop (15 seconds later, so the bar and wallpaper get the
+  dual-core first), and the `performance` power profile (through
   `busctl`; not on the bar).
+- **Background load** (speed check, 2026-12-19): the only always-on
+  polling is the Discord album-art supervisor; it now looks at its
+  programs every 5 s (was 0.5 s) and tests the tunnel over the internet
+  every 5 min (was 30 s). A dropped tunnel is still caught within 5 s from
+  cloudflared's log. fish saves the starship/zoxide setup in
+  `~/.cache/fish/` and remakes it only when the program is updated.
+  Dropping the art tunnel entirely was offered and not chosen.
 - **Volume** is capped at 100% everywhere; Waybar scroll steps 5%.
 
 ### Keys (Super + ...)
@@ -271,6 +282,9 @@ Right / Space and the media keys (work while locked, `bindl`).
 - Install runs `setup.exe` in a fresh prefix and offers only the exes that
   appeared (installers, uninstallers and redistributables hidden). Add
   takes an unpacked exe. Every "where is the file" step uses `pick-file`.
+- Removing deletes a prefix only inside `~/Games`, only when no other game
+  uses it, and a cancelled install never offers to delete a prefix that
+  was there before (kept saves). (2026-12-19)
 - GE-Proton by default (umu fetches it). Per game: Radeon (`DRI_PRIME=1`),
   gamemode (default yes; run as `gamemoded -r`, because `gamemoderun`
   fails inside umu's container), MangoHud (default on; started with the
@@ -345,7 +359,13 @@ Right / Space and the media keys (work while locked, `bindl`).
   dropped). Vesktop's GIF picker shows only an accent ring on hover
   (Discord's hover tint used a colour the theme makes solid and hid the
   GIF). Rofi: accent border and selection tint, rounded rows, no row
-  lines.
+  lines; the selected row's text is the normal text colour (accent text
+  on the tint was 3.6:1 with Gruvbox's darker accents, 2026-12-19).
+- **Power menu (wlogout) hover:** deep accent (primary_container) with an
+  accent outline, not a bright accent fill, which hid the grey icons.
+- **Kate numbers and constants are magenta** (Gruvbox purple, Catppuccin
+  pink), so they no longer match Gruvbox's yellow keywords. Under Material
+  You magenta becomes the secondary colour, the same as types.
 - **Lock screen:** white text over a darkened blurred screenshot, glass
   cards for weather/clock/date and for now playing with clickable
   previous/play/next. No text shadows (they lagged the HD 4400). Media info
@@ -377,13 +397,6 @@ Obsidian re-applies it with no restart. Switch it on once per vault
 (Settings > Appearance > CSS snippets; base colour scheme Dark). Built for
 reading: Kate's text/background pair, muted text never below the second
 text colour, highlights a solid accent box, Obsidian's own fonts.
-
-**rmpc Player tab (F or 6):** a normal rmpc tab (last in the tab bar) with
-big artwork, a boxed song-details line ("player_info" in `colors.ron`) and 5
-boxed lyric lines; volume, repeat, shuffle and progress stay in the usual
-header and footer. It replaced the old F full-screen swap (`rmpc-focus` +
-`focus.ron` + kitty 1.5x zoom, PRs 71-76 and 94), removed 2026-12-19 because
-the config swap and resize were slow and flickery. Don't bring that back.
 
 ### Sound
 
@@ -419,6 +432,10 @@ Don't bring these back without a new request from David.
   swayimg (view only), Lutris, Vesktop glass, `papirus-folders`, blur in
   Mango.
 - **Games:** 32-bit multilib drivers (for now).
+- **rmpc:** a separate player view of any kind: the F full-screen swap
+  (config swap + kitty zoom, slow and flickery) and then a Player tab
+  (redundant: the Queue tab and header already show art, lyrics and song
+  info). Removed 2026-12-19.
 - **Streaming:** paid services (Tidal, Spotify, Deezer: no subscription
   wanted); players that pull paid streams without one; YouTube links added
   to rmpc by hand; Pear Desktop (Electron, too heavy); ytm-player (added in
@@ -462,7 +479,11 @@ Not stowed:
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`.
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
-  throwaway home folder.
+  throwaway home folder. `dots-test.sh` needs `stow` and skips without it.
+  2026-12-19 additions: dots with file names holding spaces/accents, a
+  package folder deleted whole, pull never overwriting a real file; walls
+  renumbering past 9 and named/PNG walls; games removal only inside
+  ~/Games (odd hand-edited prefixes, links, shared prefixes).
 - `README.md` (GitHub front page) and `screenshots/`. Its Tools table lists every
   command in home/bin with what it needs beyond install.sh; add a row for a new one.
 
@@ -498,10 +519,11 @@ Not stowed:
   draws on the Radeon (after the runpm=0 reboot: `gpu glxinfo -B` should
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test
   failed"); the Claude app keeping
-  its login after a reboot; `rf` / `sf` in a real fish; recordings through
+  its login after a reboot; the 2026-12-19 speed fixes (Vesktop appearing
+  ~15 s after login, Discord covers still showing, `mpd-discord-art
+  status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` in a real fish; recordings through
   the Intel encoder; `dots doctor` on his real home folder (it may list
-  things the tests didn't foresee); rmpc's Player tab (tested in a real rmpc 0.12 in a
-  test terminal, not yet in his kitty with real artwork); GIFs staying
+  things the tests didn't foresee); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
   the live Discord page); kitty at 95% opacity over busy walls; ox's
   note colours in all 4 themes (readability step 2 of 4; step 1, bars and

@@ -24,8 +24,12 @@ TUNNEL_PATTERN = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
 # cloudflared keeps retrying forever after Cloudflare drops a quick tunnel
 # (e.g. after suspend), so watch for it instead of waiting for an exit.
 TUNNEL_GONE_PATTERN = re.compile(r"Tunnel not found|Unauthorized", re.IGNORECASE)
-HEALTH_INTERVAL = 30      # seconds between public reachability checks
-HEALTH_FAILURES = 3       # consecutive failures before the tunnel is replaced
+# The checks below are kept slow on purpose: this runs all day on a weak
+# dual-core. A tunnel Cloudflare drops is still noticed within LOOP_SECONDS,
+# because cloudflared says so in its log (TUNNEL_GONE_PATTERN).
+HEALTH_INTERVAL = 300     # seconds between public reachability checks
+HEALTH_FAILURES = 2       # consecutive failures before the tunnel is replaced
+LOOP_SECONDS = 5          # how often the supervisor looks at its programs
 READY_TIMEOUT = 90        # max wait for a new tunnel before launching the RPC anyway
 STOP = threading.Event()
 
@@ -245,7 +249,7 @@ def main() -> int:
                     log.warning("mpd-discord-rpc exited (code %s); retrying in 2 seconds", rpc.returncode)
                     rpc = None
                     restart_rpc_at = time.monotonic() + 2
-                STOP.wait(0.5)
+                STOP.wait(LOOP_SECONDS)
 
             health.done.set()
             stop_process(rpc, "mpd-discord-rpc")
