@@ -100,8 +100,16 @@ These are agreed. Don't reopen them without new evidence.
 - **Startup** (`launch.conf`): portal environment, wallpaper, SwayNC (with
   `GSK_RENDERER=cairo`, about 30 MB lighter), Waybar via `bar-layout`, the
   clipboard watcher, hypridle, `night-light restore`, `mic-mute restore`,
-  mpd-mpris, Vesktop, and the `performance` power profile (through
+  mpd-mpris, Vesktop (15 seconds later, so the bar and wallpaper get the
+  dual-core first), and the `performance` power profile (through
   `busctl`; not on the bar).
+- **Background load** (speed check, 2026-12-19): the only always-on
+  polling is the Discord album-art supervisor; it now looks at its
+  programs every 5 s (was 0.5 s) and tests the tunnel over the internet
+  every 5 min (was 30 s). A dropped tunnel is still caught within 5 s from
+  cloudflared's log. fish saves the starship/zoxide setup in
+  `~/.cache/fish/` and remakes it only when the program is updated.
+  Dropping the art tunnel entirely was offered and not chosen.
 - **Volume** is capped at 100% everywhere; Waybar scroll steps 5%.
 
 ### Keys (Super + ...)
@@ -485,7 +493,9 @@ Not stowed:
   draws on the Radeon (after the runpm=0 reboot: `gpu glxinfo -B` should
   name the AMD chip, and `journalctl -k -b` show no "ring gfx test
   failed"); the Claude app keeping
-  its login after a reboot; `rf` / `sf` in a real fish; recordings through
+  its login after a reboot; the 2026-12-19 speed fixes (Vesktop appearing
+  ~15 s after login, Discord covers still showing, `mpd-discord-art
+  status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` in a real fish; recordings through
   the Intel encoder; `dots doctor` on his real home folder (it may list
   things the tests didn't foresee); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
