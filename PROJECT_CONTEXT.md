@@ -298,7 +298,8 @@ Right / Space and the media keys (work while locked, `bindl`).
   `games`, `pick-file` and (only if they have none) `MangoHud.conf` from
   main onto another Arch PC, after `pacman -S --needed umu-launcher fzf
   gamemode mangohud python-gobject`. One command, rerun to update:
-  `bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)`;
+  `curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh -o /tmp/games-install.sh; bash /tmp/games-install.sh`
+  (two steps, not `bash <(...)`, which fish rejects; the friend uses fish);
   `--remove` takes the scripts away; `--update` (what "Check for updates"
   runs) skips the welcome text. pacman is only called (with sudo) when
   `pacman -T` says a package is missing. So `games` must not depend on the
@@ -374,7 +375,13 @@ running rmpc a config whose only tab is "Player" plus the theme
 Changing theme drops rmpc back to the normal view. The player shows only 5
 lyric lines, each part in its own box (David: without boxes it blends), and zooms kitty's text 1.5x (`kitten @ set-font-size` over
 kitty's `listen_on` socket; a terminal can't size text per pane), both set at
-the top of `rmpc-focus`.
+the top of `rmpc-focus`. A second boxed line under the progress bar shows
+playing/paused, repeat, shuffle, single, consume (bold accent = on, grey =
+off) and a volume slider. If rmpc is closed while the player shows, a
+helper waiting on rmpc's process resets kitty's text size, so the shell
+isn't left zoomed. The swap order (zoom, theme, config) avoids the blank
+frame rmpc leaves after a theme-only change.
+In the player, Esc goes back too, and 1-5 go back to that tab.
 
 ### Sound
 
@@ -605,3 +612,13 @@ git: `git log -p -- PROJECT_CONTEXT.md`, or the pull requests on GitHub
   package is missing). Not checked live: a real GE download and pruning
   on archtop, real winetricks verbs, OpenGL/Safe mode in a real game, and
   the friend's self-update from GitHub (needs this merged to main first).
+- **2026-12-17 (friend's install: umu-launcher not found):** umu-launcher
+  is in Arch's multilib repo, which a fresh Arch has switched off, so
+  `pacman -S` said "target not found". `games-install.sh` now checks with
+  `pacman -Si`; if it's missing, it offers to uncomment `[multilib]` in
+  /etc/pacman.conf and runs `sudo pacman -Syu --needed ...` (full update,
+  no partial upgrade); answering no prints the three manual steps and
+  stops. No AUR fallback (multilib is the official home, and the AUR
+  build is a -git one). Tested by hand with a fake pacman/sudo and a
+  copy of pacman.conf (only `[multilib]` uncommented, `multilib-testing`
+  left alone). Not checked on the friend's real PC.

@@ -4,7 +4,10 @@
 #
 # Paste this into a terminal, as your normal user (not root):
 #
-#   bash <(curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh)
+#   curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh -o /tmp/games-install.sh
+#   bash /tmp/games-install.sh
+#
+# (Two lines so it works in any shell, fish included; fish can't do bash <(...).)
 #
 # It asks for your password once (to install packages), then copies two
 # small scripts to ~/.local/bin:
@@ -14,11 +17,13 @@
 # overlay: FPS, CPU/GPU load and temperatures, Right Shift + F12 hides it).
 #
 # To update later, pick "Check for updates" in games (or run this again).
-# Add --remove to take the two scripts away again (your games, their saves
-# and settings stay).
+# Run it with --remove (bash /tmp/games-install.sh --remove) to take the
+# two scripts away again (your games, their saves and settings stay).
 #
 # Packages it installs (official Arch repos, nothing from the AUR):
 #   umu-launcher    runs Windows games through Proton without Steam
+#                   (it's in Arch's "multilib" repo, which is off on a fresh
+#                   Arch; the installer offers to switch it on)
 #   fzf             the searchable list you pick from
 #   gamemode        keeps the CPU at full speed while a game runs
 #   mangohud        the in-game overlay
@@ -62,8 +67,34 @@ if [[ -z $missing ]]; then
 elif [[ -n ${GAMES_SKIP_PACMAN:-} ]]; then
     say "   (skipped: $missing)"
 else
-    # shellcheck disable=SC2086  # one package name per word
-    sudo pacman -S --needed $missing
+    pacman_conf=${PACMAN_CONF:-/etc/pacman.conf}
+    if [[ " $missing " == *" umu-launcher "* ]] && ! pacman -Si umu-launcher >/dev/null 2>&1; then
+        # umu-launcher lives in multilib (Arch's repo for games and 32-bit
+        # programs). pacman.conf ships with it written in but commented out.
+        say "   umu-launcher is in Arch's \"multilib\" repo, which is switched off on this PC."
+        if grep -qx '#\[multilib\]' "$pacman_conf" &&
+            { read -rp "   Switch it on now (edits $pacman_conf, then updates the system)? [Y/n] " answer || answer=n
+              [[ -z $answer || $answer == [yY]* ]]; }; then
+            # Uncomment [multilib] and the Include line under it.
+            sudo sed -i '/^#\[multilib\]$/{s/^#//;n;s/^#//}' "$pacman_conf"
+            grep -qx '\[multilib\]' "$pacman_conf" || die "couldn't switch multilib on; see the steps at https://wiki.archlinux.org/title/Official_repositories#multilib"
+            # -Syu, not -Sy: on Arch, new packages go with a full update.
+            # shellcheck disable=SC2086  # one package name per word
+            sudo pacman -Syu --needed $missing
+        else
+            say ""
+            say "Switch it on yourself, then run this installer again:"
+            say "  1. sudo nano $pacman_conf"
+            say "  2. remove the # in front of these two lines:"
+            say "       #[multilib]"
+            say "       #Include = /etc/pacman.d/mirrorlist"
+            say "  3. save (Ctrl+O, Enter, Ctrl+X), then: sudo pacman -Syu"
+            exit 1
+        fi
+    else
+        # shellcheck disable=SC2086  # one package name per word
+        sudo pacman -S --needed $missing
+    fi
 fi
 
 # Download into a temporary folder first, so a broken download never

@@ -13,9 +13,13 @@
 # written by `theme` from themes/templates/.config/rmpc/, so the player
 # always has the current theme's colours.
 #
+# In the player, Esc also goes back, and 1-5 go back to that tab (the
+# player config maps them to `rmpc-focus <tab>`).
+
 # rmpc runs this with $PID set to its own process, so only the rmpc window
 # where F was pressed changes. While a window shows the player, the file
-# $XDG_RUNTIME_DIR/rmpc-focus-<PID> exists and holds the tab to go back to.
+# $XDG_RUNTIME_DIR/rmpc-focus-<PID> exists and holds the tab to go back to
+# (line 1) and the helper that un-zooms kitty if rmpc closes (line 2).
 # Changing theme puts rmpc back on its normal screen (it reloads its files),
 # so `theme` removes those files.
 set -euo pipefail
@@ -39,13 +43,19 @@ kitty_font() {
     fi
 }
 
+# Back to the normal screen. Order matters for a clean swap: rmpc blanks
+# the screen on each change but only redraws straight away after a config
+# change, so the theme goes first and the config last.
 if [[ -e $mark ]]; then
-    tab=$(cat "$mark")
-    rmpc remote set config "$config/config.ron"
-    rmpc remote set theme "$config/colors.ron"
-    [[ -n $tab ]] && rmpc remote switchtab "$tab"
+    { read -r tab; read -r guard; } <"$mark" || true
+    [[ -n ${1:-} ]] && tab=$1   # 1-5 in the player: go to that tab instead
+    # Stop the un-zoom helper (it and its tail form one process group).
+    [[ -n ${guard:-} ]] && kill -- "-$guard" 2>/dev/null || true
     rm -f "$mark"
     kitty_font 0
+    rmpc remote set theme "$config/colors.ron"
+    rmpc remote set config "$config/config.ron"
+    [[ -n ${tab:-} ]] && rmpc remote switchtab "$tab"
     exit 0
 fi
 
@@ -83,10 +93,39 @@ awk -v lines="$lyric_lines" '
         print "    ],"
         next }
     skip && /^    \],/ { skip = 0; next }
+    # 1-5 jump straight out of the player to that tab.
+    /SwitchToTab\("[^"]*"\)/ {
+        match($0, /SwitchToTab\("[^"]*"\)/)
+        name = substr($0, RSTART + 13, RLENGTH - 15)
+        sub(/SwitchToTab\("[^"]*"\)/, "ExternalCommand(command: [\"rmpc-focus\", \"" name "\"], description: \"" name "\")")
+    }
+    # Esc leaves the player too.
+    /^        global: \{/ { print
+        print "            \"<Esc>\": ExternalCommand(command: [\"rmpc-focus\"], description: \"Leave player view\"),"
+        next }
     !skip
 ' "$config/config.ron" >"$player"
 
-rmpc remote set config "$player"
-rmpc remote set theme "$config/focus.ron"
+# Zoom first, then theme, then config (see "Back to the normal screen"
+# above), so rmpc lays the player out once, at its final size.
 kitty_font "$font_zoom"
-printf '%s\n' "$tab" >"$mark"
+rmpc remote set theme "$config/focus.ron"
+rmpc remote set config "$player"
+
+# If rmpc is closed while the player is showing (q, Ctrl+C, a crash), put
+# kitty's text size back so the shell isn't left zoomed in. A small helper
+# sleeps until that rmpc ends (tail --pid checks once a second) and then
+# resets the size. Pressing F again stops it; `theme` pokes it (USR1) to
+# reset early, since a theme change also ends the player. setsid and the
+# /dev/null redirects let rmpc carry on without waiting for it.
+guard=""
+if [[ -n ${KITTY_LISTEN_ON:-} ]] && command -v kitten >/dev/null; then
+    setsid bash -c '
+        tail --pid="$1" -f /dev/null & wait_for=$!
+        trap "kill $wait_for" USR1
+        wait "$wait_for"
+        kitten @ set-font-size -- 0
+        rm -f "$2"' rmpc-focus-guard "$PID" "$mark" </dev/null >/dev/null 2>&1 &
+    guard=$!
+fi
+printf '%s\n%s\n' "$tab" "$guard" >"$mark"
