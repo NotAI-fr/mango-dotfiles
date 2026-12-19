@@ -367,21 +367,12 @@ Obsidian re-applies it with no restart. Switch it on once per vault
 reading: Kate's text/background pair, muted text never below the second
 text colour, highlights a solid accent box, Obsidian's own fonts.
 
-**rmpc player view (F):** F swaps rmpc to a full-screen player (song info,
-artwork, lyrics, progress bar) and F again goes back to the tab it came
-from. rmpc has no hidden tabs, so `~/.local/bin/rmpc-focus` hands the
-running rmpc a config whose only tab is "Player" plus the theme
-`focus.ron` (template next to `colors.ron`, so all 4 themes colour it).
-Changing theme drops rmpc back to the normal view. The player shows only 5
-lyric lines, each part in its own box (David: without boxes it blends), and zooms kitty's text 1.5x (`kitten @ set-font-size` over
-kitty's `listen_on` socket; a terminal can't size text per pane), both set at
-the top of `rmpc-focus`. A second boxed line under the progress bar shows
-playing/paused, repeat, shuffle, single, consume (bold accent = on, grey =
-off) and a volume slider. If rmpc is closed while the player shows, a
-helper waiting on rmpc's process resets kitty's text size, so the shell
-isn't left zoomed. The swap order (zoom, theme, config) avoids the blank
-frame rmpc leaves after a theme-only change.
-In the player, Esc goes back too, and 1-5 go back to that tab.
+**rmpc Player tab (F or 6):** a normal rmpc tab (last in the tab bar) with
+big artwork, a boxed song-details line ("player_info" in `colors.ron`) and 5
+boxed lyric lines; volume, repeat, shuffle and progress stay in the usual
+header and footer. It replaced the old F full-screen swap (`rmpc-focus` +
+`focus.ron` + kitty 1.5x zoom, PRs 71-76 and 94), removed 2026-12-19 because
+the config swap and resize were slow and flickery. Don't bring that back.
 
 ### Sound
 
@@ -499,7 +490,7 @@ Not stowed:
   failed"); the Claude app keeping
   its login after a reboot; `rf` / `sf` in a real fish; recordings through
   the Intel encoder; `dots doctor` on his real home folder (it may list
-  things the tests didn't foresee); rmpc's F player view (tested in a real rmpc 0.12 in a
+  things the tests didn't foresee); rmpc's Player tab (tested in a real rmpc 0.12 in a
   test terminal, not yet in his kitty with real artwork); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
   the live Discord page); kitty at 95% opacity over busy walls; ox's

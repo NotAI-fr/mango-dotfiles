@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/bin/.local/bin/walls" "$repo/home/bin/.local/bin/rmpc-focus" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/bin/.local/bin/walls" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
 )
 work=$(mktemp -d)
@@ -1087,51 +1087,13 @@ check "SwayNC: Mic off button runs mic-mute" grep -qF 'mic-mute toggle $SWAYNC_T
 # shellcheck disable=SC2016  # the literal text in launch.conf
 check "login restores mic mute" grep -qx 'exec_once=$HOME/.local/bin/mic-mute restore' "$repo/home/mango/.config/mango/config.d/launch.conf"
 
-# rmpc-focus (F in rmpc): flips one rmpc window between the player view and
-# the normal one, and goes back to the tab it came from.
-rf="$work/rmpc-focus"
-mkdir -p "$rf/bin" "$rf/run" "$rf/home/.config/rmpc"
-cp "$repo/home/rmpc/.config/rmpc/config.ron" "$rf/home/.config/rmpc/"
-cat >"$rf/bin/rmpc" <<'EOF'
-#!/usr/bin/env bash
-echo "rmpc $* PID=$PID" >>"$RF_LOG"
-[[ "$*" == "remote query activetab" ]] && echo '{"activetab":"Album Artists"}'
-exit 0
-EOF
-chmod +x "$rf/bin/rmpc"
-printf '#!/usr/bin/env bash\necho "kitten $*" >>"$RF_LOG"\n' >"$rf/bin/kitten"
-chmod +x "$rf/bin/kitten"
-focus() { PID=$1 HOME="$rf/home" XDG_RUNTIME_DIR="$rf/run" RF_LOG="$rf/log" KITTY_LISTEN_ON=unix:@kitty-1 PATH="$rf/bin:$PATH" "$repo/home/bin/.local/bin/rmpc-focus"; }
-focus 111
-check "rmpc-focus: says so when theme has not made focus.ron yet" grep -q "rmpc remote status --level warn" "$rf/log"
-check "rmpc-focus: changes nothing without focus.ron" not test -e "$rf/run/rmpc-focus-111"
-touch "$rf/home/.config/rmpc/focus.ron"
-: >"$rf/log"
-focus 111
-check "rmpc-focus: first F loads the player config" grep -qx "rmpc remote set config $rf/run/rmpc-focus-config.ron PID=111" "$rf/log"
-check "rmpc-focus: first F loads the player theme" grep -qx "rmpc remote set theme $rf/home/.config/rmpc/focus.ron PID=111" "$rf/log"
-player="$rf/run/rmpc-focus-config.ron"
-check "rmpc-focus: player config has only the Player tab" test "$(grep -c 'name: "' "$player")" = 1
-check "rmpc-focus: Player tab has artwork and lyrics" grep -q 'Pane(AlbumArt)).*' "$player"
-check "rmpc-focus: Player tab shows 5 lyric lines" grep -qF '(size: "5", pane: Pane(Lyrics))' "$player"
-check "rmpc-focus: first F zooms kitty's text" grep -qxF -- "kitten @ set-font-size -- *1.5" "$rf/log"
-check "rmpc-focus: player config keeps the keybinds" grep -qF '"f":       ExternalCommand(command: ["rmpc-focus"]' "$player"
-check "rmpc-focus: player config keeps the end of the file" test "$(tail -1 "$player")" = ")"
-focus 222
-check "rmpc-focus: each rmpc window flips on its own" grep -qx "rmpc remote set theme $rf/home/.config/rmpc/focus.ron PID=222" "$rf/log"
-: >"$rf/log"
-focus 111
-check "rmpc-focus: second F loads the normal config" grep -qx "rmpc remote set config $rf/home/.config/rmpc/config.ron PID=111" "$rf/log"
-check "rmpc-focus: second F loads the normal theme" grep -qx "rmpc remote set theme $rf/home/.config/rmpc/colors.ron PID=111" "$rf/log"
-check "rmpc-focus: second F puts kitty's text size back" grep -qx -- "kitten @ set-font-size -- 0" "$rf/log"
-check "kitty listens on a socket for rmpc-focus" grep -qx "listen_on unix:@kitty-{kitty_pid}" "$repo/home/kitty/.config/kitty/kitty.conf"
-check "rmpc-focus: second F goes back to the tab" grep -qx "rmpc remote switchtab Album Artists PID=111" "$rf/log"
-check "rmpc-focus: window 111 is back to normal" not test -e "$rf/run/rmpc-focus-111"
-check "rmpc-focus: refuses to run outside rmpc" not env -u PID "$repo/home/bin/.local/bin/rmpc-focus"
-check "rmpc: F runs rmpc-focus" grep -qF '"f":       ExternalCommand(command: ["rmpc-focus"]' "$repo/home/rmpc/.config/rmpc/config.ron"
-# shellcheck disable=SC2016  # the literal text in the theme script
-check "theme forgets the player screen" grep -qF 'rm -f "${XDG_RUNTIME_DIR:-/tmp}"/rmpc-focus-*' "$repo/home/bin/.local/bin/theme"
-check "focus.ron is never committed" grep -qx "home/rmpc/.config/rmpc/focus.ron" "$repo/.gitignore"
+# rmpc's Player tab: big artwork, song details and a few lyric lines, each
+# in its own box; F and 6 open it.
+rc="$repo/home/rmpc/.config/rmpc/config.ron"
+check "rmpc: has a Player tab" grep -qF 'name: "Player"' "$rc"
+check "rmpc: Player tab shows 5 lyric lines" grep -qF '(size: "5", pane: Pane(Lyrics))' "$rc"
+check "rmpc: F opens the Player tab" grep -qF '"f":       SwitchToTab("Player")' "$rc"
+check "rmpc: the theme defines the Player tab's song details" grep -qF '"player_info":' "$repo/themes/templates/.config/rmpc/colors.ron"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]
