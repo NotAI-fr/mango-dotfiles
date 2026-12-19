@@ -27,3 +27,7 @@ home/qt6ct/.config/qt6ct/colors/
 secrets.tar.gz
 *secrets*.tar.gz
 secrets-backup/
+
+# Python byte-code caches (made when a helper script runs or is tested).
+__pycache__/
+*.pyc
