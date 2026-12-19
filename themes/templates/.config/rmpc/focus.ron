@@ -3,7 +3,8 @@
 #![enable(unwrap_variant_newtypes)]
 // rmpc focus view: the full-screen player that F switches to (see
 // ~/.local/bin/rmpc-focus). Same colours as colors.ron, but no header, tab
-// bar or queue: only song info, artwork, lyrics and the progress bar.
+// bar or queue: only song info, artwork, lyrics, the progress bar, play
+// modes and volume.
 // Written by the `theme` script from themes/templates/.config/rmpc/focus.ron
 // in the repo; edit that.
 (
@@ -57,18 +58,35 @@
                 ),
             ),
             (size: "100%", pane: Pane(TabContent)),
+            // Line 1: time and progress bar. Line 2: playing/paused and the
+            // play modes (lit = on, dim = off; z repeat, X shuffle, C consume)
+            // on the left, volume on the right (. and , change it).
             (
-                size: "3",
+                size: "4",
                 borders: "ALL",
                 border_symbols: Rounded,
                 pane: Split(
-                    direction: Horizontal,
+                    direction: Vertical,
                     panes: [
-                        (size: "1", pane: Pane(Empty())),
-                        (size: "7", pane: Component("elapsed")),
-                        (size: "100%", pane: Pane(ProgressBar)),
-                        (size: "7", pane: Component("duration")),
-                        (size: "1", pane: Pane(Empty())),
+                        (size: "1", pane: Split(
+                            direction: Horizontal,
+                            panes: [
+                                (size: "1", pane: Pane(Empty())),
+                                (size: "7", pane: Component("elapsed")),
+                                (size: "100%", pane: Pane(ProgressBar)),
+                                (size: "7", pane: Component("duration")),
+                                (size: "1", pane: Pane(Empty())),
+                            ],
+                        )),
+                        (size: "1", pane: Split(
+                            direction: Horizontal,
+                            panes: [
+                                (size: "1", pane: Pane(Empty())),
+                                (size: "100%", pane: Component("modes")),
+                                (size: "24", pane: Component("volume")),
+                                (size: "1", pane: Pane(Empty())),
+                            ],
+                        )),
                     ],
                 ),
             ),
@@ -107,6 +125,65 @@
                 ]), style: (fg: "{{colors.outline.default.hex}}")),
             ], align: Center, scroll_speed: 1
         )),
+        // Playing/paused, then the play modes: bold accent = on, grey = off.
+        "modes": Pane(Property(
+            content: [
+                (kind: Property(Status(StateV2(
+                    playing_label: " Playing",
+                    paused_label: " Paused",
+                    stopped_label: " Stopped",
+                    playing_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
+                    paused_style: (fg: "{{colors.on_surface_variant.default.hex}}", modifiers: "Bold"),
+                    stopped_style: (fg: "{{colors.on_surface_variant.default.hex}}"),
+                )))),
+                (kind: Text("   ")),
+                (kind: Property(Status(RepeatV2(
+                    on_label: " Repeat",
+                    off_label: " Repeat",
+                    on_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
+                    off_style: (fg: "{{colors.outline.default.hex}}"),
+                )))),
+                (kind: Text("   ")),
+                (kind: Property(Status(RandomV2(
+                    on_label: " Shuffle",
+                    off_label: " Shuffle",
+                    on_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
+                    off_style: (fg: "{{colors.outline.default.hex}}"),
+                )))),
+                (kind: Text("   ")),
+                (kind: Property(Status(SingleV2(
+                    on_label: "󰑘 Single",
+                    off_label: "󰑘 Single",
+                    oneshot_label: "󰑘 Single (once)",
+                    oneshot_style: (fg: "{{colors.error.default.hex}}", modifiers: "Bold"),
+                    on_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
+                    off_style: (fg: "{{colors.outline.default.hex}}"),
+                )))),
+                (kind: Text("   ")),
+                (kind: Property(Status(ConsumeV2(
+                    on_label: " Consume",
+                    off_label: " Consume",
+                    oneshot_label: " Consume (once)",
+                    oneshot_style: (fg: "{{colors.error.default.hex}}", modifiers: "Bold"),
+                    on_style: (fg: "{{colors.primary.default.hex}}", modifiers: "Bold"),
+                    off_style: (fg: "{{colors.outline.default.hex}}"),
+                )))),
+            ], align: Left,
+        )),
+        // Volume: icon, slider, number.
+        "volume": Split(
+            direction: Horizontal,
+            panes: [
+                (size: "2", pane: Pane(Property(content: [(kind: Text("󰕾"), style: (fg: "{{colors.primary.default.hex}}"))]))),
+                (size: "100%", pane: Pane(Volume(kind: Slider(
+                    symbols: (start: None, filled: "━", thumb: "●", track: "─", end: None),
+                    filled_style: (fg: "{{colors.primary.default.hex}}"),
+                    thumb_style: (fg: "{{colors.primary.default.hex}}"),
+                    track_style: (fg: "{{colors.outline.default.hex}}"),
+                )))),
+                (size: "5", pane: Pane(Property(content: [(kind: Property(Status(Volume)), style: (fg: "{{colors.on_surface_variant.default.hex}}")), (kind: Text("%"), style: (fg: "{{colors.on_surface_variant.default.hex}}"))], align: Right))),
+            ]
+        ),
         "elapsed": Pane(Property(
             content: [(kind: Property(Status(Elapsed)), style: (fg: "{{colors.on_surface_variant.default.hex}}"))],
             align: Left,
