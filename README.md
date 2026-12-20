@@ -100,6 +100,8 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `study` | My flashcard app. | My private [Study](https://github.com/NotAI-fr/Study) repo in `~/Study`; `install.sh` clones it after `gh auth login`. |
 | `999` | Juice WRLD lyrics. | [juice-lyrics](https://github.com/NotAI-fr/juice-lyrics), installed by `install.sh` with pipx. |
 
+To edit a config, press `Super+,`: a searchable list of every config file in this repo, named by app (type `kitty`). Enter opens it in ox, Alt+Enter in Kate. Colour files are made by `theme`, so the list offers their templates and palettes (rows marked "colours") instead; run `theme` after editing one.
+
 Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-shortcuts.fish):
 
 | | |
@@ -150,6 +152,7 @@ It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the of
 | `Super+Shift+T` | bar |
 | `Super+V` | clipboard history |
 | `Super+X` | calculator |
+| `Super+,` | config file menu: search an app, Enter opens its file in ox, Alt+Enter in Kate |
 | `Super+B` | Bluetooth |
 | `Super+Shift+W` | Wi-Fi |
 | `Super+S` | screenshot an area (copy) |

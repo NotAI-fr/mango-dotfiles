@@ -122,7 +122,7 @@ Shift+F floating, arrows focus, Shift+arrows move, minus hide/restore
 (scratchpad), N SwayNC panel, L lock, Esc wlogout, S area screenshot (copied
 only), Shift+S area screenshot (copied and saved to `~/Pictures/Screenshots`), P record (press again to stop), V
 clipboard, B Bluetooth, X calculator (rofi-calc), T theme menu, W wallpaper
-picker, Shift+T bar menu, Shift+W Wi-Fi menu, Shift+N night light, Shift+C
+picker, Shift+T bar menu, Comma config file menu, Shift+W Wi-Fi menu, Shift+N night light, Shift+C
 caffeine, Shift+R reload Mango, Waybar and SwayNC. Media: Super+Alt+Left /
 Right / Space and the media keys (work while locked, `bindl`).
 
@@ -272,6 +272,7 @@ Right / Space and the media keys (work while locked, `bindl`).
 | Launcher, Bluetooth, Wi-Fi, calculator | rofi |
 | Hide a window | `mango/cli/scratchpad` (Super+minus) |
 | Repo upkeep | `dots` (see above) |
+| Editing configs | `rofi-configs.sh` (Super+Comma): rofi list built each time from `home/` (skips wallpapers, pictures, svg icons; home/bin scripts named by command) plus "colours" rows for `themes/templates/` and `themes/palettes/`, because `theme` rewrites the colour files in `~`. Opens the repo file itself (resolved path, so an editor that saves by replacing can't break a stow link): Enter ox in kitty, Alt+Enter Kate |
 | Walls | `walls` (see above) |
 | Installing and removing apps | fish `s` / `r` (also edit the package lists); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open |
 | Other fish shortcuts | `f` fastfetch, `syu` upgrade, `c` clear, `cc` cache-clean |
@@ -467,7 +468,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `mango` | `~/.config/mango/` | The compositor: `config.conf` plus `config.d/` (settings, env, layout, keybinds, launch), and `cli/` scripts: `night-light`, `caffeine`, `screenshot`, `reload`, `scratchpad`, `weather-tui.sh` |
 | `waybar` | `~/.config/waybar/` | `modules.jsonc`, `layouts/`, `skins/`, `common.css`, `music.sh` |
 | `swaync` | `~/.config/swaync/` | `config.json` (tiles and what they run), `style.css` |
-| `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper |
+| `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper, configs |
 | `hypr` | `~/.config/hypr/` | hyprlock, hypridle, `scripts/lock.sh`, `scripts/weather.sh` |
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
@@ -489,7 +490,8 @@ Not stowed:
   `themes/matugen/config.toml` (Matugen's fixed settings).
 - `install.sh`, `packages/pacman.txt`, `packages/aur.txt`.
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
-  `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`.
+  `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`,
+  `config-menu-test.sh`.
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
   throwaway home folder. `dots-test.sh` needs `stow` and skips without it.
   2026-12-19 additions: dots with file names holding spaces/accents, a
@@ -546,7 +548,8 @@ Not stowed:
   Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
   `dots pull` updating `~/Study` (tested only with fake repos). lazygit
   colours in a real kitty (checked only in tmux, Catppuccin) and `tldr`'s
-  first download on his PC. The awww wallpaper fade (needs `sudo pacman -S
+  first download on his PC. The config file menu (Super+Comma, 2026-12-20):
+  look, Alt+Enter reaching Kate, ox opening in kitty. The awww wallpaper fade (needs `sudo pacman -S
   awww`; awww's options were taken from its docs, not run here: check a
   pick fades, login shows the wall, and the fade is smooth enough on the
   HD 4400; `sudo pacman -Rs swaybg` once it works).
