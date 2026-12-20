@@ -21,7 +21,7 @@ scripts=(
     "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
-    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/bin/.local/bin/walls" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
+    "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/osd" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/bin/.local/bin/walls" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
     "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh" "$rofi_dir/rofi-keys.sh"
 )
 work=$(mktemp -d)
@@ -203,6 +203,8 @@ check "reload: reloads Mango" logged "mmsg dispatch reload_config"
 check "reload: restarts Waybar" logged "bar-layout"
 check "reload: reloads SwayNC" logged "swaync-client --reload-config"
 check "reload: reloads SwayNC style" logged "swaync-client --reload-css"
+# shellcheck disable=SC2016  # the literal text in the script
+check "reload: restarts the volume pop-up" grep -qF '"$HOME/.local/bin/osd" restart' "$cli_dir/reload"
 
 # Waybar music module: a stop square when stopped or no player, else the song.
 mkdir -p "$work/musicbin"
@@ -699,8 +701,8 @@ while read -r path; do
     pkg=$(cd "$repo/home" && for p in */; do [[ -e $p$rel ]] && echo "$p$rel"; done)
     check "keybind points at a missing file: $path" test -n "$pkg"
 done < <(grep -hoE "^[^#]*,spawn,[$]HOME/[^ ]+|^exec_once=[$]HOME/[^ ]+" "$keybinds" "$launch" | grep -oE "[$]HOME/[^ ]+" | sort -u)
-check "volume keys stop at 100%" grep -q "wpctl set-volume -l 1.0 " "$keybinds"
-check "no volume key goes past 100%" not grep -qE "set-volume -l (1\.[1-9]|[2-9])" "$keybinds"
+check "volume keys stop at 100%" grep -q "wpctl set-volume -l 1.0 " "$repo/home/bin/.local/bin/osd"
+check "no volume key goes past 100%" not grep -qE "set-volume -l (1\.[1-9]|[2-9])" "$keybinds" "$repo/home/bin/.local/bin/osd"
 check "Waybar volume stops at 100%" grep -q '"max-volume": 100,' "$repo/home/waybar/.config/waybar/modules.jsonc"
 check "Waybar volume scrolls in steps of 5" grep -q '"scroll-step": 5,' "$repo/home/waybar/.config/waybar/modules.jsonc"
 check "no keybind is bound twice" eval "[[ -z \$(grep -E '^bindl?=' '$keybinds' '$launch' | cut -d: -f2- | cut -d, -f1,2 | sort | uniq -d) ]]"
@@ -1097,6 +1099,75 @@ check "mic: bad toggle word refused" not mic toggle maybe
 check "SwayNC: Mic off button runs mic-mute" grep -qF 'mic-mute toggle $SWAYNC_TOGGLE_STATE' "$repo/home/swaync/.config/swaync/config.json"
 # shellcheck disable=SC2016  # the literal text in launch.conf
 check "login restores mic mute" grep -qx 'exec_once=$HOME/.local/bin/mic-mute restore' "$repo/home/mango/.config/mango/config.d/launch.conf"
+
+# Volume / brightness / mic pop-up (osd + SwayOSD).
+# Fakes log their call; pgrep finds swayosd-server only when $OSD_UP=1.
+od="$work/osd"
+mkdir -p "$od/bin"
+for cmd in swayosd-client swayosd-server wpctl brightnessctl pkill setsid notify-send pactl; do
+    # shellcheck disable=SC2016  # the fake expands these
+    printf '#!/bin/sh\necho "%s $*" >>"$OD/log"\n' "$cmd" >"$od/bin/$cmd"
+done
+# shellcheck disable=SC2016  # the fake expands these
+printf '#!/bin/sh\n[ "$OSD_UP" = 1 ]\n' >"$od/bin/pgrep"
+printf '#!/bin/sh\nexit 0\n' >"$od/bin/sleep"
+chmod +x "$od/bin/"*
+osd() { HOME="$od/home" XDG_RUNTIME_DIR="$od/run" OD="$od" PATH="$od/bin:$PATH" bash "$repo/home/bin/.local/bin/osd" "$@"; }
+olog() { grep -qxF -- "$1" "$od/log"; }
+: >"$od/log"
+OSD_UP=1 osd volume up
+OSD_UP=1 osd volume down
+OSD_UP=1 osd volume mute
+OSD_UP=1 osd brightness up
+OSD_UP=1 osd brightness down
+check "osd: volume up 5, capped at 100" olog "swayosd-client --output-volume +5 --max-volume 100"
+check "osd: volume down 5" olog "swayosd-client --output-volume -5"
+check "osd: mute" olog "swayosd-client --output-volume mute-toggle"
+check "osd: brightness up 5" olog "swayosd-client --brightness +5"
+check "osd: brightness down 5" olog "swayosd-client --brightness -5"
+check "osd: wpctl/brightnessctl unused while SwayOSD runs" not grep -qE '^(wpctl|brightnessctl) ' "$od/log"
+: >"$od/log"
+OSD_UP=0 osd volume up
+OSD_UP=0 osd volume down
+OSD_UP=0 osd volume mute
+OSD_UP=0 osd brightness up
+OSD_UP=0 osd brightness down
+check "osd: no SwayOSD, volume still capped at 100" olog "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"
+check "osd: no SwayOSD, volume down" olog "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+check "osd: no SwayOSD, mute" olog "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+check "osd: no SwayOSD, brightness up" olog "brightnessctl -q -n 5% set 5%+"
+check "osd: no SwayOSD, brightness never below 5%" olog "brightnessctl -q -n 5% set 5%-"
+check "osd: no SwayOSD, no pop-up tried" not grep -q '^swayosd-client' "$od/log"
+: >"$od/log"
+OSD_UP=0 osd start
+check "osd: starts the server drawn by the CPU" olog "setsid -f swayosd-server"
+check "osd: bad words refused" not osd volume loud 2>/dev/null
+check "osd: no words refused" not osd 2>/dev/null
+# The mic key: mic-mute shows the pop-up when SwayOSD runs, else a notification.
+: >"$od/log"
+OSD_UP=1 osd mic >/dev/null
+check "osd mic: pop-up says mics off" olog "swayosd-client --custom-icon source-volume-muted-symbolic --custom-message Microphones off"
+check "osd mic: no notification with the pop-up" not grep -q '^notify-send' "$od/log"
+: >"$od/log"
+OSD_UP=0 osd mic >/dev/null
+check "osd mic: notification without SwayOSD" grep -q '^notify-send -a Mic Microphones Microphones on' "$od/log"
+keys="$repo/home/mango/.config/mango/config.d/keybinds.conf"
+# shellcheck disable=SC2016  # the literal text in the configs
+{
+    check "keys: volume up shows the pop-up" grep -qx 'bindl=NONE,XF86AudioRaiseVolume,spawn,$HOME/.local/bin/osd volume up' "$keys"
+    check "keys: mic key" grep -qx 'bindl=NONE,XF86AudioMicMute,spawn,$HOME/.local/bin/osd mic' "$keys"
+    check "keys: brightness up" grep -qx 'bindl=NONE,XF86MonBrightnessUp,spawn,$HOME/.local/bin/osd brightness up' "$keys"
+    check "keys: brightness down" grep -qx 'bindl=NONE,XF86MonBrightnessDown,spawn,$HOME/.local/bin/osd brightness down' "$keys"
+    check "keys: no volume key skips the pop-up" not grep -qE 'XF86Audio(Raise|Lower)Volume,spawn,wpctl' "$keys"
+    check "login starts SwayOSD" grep -qx 'exec_once=$HOME/.local/bin/osd start' "$repo/home/mango/.config/mango/config.d/launch.conf"
+}
+osdconf="$repo/home/swayosd/.config/swayosd/config.toml"
+check "SwayOSD: volume capped at 100" grep -qx 'max_volume = 100' "$osdconf"
+check "SwayOSD: brightness floor 5%" grep -qx 'min_brightness = 5' "$osdconf"
+check "SwayOSD style has no hard-coded colours" not grep -qE '#[0-9A-Fa-f]{3,8}\b|rgba?\(' "$repo/home/swayosd/.config/swayosd/style.css"
+check "SwayOSD style imports the theme colours" grep -qxF '@import url("colors.css");' "$repo/home/swayosd/.config/swayosd/style.css"
+check "SwayOSD colour template exists" test -f "$repo/themes/templates/.config/swayosd/colors.css"
+check "packages: swayosd and brightnessctl listed" eval "grep -qE '^swayosd\b' '$repo/packages/pacman.txt' && grep -qE '^brightnessctl\b' '$repo/packages/pacman.txt'"
 
 
 # Speed fixes (2026-12-19): Vesktop starts after the bar, the Discord art

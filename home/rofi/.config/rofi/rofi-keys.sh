@@ -28,11 +28,15 @@ pretty_key() {
     case $key in
         space) key=Space ;;
         minus) key=- ;;
+        comma) key=, ;;
         btn_left) key="left mouse drag" ;;
         btn_right) key="right mouse drag" ;;
         XF86AudioRaiseVolume) key="Volume up key" ;;
         XF86AudioLowerVolume) key="Volume down key" ;;
         XF86AudioMute) key="Mute key" ;;
+        XF86AudioMicMute) key="Mic mute key" ;;
+        XF86MonBrightnessUp) key="Brightness up key" ;;
+        XF86MonBrightnessDown) key="Brightness down key" ;;
         XF86AudioPlay) key="Play key" ;;
         XF86AudioNext) key="Next track key" ;;
         XF86AudioPrev) key="Previous track key" ;;
@@ -66,6 +70,7 @@ describe() {
         *"/cli/screenshot save") echo "Screenshot an area (copy and save)" ;;
         */cli/screenshot) echo "Screenshot an area (copy)" ;;
         */rofi-keys.sh) echo "This cheat sheet" ;;
+        */rofi-configs.sh) echo "Config file menu (Enter: ox, Alt+Enter: Kate)" ;;
         */rofi-theme.sh) echo "Theme menu" ;;
         */rofi-wallpaper.sh) echo "Wallpaper picker" ;;
         */rofi-clipboard.sh) echo "Clipboard history" ;;
@@ -79,7 +84,12 @@ describe() {
         "spawn,playerctl previous") echo "Music: previous track" ;;
         "spawn,playerctl next") echo "Music: next track" ;;
         "spawn,playerctl play-pause") echo "Music: play / pause" ;;
-        *"set-volume"*"%+") echo "Volume up" ;;
+        *"osd volume up" | *"set-volume"*"%+") echo "Volume up" ;;
+        *"osd volume down") echo "Volume down" ;;
+        *"osd volume mute") echo "Mute / unmute" ;;
+        *"osd mic") echo "Microphone mute / unmute" ;;
+        *"osd brightness up") echo "Brightness up" ;;
+        *"osd brightness down") echo "Brightness down" ;;
         *"set-volume"*"%-") echo "Volume down" ;;
         *"set-mute"*) echo "Mute / unmute" ;;
         spawn,* | spawn_shell,*) echo "Run: ${1#*,}" ;;
@@ -132,6 +142,6 @@ list=$(rows | awk -F '\t' '{ k[NR] = $1; d[NR] = $2; if (length($1) > w) w = len
 
 [[ ${1:-} == --list ]] && { printf '%s\n' "$list"; exit 0; }
 
-rofi -dmenu -i -no-custom -p "Keys" -theme-str 'window { width: 720px; } listview { lines: 14; }' \
+rofi -dmenu -i -no-custom -p "Keys" -theme-str 'window { width: 800px; } listview { lines: 14; }' \
     <<<"$list" >/dev/null
 exit 0

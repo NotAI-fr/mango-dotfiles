@@ -94,11 +94,14 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `vpn` | Proton VPN on and off, and a server menu (the VPN tile in SwayNC). | Free WireGuard files from [account.protonvpn.com](https://account.protonvpn.com) (Downloads > WireGuard), added once with `vpn add FILE`. |
 | `buds` | Earbuds ambient sound on and off (the Ambient tile in SwayNC). | Sony earbuds paired, and budslink (AUR, in `aur.txt`). |
 | `mic-mute` | Turns every microphone off and on (the Mic off tile in SwayNC). | |
+| `osd` | What the volume, brightness and mic keys run: changes it and shows a small themed pop-up (SwayOSD). | |
 | `gpu PROGRAM` | Runs a program on the Radeon instead of the Intel chip. | A laptop with two graphics chips. |
 | `pick-file` | Opens the normal "Open file" window from a script (used by `games`). | |
 | `mpd-discord-art` | Start, stop or check the Discord "listening to" status with album art. | Built from source by `install.sh` (needs `rust`). |
 | `study` | My flashcard app. | My private [Study](https://github.com/NotAI-fr/Study) repo in `~/Study`; `install.sh` clones it after `gh auth login`. |
 | `999` | Juice WRLD lyrics. | [juice-lyrics](https://github.com/NotAI-fr/juice-lyrics), installed by `install.sh` with pipx. |
+
+To edit a config, press `Super+,`: a searchable list of every config file in this repo, named by app (type `kitty`). Enter opens it in ox, Alt+Enter in Kate. Colour files are made by `theme`, so the list offers their templates and palettes (rows marked "colours") instead; run `theme` after editing one.
 
 Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-shortcuts.fish):
 
@@ -153,6 +156,7 @@ It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the of
 | `Super+V` | clipboard history |
 | `Super+X` | calculator |
 | `Super+K` | keybind cheat sheet |
+| `Super+,` | config file menu: search an app, Enter opens its file in ox, Alt+Enter in Kate |
 | `Super+B` | Bluetooth |
 | `Super+Shift+W` | Wi-Fi |
 | `Super+S` | screenshot an area (copy) |

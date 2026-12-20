@@ -1,0 +1,57 @@
+/* SwayOSD: the small pop-up that shows the volume, brightness or mic state
+ * for a second when you press those keys.
+ *
+ * SwayOSD loads its own built-in style first and this file on top. It reads
+ * both only when it starts, so the `theme` script restarts it after a theme
+ * change (and so does Super+Shift+R).
+ *
+ * Colours come from colors.css, which `theme` writes for the active theme;
+ * there are no fixed colours in this file. Same light glass as the SwayNC
+ * cards: see-through surface, accent edge, rounded like the rest (10px). */
+@import url("colors.css");
+
+window#osd {
+  border-radius: 10px;
+  border: 1px solid alpha(@primary, 0.35);
+  background: alpha(@surface, 0.88);
+  font-family: "FiraMono Nerd Font";
+}
+
+window#osd #container {
+  margin: 12px 16px;
+}
+
+window#osd image,
+window#osd label {
+  color: @on_surface;
+}
+
+/* Dimmed while muted. */
+window#osd progressbar:disabled,
+window#osd image:disabled {
+  opacity: 0.45;
+}
+
+window#osd progressbar,
+window#osd segmentedprogress {
+  min-height: 6px;
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+}
+
+window#osd trough,
+window#osd segment {
+  min-height: inherit;
+  border-radius: inherit;
+  border: none;
+  background: alpha(@outline_variant, 0.6);
+}
+
+window#osd progress,
+window#osd segment.active {
+  min-height: inherit;
+  border-radius: inherit;
+  border: none;
+  background: @primary;
+}

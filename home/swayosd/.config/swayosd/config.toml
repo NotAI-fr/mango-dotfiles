@@ -1,0 +1,15 @@
+# SwayOSD: the volume / brightness / mic pop-up. Started at login by
+# launch.conf (swayosd-server); the keys in keybinds.conf go through `osd`.
+# It only wakes up when a key is pressed: nothing is checked on a timer.
+
+[server]
+# Volume never goes past 100% (same rule as the bar and SwayNC).
+max_volume = 100
+# Brightness never drops below 5%, so the screen can't go black.
+min_brightness = 5
+# The number next to the bar, e.g. 45%.
+show_percentage = true
+# How far down the screen it sits: 0 = top, 1 = bottom.
+top_margin = 0.85
+# How long it stays, in milliseconds.
+duration = 1200

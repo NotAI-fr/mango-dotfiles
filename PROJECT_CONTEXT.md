@@ -127,9 +127,10 @@ Shift+F floating, arrows focus, Shift+arrows move, minus hide/restore
 (scratchpad), N SwayNC panel, L lock, Esc wlogout, S area screenshot (copied
 only), Shift+S area screenshot (copied and saved to `~/Pictures/Screenshots`), P record (press again to stop), V
 clipboard, B Bluetooth, X calculator (rofi-calc), T theme menu, W wallpaper
-picker, Shift+T bar menu, Shift+W Wi-Fi menu, Shift+N night light, Shift+C
+picker, Shift+T bar menu, Comma config file menu, Shift+W Wi-Fi menu, Shift+N night light, Shift+C
 caffeine, Shift+R reload Mango, Waybar and SwayNC. Media: Super+Alt+Left /
-Right / Space and the media keys (work while locked, `bindl`).
+Right / Space and the media keys (work while locked, `bindl`). Volume,
+mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 
 ### Theme system
 
@@ -264,6 +265,26 @@ Right / Space and the media keys (work while locked, `bindl`).
   sets Ambient 70% + Focus on Voice (David's choice); `buds level N`,
   `buds voice on|off` change them.
 
+### Volume / brightness pop-up (SwayOSD, 2026-12-20)
+
+- The volume, mute, mic and brightness keys run `osd` (home/bin), which
+  calls `swayosd-client`; `swayosd-server` (started at login by `osd
+  start`, `GSK_RENDERER=cairo` like SwayNC) draws a small glass pop-up
+  near the bottom for 1.2 s. Event-driven: nothing polls.
+- Limits in `~/.config/swayosd/config.toml`: volume max 100% (the
+  standing rule), brightness min 5%, 5% steps.
+- Colours: `themes/templates/.config/swayosd/colors.css`, imported by
+  `style.css` (same glass as SwayNC cards). SwayOSD reads its style only
+  at start, so `theme` and Super+Shift+R run `osd restart`.
+- Mic key = `mic-mute toggle` (all mics, same as the SwayNC tile, not
+  SwayOSD's own default-mic toggle); mic-mute shows the pop-up instead of
+  a notification while SwayOSD runs.
+- If the server isn't running, `osd` falls back to wpctl / brightnessctl,
+  so the keys never stop working (just no pop-up).
+- Brightness goes through brightnessctl (logind), so it only changes the
+  laptop panel's backlight; an external monitor's brightness is not
+  touched (that would need DDC/ddcutil, not added).
+
 ### Tools and commands
 
 | Job | Tool |
@@ -277,6 +298,7 @@ Right / Space and the media keys (work while locked, `bindl`).
 | Launcher, Bluetooth, Wi-Fi, calculator | rofi |
 | Hide a window | `mango/cli/scratchpad` (Super+minus) |
 | Repo upkeep | `dots` (see above) |
+| Editing configs | `rofi-configs.sh` (Super+Comma): rofi list built each time from `home/` (skips wallpapers, pictures, svg icons; home/bin scripts named by command) plus "colours" rows for `themes/templates/` and `themes/palettes/`, because `theme` rewrites the colour files in `~`. Opens the repo file itself (resolved path, so an editor that saves by replacing can't break a stow link): Enter ox in kitty, Alt+Enter Kate |
 | Walls | `walls` (see above) |
 | Installing and removing apps | fish `s` / `r` (also edit the package lists); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open |
 | Other fish shortcuts | `f` fastfetch, `syu` upgrade, `c` clear, `cc` cache-clean |
@@ -472,11 +494,12 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `mango` | `~/.config/mango/` | The compositor: `config.conf` plus `config.d/` (settings, env, layout, keybinds, launch), and `cli/` scripts: `night-light`, `caffeine`, `screenshot`, `reload`, `scratchpad`, `weather-tui.sh` |
 | `waybar` | `~/.config/waybar/` | `modules.jsonc`, `layouts/`, `skins/`, `common.css`, `music.sh` |
 | `swaync` | `~/.config/swaync/` | `config.json` (tiles and what they run), `style.css` |
-| `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper, keys (cheat sheet) |
+| `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper, configs, keys (cheat sheet) |
 | `hypr` | `~/.config/hypr/` | hyprlock, hypridle, `scripts/lock.sh`, `scripts/weather.sh` |
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
+| `swayosd` | `~/.config/swayosd/` | Volume / brightness pop-up: `config.toml` (limits), `style.css` |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
-| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `buds`, `secrets-backup`, `mpd-discord-art` |
+| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `secrets-backup`, `mpd-discord-art` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
 | `fastfetch`, `btop`, `ox`, `lazygit`, `tealdeer` | `~/.config/...`, `~/.oxrc` | Terminal tools (lazygit's colours: `theme.yml` from `themes/templates/`) |
@@ -494,7 +517,8 @@ Not stowed:
   `themes/matugen/config.toml` (Matugen's fixed settings).
 - `install.sh`, `packages/pacman.txt`, `packages/aur.txt`.
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
-  `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`.
+  `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`,
+  `config-menu-test.sh`.
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
   throwaway home folder. `dots-test.sh` needs `stow` and skips without it.
   2026-12-19 additions: dots with file names holding spaces/accents, a
@@ -551,10 +575,16 @@ Not stowed:
   Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
   `dots pull` updating `~/Study` (tested only with fake repos). lazygit
   colours in a real kitty (checked only in tmux, Catppuccin) and `tldr`'s
-  first download on his PC. The awww wallpaper fade (needs `sudo pacman -S
+  first download on his PC. The config file menu (Super+Comma, 2026-12-20):
+  look, Alt+Enter reaching Kate, ox opening in kitty. The awww wallpaper fade (needs `sudo pacman -S
   awww`; awww's options were taken from its docs, not run here: check a
   pick fades, login shows the wall, and the fade is smooth enough on the
-  HD 4400; `sudo pacman -Rs swaybg` once it works). The Super+K keybind
+  HD 4400; `sudo pacman -Rs swaybg` once it works).
+  The SwayOSD pop-up (needs `sudo pacman -S swayosd brightnessctl`, then
+  log out and in): the pop-up's look in all 4 themes, the mic key's
+  icons, and that the brightness keys work without the `video` group
+  (brightnessctl should go through logind). Nothing of it has been drawn
+  on a real screen yet. The Super+K keybind
   cheat sheet (tested against the real `keybinds.conf` with a fake rofi;
   check the columns line up and the window is wide enough).
 - **Games for a friend:** the installer was tested only in a container

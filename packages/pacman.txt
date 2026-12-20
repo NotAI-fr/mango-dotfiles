@@ -52,6 +52,8 @@ wl-clipboard
 cliphist
 wlsunset
 playerctl
+swayosd                 # the volume / brightness / mic pop-up (`osd`, keybinds.conf)
+brightnessctl           # changes the screen brightness (SwayOSD uses it)
 networkmanager
 bluez
 bluez-utils
