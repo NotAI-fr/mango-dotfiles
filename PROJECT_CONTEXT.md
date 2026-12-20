@@ -102,9 +102,12 @@ These are agreed. Don't reopen them without new evidence.
   `keybinds.conf` and nothing else; the README's key table follows it.
 - **Keybind cheat sheet** (Super+K, `rofi/rofi-keys.sh`): a searchable rofi
   list read from `keybinds.conf` each time it opens, so it can't go stale.
-  Plain names come from a small `describe()` list in the script; a bind it
-  doesn't know still shows, with its command. Super+1-5 style runs fold into
-  one row. Look only (Enter closes); it doesn't run the picked key.
+  `describe()` in the script gives each bind a plain name and a section
+  (Apps, Menus, Windows, Workspaces, Screenshots and recording, Music and
+  sound, System; unknown binds go under Other with their command). Section
+  header rows use the shared `list.rasi` look (accent heading with a line,
+  skipped by the arrow keys); a search keeps the headers of what it finds.
+  Super+1-5 and arrow-key runs fold into one row. Look only (Enter closes).
 - **Startup** (`launch.conf`): portal environment, wallpaper, SwayNC (with
   `GSK_RENDERER=cairo`, about 30 MB lighter), Waybar via `bar-layout`, the
   clipboard watcher, hypridle, `night-light restore`, `mic-mute restore`,
