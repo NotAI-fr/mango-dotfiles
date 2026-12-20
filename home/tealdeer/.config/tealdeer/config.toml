@@ -1,0 +1,10 @@
+# tealdeer (the `tldr` command): short, example-first help pages.
+#   tldr tar        how to use tar, in a few examples
+# Colours come from the terminal's own palette (kitty), so it follows the
+# theme without a colours file of its own.
+
+[updates]
+# Download the pages on first use, then refresh them once a month, the
+# next time you run tldr (no timer, nothing in the background).
+auto_update = true
+auto_update_interval_hours = 720
