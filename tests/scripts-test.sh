@@ -1235,6 +1235,8 @@ check "keys: headers are the active rows" grep -qE 'rofi .* -a 0,[0-9]+,' "$log"
 check "keys: rofi gets the rows" grep -q 'Lock screen' "$log.stdin"
 check "keys: headers can't be picked" grep -qa 'APPS.nonselectable.true' "$log.stdin"
 check "keys: section name is searchable on each row" grep -qa 'Lock screen.meta.System' "$log.stdin"
+check "keys: a header's search text holds its rows (search keeps the header)" grep -qa 'SYSTEM.nonselectable.true.meta.System .*Lock screen' "$log.stdin"
+check "keys: uses the shared list look" logged "-theme $home/.config/rofi/list.rasi"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

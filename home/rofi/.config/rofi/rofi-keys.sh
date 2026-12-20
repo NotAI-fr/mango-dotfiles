@@ -164,31 +164,29 @@ rows() {
 # Bash strings can't hold a NUL, so \x01 stands in until the list is sent.
 all=$(rows)
 width=$(cut -f1 <<<"$all" | awk '{ if (length($0) > w) w = length($0) } END { print w + 3 }')
-list="" headers="" n=0 count=0
+list="" headers="" n=0
 for sec in "${sections[@]}"; do
     keys=$(awk -F '\t' -v s="$sec" '{ split($2, p, "|"); if (p[1] == s) printf "%-" W "s%s\n", $1, substr($2, length(s) + 2) }' W="$width" <<<"$all")
     [[ -n $keys ]] || continue
-    list+="${icon[$sec]}  ${sec^^}"$'\x01'"nonselectable"$'\x1f'"true"$'\x1f'"meta"$'\x1f'"$sec"$'\n'
+    # The header's search text also holds its rows' text, so a search that
+    # finds any key in a section keeps that section's header above it.
+    list+="${icon[$sec]}  ${sec^^}"$'\x01'"nonselectable"$'\x1f'"true"$'\x1f'"meta"$'\x1f'"$sec ${keys//$'\n'/ }"$'\n'
     headers+="${headers:+,}$n"
     n=$((n + 1))
     while IFS= read -r row; do
         list+="  $row"$'\x01'"meta"$'\x1f'"$sec"$'\n'
-        n=$((n + 1)) count=$((count + 1))
+        n=$((n + 1))
     done <<<"$keys"
 done
 
 # --list: the same rows as plain text (for the tests and a terminal).
 [[ ${1:-} == --list ]] && { printf '%s' "$list" | cut -d $'\x01' -f1; exit 0; }
 
-# Header rows are marked "active": the theme below gives them a tinted bar
-# and the accent colour. A scrollbar shows where you are in the list.
-style='window { width: 820px; }
-listview { lines: 16; scrollbar: true; spacing: 2px; }
-scrollbar { handle-width: 4px; handle-color: @accent; background-color: @background-alt; border-radius: 4px; margin: 0px 0px 0px 6px; }
-element normal.active, element alternate.active { background-color: @background-alt; text-color: @accent; }
-element selected.active { background-color: @background-alt; text-color: @accent; }'
-
+# list.rasi (shared with the config menu) draws the header rows (marked
+# "active") as accent headings, and adds a scrollbar and a "shown / all"
+# count. Only the width is set here: key and description side by side need a
+# little more room than the config menu.
 printf '%s' "$list" | tr '\001' '\000' | rofi -dmenu -i -no-custom -p "Keys" -a "$headers" \
-    -mesg "$count keys  ·  type to search (a key, or a section like music)  ·  Esc closes" \
-    -theme-str "$style" >/dev/null
+    -theme "${XDG_CONFIG_HOME:-$HOME/.config}/rofi/list.rasi" -theme-str 'window { width: 820px; }' \
+    -mesg "Search a key, a word or a section (music)  ·  Esc closes" >/dev/null
 exit 0
