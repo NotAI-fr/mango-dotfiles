@@ -102,9 +102,12 @@ These are agreed. Don't reopen them without new evidence.
   `keybinds.conf` and nothing else; the README's key table follows it.
 - **Keybind cheat sheet** (Super+K, `rofi/rofi-keys.sh`): a searchable rofi
   list read from `keybinds.conf` each time it opens, so it can't go stale.
-  Plain names come from a small `describe()` list in the script; a bind it
-  doesn't know still shows, with its command. Super+1-5 style runs fold into
-  one row. Look only (Enter closes); it doesn't run the picked key.
+  `describe()` in the script gives each bind a plain name and a section
+  (Apps, Menus, Windows, Workspaces, Screenshots and recording, Music and
+  sound, System; unknown binds go under Other with their command). Section
+  header rows use the shared `list.rasi` look (accent heading with a line,
+  skipped by the arrow keys); a search keeps the headers of what it finds.
+  Super+1-5 and arrow-key runs fold into one row. Look only (Enter closes).
 - **Startup** (`launch.conf`): portal environment, wallpaper, SwayNC (with
   `GSK_RENDERER=cairo`, about 30 MB lighter), Waybar via `bar-layout`, the
   clipboard watcher, hypridle, `night-light restore`, `mic-mute restore`,
@@ -298,7 +301,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Launcher, Bluetooth, Wi-Fi, calculator | rofi |
 | Hide a window | `mango/cli/scratchpad` (Super+minus) |
 | Repo upkeep | `dots` (see above) |
-| Editing configs | `rofi-configs.sh` (Super+Comma): rofi list built each time from `home/` (skips wallpapers, pictures, svg icons; home/bin scripts named by command) plus "colours" rows for `themes/templates/` and `themes/palettes/`, because `theme` rewrites the colour files in `~`. Opens the repo file itself (resolved path, so an editor that saves by replacing can't break a stow link): Enter ox in kitty, Alt+Enter Kate |
+| Editing configs | `rofi-configs.sh` (Super+Comma): apps grouped in sections (Desktop, Terminal, Music & video, Apps, Colours, My commands, Other) with Nerd Font icons from a small table at the top of the script; an app missing from the table lands in Other. Built each time from `home/` (skips wallpapers, svg icons; home/bin scripts are their own apps) plus each app's `themes/templates/` file and the palettes, marked "(colours)" because `theme` rewrites those files in `~`. Pick an app to see its files (one-file apps open at once; Esc or "back" returns). Opens the repo file itself (resolved path, so an editor that saves by replacing can't break a stow link): Enter ox in kitty, Alt+Enter Kate. Look: `list.rasi` (shared with the Super+K cheat sheet): title + "shown / all" count in the search bar, scrollbar, section headers as nonselectable rofi "active" rows with an accent underline, `meta` so typing a section name finds its rows. David asked for the sections/icons/scrollbar on 2026-12-20 (first version was one flat list and got lost in it) |
 | Walls | `walls` (see above) |
 | Installing and removing apps | fish `s` / `r` (also edit the package lists); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open |
 | Other fish shortcuts | `f` fastfetch, `syu` upgrade, `c` clear, `cc` cache-clean |

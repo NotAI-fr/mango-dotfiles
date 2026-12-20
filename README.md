@@ -101,7 +101,7 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `study` | My flashcard app. | My private [Study](https://github.com/NotAI-fr/Study) repo in `~/Study`; `install.sh` clones it after `gh auth login`. |
 | `999` | Juice WRLD lyrics. | [juice-lyrics](https://github.com/NotAI-fr/juice-lyrics), installed by `install.sh` with pipx. |
 
-To edit a config, press `Super+,`: a searchable list of every config file in this repo, named by app (type `kitty`). Enter opens it in ox, Alt+Enter in Kate. Colour files are made by `theme`, so the list offers their templates and palettes (rows marked "colours") instead; run `theme` after editing one.
+To edit a config, press `Super+,`: every config in this repo, grouped into sections (Desktop, Terminal, Music & video, ...) by app, with icons. Type an app (`kitty`) or a section (`music`), pick an app, then its file. Enter opens it in ox, Alt+Enter in Kate, Esc goes back. Colour files are made by `theme`, so each app lists its colour template instead (marked "(colours)"); run `theme` after editing one.
 
 Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-shortcuts.fish):
 
