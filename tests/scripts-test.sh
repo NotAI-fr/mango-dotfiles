@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2088  # folder-sync tests pass a literal ~, as typed
 # Checks the Wayland tool scripts (recorder, screenshot, clipboard, Wi-Fi,
-# night light, caffeine, VPN, mic mute, rmpc player view, earbuds ambient sound, folder sync, bar layout, wallpaper, theme menu) and
+# night light, caffeine, keybind cheat sheet, VPN, mic mute, rmpc player view, earbuds ambient sound, folder sync, bar layout, wallpaper, theme menu) and
 # the files that call them.
 # Run from anywhere:  bash tests/scripts-test.sh
 #
@@ -22,7 +22,7 @@ scripts=(
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
     "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/osd" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/bin/.local/bin/walls" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
-    "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh"
+    "$repo/home/bin/.local/bin/wallpaper" "$rofi_dir/rofi-wallpaper.sh" "$rofi_dir/rofi-theme.sh" "$rofi_dir/rofi-keys.sh"
 )
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -1194,6 +1194,32 @@ if command -v fish >/dev/null; then
 else
     echo "skip: fish not installed (cache tests)"
 fi
+
+# Keybind cheat sheet (Super+K): built from the real keybinds file each time.
+kb="$repo/home/mango/.config/mango/config.d/keybinds.conf"
+sheet=$(KEYBINDS_FILE="$kb" "$rofi_dir/rofi-keys.sh" --list)
+has_row() { grep -qE "^$1 {3,}$2\$" <<<"$sheet"; }
+check "keys: Super+K opens the cheat sheet" grep -qx 'bind=SUPER,k,spawn,$HOME/.config/rofi/rofi-keys.sh' "$kb"
+check "keys: only one bind on Super+K" eval '[[ $(grep -ciE "^bind[a-z]*=SUPER,k," "$kb") -eq 1 ]]'
+check "keys: one row per bind (workspace runs folded)" \
+    eval '[[ $(wc -l <<<"$sheet") -eq $(( $(grep -cE "^(bind[a-z]*|mousebind)=" "$kb") - 8 )) ]]'
+check "keys: workspaces folded" has_row 'Super \+ 1-5' 'Go to workspace 1-5'
+check "keys: send to workspace folded" has_row 'Super \+ Shift \+ 1-5' 'Send window to workspace 1-5'
+check "keys: screenshot save named" has_row 'Super \+ Shift \+ S' 'Screenshot an area \(copy and save\)'
+check "keys: plain screenshot named" has_row 'Super \+ S' 'Screenshot an area \(copy\)'
+check "keys: media keys named" has_row 'Volume up key' 'Volume up'
+check "keys: mouse binds named" has_row 'Super \+ left mouse drag' 'Move window'
+check "keys: every current bind has a plain name" not grep -qE ' (Run: |spawn )' <<<"$sheet"
+# A bind it doesn't know yet still shows, with its command; comments are skipped.
+kbt="$work/keybinds-test.conf"
+printf '%s\n' '# bind=SUPER,z,spawn,ignored' 'bind=SUPER+CTRL,y,spawn,foo --bar' 'bind=SUPER,3,view,3,0' >"$kbt"
+sheet=$(KEYBINDS_FILE="$kbt" "$rofi_dir/rofi-keys.sh" --list)
+check "keys: unknown bind shows its command" has_row 'Super \+ Ctrl \+ Y' 'Run: foo --bar'
+check "keys: commented binds skipped" not grep -q ignored <<<"$sheet"
+check "keys: a lone workspace bind is not a range" has_row 'Super \+ 3' 'Go to workspace 3'
+run env KEYBINDS_FILE="$kb" "$rofi_dir/rofi-keys.sh"
+check "keys: opens one searchable rofi list" logged "rofi -dmenu -i -no-custom -p Keys"
+check "keys: rofi gets the rows" grep -q 'Lock screen' "$log.stdin"
 
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]
