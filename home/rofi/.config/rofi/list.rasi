@@ -1,0 +1,77 @@
+/* Look for long rofi lists split into sections: the config menu (Super+Comma)
+ * and the keybind cheat sheet (Super+K). It is the normal look
+ * (config.rasi) plus things that help you find your way in a long list:
+ *   - the menu's name on the left of the search bar and "12 / 40" (rows
+ *     shown / all rows) on the right,
+ *   - a scrollbar on the right of the list,
+ *   - section header rows: plain text in capitals, passed to rofi as
+ *     "active" rows (-a) and marked nonselectable, so the arrow keys skip
+ *     them. They are drawn here as accent text with an accent line under
+ *     it, so they read as headings and never look like the selected row.
+ * Used with:  rofi -dmenu -theme ~/.config/rofi/list.rasi ... */
+
+@import "config.rasi"
+
+/* Text rows only: no space kept for app icons (the icons are in the text). */
+configuration {
+    show-icons: false;
+}
+
+window {
+    width: 720px;
+}
+
+inputbar {
+    children: [ "prompt", "textbox-search", "entry", "num-filtered-rows", "textbox-num-sep", "num-rows" ];
+}
+
+prompt {
+    background-color: transparent;
+    text-color: var(accent);
+    font: "FiraMono Nerd Font Bold 12";
+}
+
+num-filtered-rows, textbox-num-sep, num-rows {
+    expand: false;
+    background-color: transparent;
+    text-color: var(foreground);
+}
+
+textbox-num-sep {
+    str: "/";
+    padding: 0px 4px;
+}
+
+message {
+    border: 0px;
+}
+
+listview {
+    lines: 12;
+    scrollbar: true;
+    spacing: 2px;
+}
+
+scrollbar {
+    handle-width: 4px;
+    handle-color: var(accent);
+    background-color: var(background-alt);
+    border-radius: 2px;
+    margin: 0px 0px 0px 6px;
+}
+
+element {
+    padding: 6px 12px;
+}
+
+/* Section headers. */
+element normal.active,
+element alternate.active,
+element selected.active {
+    margin: 6px 0px 2px 0px;
+    border: 0px 0px 2px 0px;
+    border-radius: 0px;
+    border-color: var(accent);
+    background-color: transparent;
+    text-color: var(accent);
+}
