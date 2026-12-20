@@ -128,6 +128,8 @@ It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the of
 
 ## Keybinds
 
+`Super+K` shows this list on screen (searchable), read straight from [`keybinds.conf`](home/mango/.config/mango/config.d/keybinds.conf), so it's always current.
+
 | Keys | |
 | --- | --- |
 | `Super+Space` | app launcher |
@@ -150,6 +152,7 @@ It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the of
 | `Super+Shift+T` | bar |
 | `Super+V` | clipboard history |
 | `Super+X` | calculator |
+| `Super+K` | keybind cheat sheet |
 | `Super+B` | Bluetooth |
 | `Super+Shift+W` | Wi-Fi |
 | `Super+S` | screenshot an area (copy) |

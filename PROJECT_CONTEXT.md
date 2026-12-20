@@ -100,6 +100,11 @@ These are agreed. Don't reopen them without new evidence.
 - **Modular:** `config.conf` only pulls in `config.d/` files (settings,
   env, layout, keybinds, launch, colours). To change keys, open
   `keybinds.conf` and nothing else; the README's key table follows it.
+- **Keybind cheat sheet** (Super+K, `rofi/rofi-keys.sh`): a searchable rofi
+  list read from `keybinds.conf` each time it opens, so it can't go stale.
+  Plain names come from a small `describe()` list in the script; a bind it
+  doesn't know still shows, with its command. Super+1-5 style runs fold into
+  one row. Look only (Enter closes); it doesn't run the picked key.
 - **Startup** (`launch.conf`): portal environment, wallpaper, SwayNC (with
   `GSK_RENDERER=cairo`, about 30 MB lighter), Waybar via `bar-layout`, the
   clipboard watcher, hypridle, `night-light restore`, `mic-mute restore`,
@@ -467,7 +472,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `mango` | `~/.config/mango/` | The compositor: `config.conf` plus `config.d/` (settings, env, layout, keybinds, launch), and `cli/` scripts: `night-light`, `caffeine`, `screenshot`, `reload`, `scratchpad`, `weather-tui.sh` |
 | `waybar` | `~/.config/waybar/` | `modules.jsonc`, `layouts/`, `skins/`, `common.css`, `music.sh` |
 | `swaync` | `~/.config/swaync/` | `config.json` (tiles and what they run), `style.css` |
-| `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper |
+| `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper, keys (cheat sheet) |
 | `hypr` | `~/.config/hypr/` | hyprlock, hypridle, `scripts/lock.sh`, `scripts/weather.sh` |
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
@@ -549,7 +554,9 @@ Not stowed:
   first download on his PC. The awww wallpaper fade (needs `sudo pacman -S
   awww`; awww's options were taken from its docs, not run here: check a
   pick fades, login shows the wall, and the fade is smooth enough on the
-  HD 4400; `sudo pacman -Rs swaybg` once it works).
+  HD 4400; `sudo pacman -Rs swaybg` once it works). The Super+K keybind
+  cheat sheet (tested against the real `keybinds.conf` with a fake rofi;
+  check the columns line up and the window is wide enough).
 - **Games for a friend:** the installer was tested only in a container
   (fake pacman, files from the repo); not yet run on a real friend's PC.
   The NVIDIA offload path is untested on real hardware.
