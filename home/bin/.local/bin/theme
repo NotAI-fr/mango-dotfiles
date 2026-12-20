@@ -357,6 +357,10 @@ fi
 if running swaync && have swaync-client; then
     swaync-client --reload-css >/dev/null || true
 fi
+# The volume pop-up (SwayOSD) reads its colours only when it starts.
+if running swayosd-server; then
+    "$here/osd" restart || true
+fi
 # kitty does not watch its config files: an open window only re-reads them
 # when it gets signal USR1 (or you press ctrl+shift+F5), so send the signal.
 if running kitty; then

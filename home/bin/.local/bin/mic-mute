@@ -32,7 +32,16 @@ readonly state=$HOME/.local/state/mic-mute
 readonly pidfile=${XDG_RUNTIME_DIR:-/tmp}/mic-mute.pid
 export LC_ALL=C # pactl's words ("Mute: no", "Event 'new'") are translated otherwise
 
-say() { notify-send -a "Mic" "Microphones" "$1" 2>/dev/null || true; echo "$1"; }
+# Tell the user: the volume pop-up (SwayOSD, see `osd`) when it is running,
+# otherwise a notification. $1 = icon name for the pop-up, $2 = the words.
+say() {
+    if pgrep -x swayosd-server >/dev/null 2>&1; then
+        swayosd-client --custom-icon "$1" --custom-message "$2" 2>/dev/null || true
+    else
+        notify-send -a "Mic" "Microphones" "$2" 2>/dev/null || true
+    fi
+    echo "$2"
+}
 
 # Every real input (not a "monitor"), with its mute state: "NAME yes|no".
 inputs() {
@@ -96,13 +105,13 @@ turn_on() {
     touch "$state"
     mute_all
     start_guard
-    say "󰍭 Off: every microphone is muted."
+    say source-volume-muted-symbolic "Microphones off"
 }
 turn_off() {
     rm -f "$state"
     stop_guard
     unmute_all
-    say "󰍬 On: microphones work again."
+    say source-volume-high-symbolic "Microphones on"
 }
 
 case ${1:-toggle} in

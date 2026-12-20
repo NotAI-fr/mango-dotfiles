@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# osd: the volume, brightness and mic keys, with a small pop-up (SwayOSD).
+#
+#   osd volume up|down|mute      speakers: 5% steps, never past 100%
+#   osd brightness up|down       screen: 5% steps, never below 5%
+#   osd mic                      every microphone off/on (same as `mic-mute`)
+#   osd start                    start SwayOSD (at login, from launch.conf)
+#   osd restart                  start it again (after a theme change)
+#
+# The keys are in ~/.config/mango/config.d/keybinds.conf. SwayOSD itself is
+# two programs: swayosd-server (started at login, draws the pop-up) and
+# swayosd-client (tells the server what to change and show). The server
+# reads its colours only when it starts, hence `osd restart`.
+#
+# If the server is not running (not installed yet, or it crashed), the keys
+# still work, just without the pop-up: wpctl and brightnessctl do the change.
+set -euo pipefail
+
+step=5
+
+running() { pgrep -x swayosd-server >/dev/null 2>&1; }
+
+case ${1:-}-${2:-} in
+    volume-up | volume-down | volume-mute)
+        if running; then
+            case $2 in
+                up) swayosd-client --output-volume "+$step" --max-volume 100 ;;
+                down) swayosd-client --output-volume "-$step" ;;
+                mute) swayosd-client --output-volume mute-toggle ;;
+            esac
+        else
+            case $2 in
+                up) wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "$step%+" ;;
+                down) wpctl set-volume @DEFAULT_AUDIO_SINK@ "$step%-" ;;
+                mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+            esac
+        fi
+        ;;
+    brightness-up | brightness-down)
+        if running; then
+            if [[ $2 == up ]]; then sign=+; else sign=-; fi
+            swayosd-client --brightness "$sign$step"
+        else
+            if [[ $2 == up ]]; then change="$step%+"; else change="$step%-"; fi
+            brightnessctl -q -n 5% set "$change"
+        fi
+        ;;
+    mic-)
+        # mic-mute shows the pop-up itself (or a notification without it).
+        exec "$(dirname "$0")/mic-mute" toggle
+        ;;
+    start- | restart-)
+        pkill -x swayosd-server 2>/dev/null || true
+        # Wait (at most a second) for the old one to let go of its name on D-Bus.
+        for _ in 1 2 3 4 5 6 7 8 9 10; do running || break; sleep 0.1; done
+        # Drawn by the CPU, like SwayNC: no graphics driver loaded into a
+        # window that shows for a second (less memory on this laptop).
+        GSK_RENDERER=cairo setsid -f swayosd-server >/dev/null 2>&1
+        ;;
+    *)
+        echo "usage: osd volume up|down|mute | osd brightness up|down | osd mic | osd start|restart" >&2
+        exit 1
+        ;;
+esac
