@@ -12,7 +12,7 @@
 set -uo pipefail
 
 # Never reach the real desktop: with no Wayland display, `wallpaper` starts no
-# swaybg. (Before this, every run left swaybg processes drawing test
+# awww. (Before this, every run left wallpaper programs drawing test
 # wallpapers, gruvbox ones included, over the real one.)
 unset WAYLAND_DISPLAY DISPLAY
 
@@ -84,7 +84,7 @@ exit 0'
 # logged; `install` into the home folder (mpd-discord-rpc) is real.
 fake mkinitcpio "$log_line"
 fake install '[[ ${*: -1} == /etc/* ]] && { echo "install $*" >>"$FAKE_LOG"; exit 0; }; exec /usr/bin/install "$@"'
-for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep swaybg; do
+for name in systemctl gsettings chsh papirus-folders xdg-user-dirs-update pgrep swaybg awww awww-daemon; do
     fake "$name" "[[ \$1 == is-enabled ]] && exit 1; $log_line; [[ \$(basename \$0) == pgrep ]] && exit 1; exit 0"
 done
 

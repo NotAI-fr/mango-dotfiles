@@ -36,7 +36,7 @@
 #      it was one of them), asks once and saves once.
 # Shrink: a wall bigger than 1440p is made just big enough to cover a
 #      2560x1440 screen (never cropped, never made bigger; the shape stays,
-#      so a wide wall stays wide and swaybg fills the screen with it as
+#      so a wide wall stays wide and awww fills the screen with it as
 #      before). Smaller walls load and give their colours much faster. It
 #      lists every wall with its size before and after, then asks; a wall
 #      that would not get much smaller is left alone.
