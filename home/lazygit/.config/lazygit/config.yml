@@ -1,0 +1,13 @@
+# lazygit settings. Only what differs from lazygit's defaults is here.
+# Colours are not in this file: the `theme` command writes them to
+# ~/.config/lazygit/theme.yml (from themes/templates/.config/lazygit/theme.yml
+# in the repo). fish tells lazygit to read both files, this one first
+# (LG_CONFIG_FILE in config.fish). An open lazygit picks up a new theme the
+# next time its window gets focus.
+
+gui:
+  nerdFontsVersion: "3"   # file and branch icons (FiraMono Nerd Font has them)
+
+# pacman updates lazygit, so it shouldn't check for new versions itself.
+update:
+  method: never

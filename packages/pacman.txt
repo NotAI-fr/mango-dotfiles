@@ -71,6 +71,7 @@ pavucontrol
 
 # GitHub login for git push and pull requests (gh)
 github-cli
+lazygit                 # git in a window: see changes, stage, commit, push (`lazygit`)
 
 # Calculator in rofi (Super+X)
 rofi-calc
@@ -122,3 +123,6 @@ python-pipx             # installs juice-lyrics (and its `999` command)
 rust                    # builds the patched mpd-discord-rpc (album art)
 cloudflared             # the art tunnel mpd-discord-rpc's supervisor starts
 apostrophe              # Markdown editor
+
+# Short example-first help pages: tldr tar
+tealdeer

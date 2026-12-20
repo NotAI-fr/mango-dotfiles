@@ -22,6 +22,9 @@ for entry in $PATH
 end
 set -gx PATH $deduped_path
 
+# lazygit reads its settings, then the colours `theme` writes for it.
+set -gx LG_CONFIG_FILE $HOME/.config/lazygit/config.yml,$HOME/.config/lazygit/theme.yml
+
 # ~/.local/bin (theme, bar-layout, folder-sync) is added by conf.d/local-bin.fish.
 # Mango's own scripts (night-light, caffeine) also work as plain commands:
 if test -d $HOME/.config/mango/cli

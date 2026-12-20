@@ -1,0 +1,33 @@
+# lazygit colours. Written by the `theme` script from
+# themes/templates/.config/lazygit/theme.yml in the repo; edit that.
+# Same roles as btop: accent for the focused panel, deep accent for the
+# selected line, quiet outline for everything else.
+
+gui:
+  theme:
+    activeBorderColor:
+      - "{{colors.primary.default.hex}}"
+      - bold
+    inactiveBorderColor:
+      - "{{colors.outline_variant.default.hex}}"
+    searchingActiveBorderColor:
+      - "{{colors.tertiary.default.hex}}"
+      - bold
+    optionsTextColor:
+      - "{{colors.primary.default.hex}}"
+    selectedLineBgColor:
+      - "{{colors.primary_container.default.hex}}"
+    inactiveViewSelectedLineBgColor:
+      - "{{colors.surface_container_high.default.hex}}"
+    cherryPickedCommitFgColor:
+      - "{{colors.on_secondary.default.hex}}"
+    cherryPickedCommitBgColor:
+      - "{{colors.secondary.default.hex}}"
+    markedBaseCommitFgColor:
+      - "{{colors.on_tertiary.default.hex}}"
+    markedBaseCommitBgColor:
+      - "{{colors.tertiary.default.hex}}"
+    unstagedChangesColor:
+      - "{{colors.error.default.hex}}"
+    defaultFgColor:
+      - "{{colors.on_surface.default.hex}}"
