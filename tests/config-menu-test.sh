@@ -26,7 +26,7 @@ not() { ! "$@"; }
 # Fake rofi. Call number N saves its rows to $FAKE_LOG.menuN (rofi's hidden
 # "\0options" turned into " {options}" so they can be checked) and answers
 # with line N of $FAKE_ANSWERS: "ROW STATUS", where ROW is a number or a
-# word to look for (the first row holding it), and STATUS is 0 (Enter),
+# word to look for (the first non-header row holding it), and STATUS is 0 (Enter),
 # 10 (Alt+Enter) or 1 (Esc).
 mkdir -p "$work/fakebin"
 cat >"$work/fakebin/rofi" <<'FAKE'
@@ -37,7 +37,7 @@ echo "rofi $*" >>"$FAKE_LOG"
 tr '\000\037' '{|' >"$FAKE_LOG.menu$n"
 read -r want status < <(sed -n "${n}p" "$FAKE_ANSWERS")
 if [[ $want =~ ^[0-9]+$ ]]; then echo "$want"
-elif [[ -n $want ]]; then echo $(( $(grep -nF -- "$want" "$FAKE_LOG.menu$n" | head -n 1 | cut -d: -f1) - 1 )); fi
+elif [[ -n $want ]]; then echo $(( $(grep -nF -- "$want" "$FAKE_LOG.menu$n" | grep -v nonselectable | head -n 1 | cut -d: -f1) - 1 )); fi
 exit "${status:-1}"
 FAKE
 for cmd in kitty kate; do
@@ -70,6 +70,8 @@ for s in DESKTOP TERMINAL "MUSIC & VIDEO" APPS COLOURS "MY COMMANDS"; do
 done
 check "sections come in order (Desktop before Terminal before My commands)" \
     test "$(grep -n 'DESKTOP{' <<<"$top" | cut -d: -f1)" -lt "$(grep -n 'TERMINAL{' <<<"$top" | cut -d: -f1)"
+check "the Terminal header also matches its apps (stays above search results)" grep -qE 'TERMINAL\{nonselectable\|true\|meta\|Terminal .*kitty' <<<"$top"
+check "My commands' header matches command names" grep -qE 'MY COMMANDS\{.*meta\|My commands .* dots( |$)' <<<"$top"
 check "kitty is one row with its 2 files, searchable as Terminal" grep -qE '^ +󰄛  kitty +2 files\{meta\|Terminal$' <<<"$top"
 check "waybar sits in Desktop" grep -qE 'waybar .*\{meta\|Desktop$' <<<"$top"
 check "home/bin commands are in My commands under their own name" grep -qE ' dots +\{meta\|My commands$' <<<"$top"
@@ -103,7 +105,7 @@ check "Alt+Enter on a one-file app opens Kate" grep -qxF "kate $repo/home/bin/.l
 # Esc or "back" in the file list returns to the app list, on the same app.
 run "kitty 0" "x 1" ""
 check "Esc in the file list goes back to the app list" test "$(calls)" = 3
-kitty_row=$(( $(grep -n ' kitty ' "$FAKE_LOG.menu1" | cut -d: -f1) - 1 ))
+kitty_row=$(( $(grep -n ' kitty ' "$FAKE_LOG.menu1" | grep -v nonselectable | cut -d: -f1) - 1 ))
 check "... with kitty still selected" grep -q -- "-selected-row $kitty_row " <(sed -n 3p "$FAKE_LOG")
 check "... and nothing opened" test -z "$(opened)"
 run "kitty 0" "back 0" ""

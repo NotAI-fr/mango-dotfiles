@@ -26,7 +26,7 @@ repo=$(cd "$here/../../../.." && pwd)
 # Sections, in the order they are shown, with their icons (Nerd Font).
 sections=(
     "Desktop|󰍹"
-    "Terminal|"
+    "Terminal|󰞷"
     "Music & video|󰝚"
     "Apps|󰀻"
     "Colours|󰏘"
@@ -144,7 +144,9 @@ for entry in "${sections[@]}"; do
     (( ${#apps[@]} )) || continue
     headers+=("${#row_text[@]}")
     row_text+=("${entry#*|}  ${section^^}")
-    row_opts+=($'nonselectable\x1ftrue\x1fmeta\x1f'"$section")
+    # The header's search words are the section and all its apps, so a
+    # search that finds any app keeps that app's heading above it.
+    row_opts+=($'nonselectable\x1ftrue\x1fmeta\x1f'"$section ${apps[*]#bin:}")
     row_apps+=("")
     for app in "${apps[@]}"; do
         info=$(app_info "$app")
