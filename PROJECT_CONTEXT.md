@@ -124,7 +124,8 @@ only), Shift+S area screenshot (copied and saved to `~/Pictures/Screenshots`), P
 clipboard, B Bluetooth, X calculator (rofi-calc), T theme menu, W wallpaper
 picker, Shift+T bar menu, Shift+W Wi-Fi menu, Shift+N night light, Shift+C
 caffeine, Shift+R reload Mango, Waybar and SwayNC. Media: Super+Alt+Left /
-Right / Space and the media keys (work while locked, `bindl`).
+Right / Space and the media keys (work while locked, `bindl`). Volume,
+mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 
 ### Theme system
 
@@ -258,6 +259,26 @@ Right / Space and the media keys (work while locked, `bindl`).
   remote (budslink starts hidden if needed, quits after ~2 min). `buds on`
   sets Ambient 70% + Focus on Voice (David's choice); `buds level N`,
   `buds voice on|off` change them.
+
+### Volume / brightness pop-up (SwayOSD, 2026-12-20)
+
+- The volume, mute, mic and brightness keys run `osd` (home/bin), which
+  calls `swayosd-client`; `swayosd-server` (started at login by `osd
+  start`, `GSK_RENDERER=cairo` like SwayNC) draws a small glass pop-up
+  near the bottom for 1.2 s. Event-driven: nothing polls.
+- Limits in `~/.config/swayosd/config.toml`: volume max 100% (the
+  standing rule), brightness min 5%, 5% steps.
+- Colours: `themes/templates/.config/swayosd/colors.css`, imported by
+  `style.css` (same glass as SwayNC cards). SwayOSD reads its style only
+  at start, so `theme` and Super+Shift+R run `osd restart`.
+- Mic key = `mic-mute toggle` (all mics, same as the SwayNC tile, not
+  SwayOSD's own default-mic toggle); mic-mute shows the pop-up instead of
+  a notification while SwayOSD runs.
+- If the server isn't running, `osd` falls back to wpctl / brightnessctl,
+  so the keys never stop working (just no pop-up).
+- Brightness goes through brightnessctl (logind), so it only changes the
+  laptop panel's backlight; an external monitor's brightness is not
+  touched (that would need DDC/ddcutil, not added).
 
 ### Tools and commands
 
@@ -470,8 +491,9 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `rofi` | `~/.config/rofi/` | Look (`config.rasi`, `fonts.rasi`) and menus: bluetooth, wifi, clipboard, record, bar-layout, theme, wallpaper |
 | `hypr` | `~/.config/hypr/` | hyprlock, hypridle, `scripts/lock.sh`, `scripts/weather.sh` |
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
+| `swayosd` | `~/.config/swayosd/` | Volume / brightness pop-up: `config.toml` (limits), `style.css` |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
-| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `buds`, `secrets-backup`, `mpd-discord-art` |
+| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `secrets-backup`, `mpd-discord-art` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
 | `fastfetch`, `btop`, `ox`, `lazygit`, `tealdeer` | `~/.config/...`, `~/.oxrc` | Terminal tools (lazygit's colours: `theme.yml` from `themes/templates/`) |
@@ -550,6 +572,11 @@ Not stowed:
   awww`; awww's options were taken from its docs, not run here: check a
   pick fades, login shows the wall, and the fade is smooth enough on the
   HD 4400; `sudo pacman -Rs swaybg` once it works).
+  The SwayOSD pop-up (needs `sudo pacman -S swayosd brightnessctl`, then
+  log out and in): the pop-up's look in all 4 themes, the mic key's
+  icons, and that the brightness keys work without the `video` group
+  (brightnessctl should go through logind). Nothing of it has been drawn
+  on a real screen yet.
 - **Games for a friend:** the installer was tested only in a container
   (fake pacman, files from the repo); not yet run on a real friend's PC.
   The NVIDIA offload path is untested on real hardware.
