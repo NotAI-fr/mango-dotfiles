@@ -26,7 +26,7 @@ for i in "${!files[@]}"; do
 done
 # Previews, so rofi does not load every full-size picture (a 3000px picture
 # takes it a while). Each is a 640x360 copy (the screen's shape, cut to fill
-# it like swaybg does), made once with ffmpeg into ~/.cache/wallpaper-strip,
+# it like awww does), made once with ffmpeg into ~/.cache/wallpaper-strip,
 # and made again when the picture is newer than its preview. All missing ones
 # are made at the same time. If ffmpeg is missing or fails, the picture
 # itself is the preview.

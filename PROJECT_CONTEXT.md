@@ -161,7 +161,13 @@ Right / Space and the media keys (work while locked, `bindl`).
 
 ### Wallpapers
 
-- **swaybg** draws it. `wallpaper FILE` sets it and saves the path in
+- **awww** (the Arch package that replaced swww) draws it: `awww-daemon`
+  holds the picture and `awww img` fades to a new one (fade, 0.7 s, 30 fps,
+  drawn on the CPU, so kept short for the dual-core; the two settings sit at
+  the top of `wallpaper`). At login `wallpaper` starts the daemon and shows the
+  picture at once (no fade from nothing); a theme switch or a pick fades. Why
+  awww over swaybg: swaybg cannot animate (2026-12-20, David asked for it).
+  `wallpaper FILE` sets it and saves the path in
   `~/.config/current-wallpaper`; Mango runs `wallpaper` at login (a missing
   file falls back to the first in the same folder). Under Material You (or
   any theme with `.accents`) a new wallpaper re-colours everything.
@@ -180,7 +186,7 @@ Right / Space and the media keys (work while locked, `bindl`).
   is made just big enough to cover a 1440p screen, `-resize 2560x1440^>`,
   quality 90, no crop, never enlarged; skipped if under 10% smaller; lists
   before/after sizes, one question, one `dots save`). *Add* applies the
-  same 1440p cap, so walls stay small. Why: 4K-9K walls made swaybg,
+  same 1440p cap, so walls stay small. Why: 4K-9K walls made the wallpaper program,
   matugen and the picker slow; on 2026-12-12 a test run on the repo shrank
   53 walls, 128 MB to 54 MB, in 12 s on the cloud machine. **Test walls never go under
   `~/Pictures/Wallpapers`**: `dots save` adopts everything there into the
@@ -505,7 +511,8 @@ Not stowed:
   points folder icons at the accent, saves the theme name, and reloads
   apps.
 - **The picker** asks `theme --current` for the folder and hands the pick
-  to `wallpaper`, which starts the new swaybg before stopping the old one.
+  to `wallpaper`, which hands it to `awww img` (the running awww-daemon fades
+  it in).
 - **rmpc** talks to **mpd**; **mpd-mpris** makes mpd visible to playerctl,
   the bar, SwayNC and the lock screen; **mpdscribble** and the Discord RPC
   read mpd too.
@@ -531,7 +538,11 @@ Not stowed:
   (step 3: copied into his vaults, switched on once per vault, live
   recolour without a restart per Obsidian's docs, none of it seen in a real
   Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
-  `dots pull` updating `~/Study` (tested only with fake repos).
+  `dots pull` updating `~/Study` (tested only with fake repos); the awww
+  wallpaper fade (needs `sudo pacman -S awww`; awww's options were taken
+  from its docs, not run here: check a pick fades, login shows the wall,
+  and the fade is smooth enough on the HD 4400; `sudo pacman -Rs swaybg`
+  once it works).
 - **Games for a friend:** the installer was tested only in a container
   (fake pacman, files from the repo); not yet run on a real friend's PC.
   The NVIDIA offload path is untested on real hardware.

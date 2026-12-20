@@ -83,7 +83,7 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | --- | --- | --- |
 | `games` | Searchable list of my Windows games. Installs them from a `setup.exe`, plays them through Proton GE (umu), with MangoHud, gamemode and the Radeon per game. | Proton GE downloads itself on first play. For another PC, see below. |
 | `theme NAME` | Switches the whole desktop to one colour theme (`Super+T`). | |
-| `wallpaper FILE` | Sets the wallpaper; under Material You it recolours everything. | |
+| `wallpaper FILE` | Sets the wallpaper with a short fade (awww); under Material You it recolours everything. | |
 | `walls` | Menu to try new walls from `~/Pictures/new-walls`, add the keepers (as numbered JPGs) or remove some. | |
 | `bar-layout NAME` | Switches the Waybar layout (`Super+Shift+T`). | |
 | `dots` | Saves, undoes and pulls the dotfiles without git (see above). `dots doctor` checks the setup for problems. | |

@@ -6,7 +6,8 @@
 #                          desktop is re-coloured from it
 #   wallpaper --current    print the saved wallpaper's path
 #
-# The choice is saved in ~/.config/current-wallpaper. swaybg draws it.
+# The choice is saved in ~/.config/current-wallpaper. awww draws it, with a
+# short fade from the old picture.
 # Super+W opens the picker (~/.config/rofi/rofi-wallpaper.sh).
 
 set -euo pipefail
@@ -19,19 +20,39 @@ fail() {
     exit 1
 }
 
-# Draw the wallpaper. The new swaybg starts before the old one is stopped, so
-# the screen never flashes empty in between. Outside Mango (no Wayland
-# screen, for example during the install) there is nothing to draw on.
+# Draw the wallpaper with awww (the program once called swww): a small
+# background program, awww-daemon, keeps the picture on screen, and `awww img`
+# hands it a new one, which it fades in. Outside Mango (no Wayland screen, for
+# example during the install) there is nothing to draw on.
+#
+# The fade is kept light for the dual-core and HD 4400: awww draws it on the
+# CPU, so it is short (0.7 s) at 30 frames a second. To try another look,
+# change these two lines (awww img --help lists the types: fade, wipe, grow,
+# outer, wave, ...).
+transition=fade
+seconds=0.7
 show() {
-    local file=$1 old
+    local file=$1 type=$transition tries
     [[ -n ${WAYLAND_DISPLAY:-} ]] || return 0
-    old=$(pgrep -x swaybg || true)
-    setsid -f swaybg -i "$file" -m fill >/dev/null 2>&1
-    # The old one is stopped half a second later, in the background, so the
-    # new colours (Material You) do not wait for it.
-    if [[ -n $old ]]; then
-        # shellcheck disable=SC2086  # one or more process numbers
-        (sleep 0.5; kill $old 2>/dev/null) >/dev/null 2>&1 &
+    if ! command -v awww >/dev/null; then
+        echo "wallpaper: awww is not installed: sudo pacman -S awww" >&2
+        return 0
+    fi
+    if ! awww query >/dev/null 2>&1; then
+        # Not running yet (login): start it, wait until it answers, and show
+        # the first picture straight away, since there is nothing to fade from.
+        setsid -f awww-daemon >/dev/null 2>&1
+        for ((tries = 0; tries < 50; tries++)); do
+            awww query >/dev/null 2>&1 && break
+            sleep 0.1
+        done
+        type=none
+    fi
+    # swaybg drew the wallpaper before awww; once awww shows the picture,
+    # stop any swaybg left from before the update, or it would hide it.
+    if awww img "$file" --resize crop --transition-type "$type" \
+        --transition-duration "$seconds" --transition-fps 30 >/dev/null 2>&1; then
+        pkill -x swaybg 2>/dev/null || true
     fi
 }
 

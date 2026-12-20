@@ -39,12 +39,13 @@ logged() { grep -qF -- "$1" "$log"; }   # logged "wf-recorder -g"  => some call 
 
 # Fakes. Each logs "name args" to $FAKE_LOG.
 #   rofi answers with the next line of $FAKE_ANSWERS.
-#   pgrep succeeds only for names listed in $FAKE_RUNNING.
+#   pgrep succeeds only for names listed in $FAKE_RUNNING (so does `awww query`
+#   for awww-daemon).
 #   Fakes listed in $FAKE_FAIL exit 1.
 #   nmcli and pactl print canned output; mountpoint succeeds if $FAKE_MOUNTED=1.
 mkdir -p "$work/fakebin"
 for cmd in rofi slurp grim wl-copy notify-send pgrep pkill pactl wf-recorder setsid \
-    mmsg swaync-client bar-layout wlsunset hypridle cliphist nmcli mountpoint rsync sleep waybar paccache sudo; do
+    mmsg swaync-client bar-layout wlsunset hypridle cliphist nmcli mountpoint rsync sleep waybar paccache sudo awww; do
     cat >"$work/fakebin/$cmd" <<'EOF'
 #!/usr/bin/env bash
 name=$(basename "$0")
@@ -63,6 +64,8 @@ case $name in
     sleep) [[ $1 == 1 ]] && /usr/bin/sleep 0.2 ;;
     mmsg) [[ "$*" == "get cursorpos" ]] && echo '{"x":10.5,"y":20.2,"monitor":"HDMI-A-2"}' ;;
     pgrep) [[ " ${FAKE_RUNNING:-} " == *" ${*: -1} "* ]]; exit ;;
+    # `awww query` answers only while awww-daemon is listed as running.
+    awww) [[ $1 == query ]] && { [[ " ${FAKE_RUNNING:-} " == *" awww-daemon "* ]]; exit; } ;;
     pactl)
         case $1 in
             get-default-source) echo mic0 ;;
@@ -563,25 +566,33 @@ touch "$work/picture.jpg" "$walls/gruvbox/b.png" "$walls/gruvbox/notes.txt" "$wa
 ln -s "$work/picture.jpg" "$walls/gruvbox/a.jpg"
 saved="$wphome/.config/current-wallpaper"
 
-wp_run "$wphome" "$wp" "$walls/gruvbox/a.jpg"
+RUNNING="awww-daemon" wp_run "$wphome" "$wp" "$walls/gruvbox/a.jpg"
 check "wallpaper: choice not saved (as the ~/Pictures path, not the link's target)" grep -qx "$walls/gruvbox/a.jpg" "$saved"
-check "wallpaper: swaybg not started" logged "setsid -f swaybg -i $walls/gruvbox/a.jpg -m fill"
+check "wallpaper: the new one did not fade in" \
+    logged "awww img $walls/gruvbox/a.jpg --resize crop --transition-type fade --transition-duration 0.7 --transition-fps 30"
+check "wallpaper: started a second awww-daemon" not logged "setsid -f awww-daemon"
+check "wallpaper: an old swaybg was left drawing over awww" logged "pkill -x swaybg"
 check "wallpaper: re-coloured a fixed theme" not logged "theme "
 THEME=material-you wp_run "$wphome" "$wp" "$walls/gruvbox/b.png"
 check "wallpaper: Material You not re-coloured" logged "theme material-you"
 THEME=gruvbox wp_run "$wphome" "$wp" "$walls/gruvbox/b.png"
 check "wallpaper: Gruvbox (has an accents file) not re-coloured" logged "theme gruvbox"
 wp_run "$wphome" "$wp"
-check "wallpaper: login does not show the saved one" logged "swaybg -i $walls/gruvbox/b.png"
+check "wallpaper: login did not start awww-daemon" logged "setsid -f awww-daemon"
+check "wallpaper: login does not show the saved one at once (no fade from nothing)" \
+    logged "awww img $walls/gruvbox/b.png --resize crop --transition-type none"
+RUNNING="awww-daemon" wp_run "$wphome" "$wp"
+check "wallpaper: a theme switch (daemon running) did not fade" \
+    logged "awww img $walls/gruvbox/b.png --resize crop --transition-type fade"
 check "wallpaper: --current" eval "wp_run '$wphome' '$wp' --current && grep -qx '$walls/gruvbox/b.png' '$wphome/out'"
 check "wallpaper: a missing file was accepted" not wp_run "$wphome" "$wp" "$walls/nope.png"
 check "wallpaper: a missing file replaced the choice" grep -qx "$walls/gruvbox/b.png" "$saved"
 WAYLAND="" wp_run "$wphome" "$wp" "$walls/gruvbox/a.jpg"
-check "wallpaper: started swaybg outside Mango" not logged "swaybg"
+check "wallpaper: drew outside Mango" not logged "awww"
 check "wallpaper: outside Mango the choice is still saved" grep -qx "$walls/gruvbox/a.jpg" "$saved"
 echo "$walls/monochrome/renamed.png" >"$saved"
 wp_run "$wphome" "$wp"
-check "wallpaper: a renamed wallpaper did not fall back to the folder's first picture" logged "swaybg -i $walls/monochrome/c.png"
+check "wallpaper: a renamed wallpaper did not fall back to the folder's first picture" logged "awww img $walls/monochrome/c.png"
 check "wallpaper: the fallback was not saved" grep -qx "$walls/monochrome/c.png" "$saved"
 echo "$walls/gone/x.png" >"$saved"
 check "wallpaper: a gone folder was not reported" not wp_run "$wphome" "$wp"

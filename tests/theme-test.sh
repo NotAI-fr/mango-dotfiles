@@ -11,7 +11,7 @@
 set -uo pipefail
 
 # Never reach the real desktop: with no Wayland display, `wallpaper` starts no
-# swaybg. (Before this, every run left swaybg processes drawing test
+# awww. (Before this, every run left wallpaper programs drawing test
 # wallpapers, gruvbox ones included, over the real one.)
 unset WAYLAND_DISPLAY DISPLAY
 
