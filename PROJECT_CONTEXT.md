@@ -137,6 +137,10 @@ Right / Space and the media keys (work while locked, `bindl`).
   imports; mixed apps (rmpc) get their whole theme file as a template. Fixed
   themes fill the placeholders with bash/sed from a palette file; Material
   You lets Matugen fill the same templates.
+- **lazygit** keeps settings and colours apart: `config.yml` is stowed,
+  `theme.yml` is written by `theme`, and fish's `LG_CONFIG_FILE` makes
+  lazygit read both (the colours file second, so it wins). tealdeer needs
+  no colours file: it uses kitty's named colours.
 - **Generated files are not in the repo.** `theme` writes them straight into
   `~/.config`, all-or-nothing (nothing changes if one fails), and records
   the theme in `~/.config/current-theme`.
@@ -155,7 +159,8 @@ Right / Space and the media keys (work while locked, `bindl`).
   `~/.local/share/icons/Papirus-Dark` folder of links to the nearest
   Papirus colour. No password, no `papirus-folders`.
 - **Reloads:** Mango, Waybar, SwayNC, kitty and cava reload at once; rmpc,
-  Luciole and Obsidian update by themselves; rofi, wlogout and hyprlock on next open;
+  Luciole, Obsidian and lazygit (when its window next gets focus) update by
+  themselves; rofi, wlogout and hyprlock on next open;
   GTK/Qt apps and Kate when restarted (on purpose, nothing flashes).
   Browsers and Electron apps only follow dark mode.
 
@@ -379,7 +384,8 @@ Right / Space and the media keys (work while locked, `bindl`).
 
 kitty + fish (starship, zoxide; kitty background 95% solid since text
 was hard to read over busy walls at 85%; Ctrl+Shift+A then M/L/1/D
-changes it per window), fastfetch, btop, ox (uses kitty's 16 colours by
+changes it per window), fastfetch, btop, lazygit (git in a window), tealdeer
+(`tldr`), ox (uses kitty's 16 colours by
 name; status bar and tabs are light text on a dark strip and selections
 dark text on the accent, since light-on-accent measured 1.3-2.4:1; in
 notes headings use the accent, bold yellow, italic cyan, code green), Kate,
@@ -462,7 +468,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `buds`, `secrets-backup`, `mpd-discord-art` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
-| `fastfetch`, `btop`, `ox` | `~/.config/...`, `~/.oxrc` | Terminal tools |
+| `fastfetch`, `btop`, `ox`, `lazygit`, `tealdeer` | `~/.config/...`, `~/.oxrc` | Terminal tools (lazygit's colours: `theme.yml` from `themes/templates/`) |
 | `luciole`, `portal`, `xdg` | `~/.config/...` | File manager, portal (Luciole for "Open file", wlr for screen sharing), default apps |
 | `gtk`, `qt6ct` | `~/.config/...`, `~/.icons/default` | GTK and Qt look, default cursor |
 | `qimgv` | `~/.config/qimgv/` | Image viewer settings (qimgv rewrites it) |
@@ -531,7 +537,9 @@ Not stowed:
   (step 3: copied into his vaults, switched on once per vault, live
   recolour without a restart per Obsidian's docs, none of it seen in a real
   Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
-  `dots pull` updating `~/Study` (tested only with fake repos).
+  `dots pull` updating `~/Study` (tested only with fake repos). lazygit
+  colours in a real kitty (checked only in tmux, Catppuccin) and `tldr`'s
+  first download on his PC.
 - **Games for a friend:** the installer was tested only in a container
   (fake pacman, files from the repo); not yet run on a real friend's PC.
   The NVIDIA offload path is untested on real hardware.

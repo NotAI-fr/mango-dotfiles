@@ -21,6 +21,7 @@ The grey one is monochrome. The rest are Material You on different wallpapers.
 | Terminal | kitty, fish, starship |
 | Files | Luciole |
 | Editors | Ox, Kate |
+| Git and help pages | lazygit, tealdeer (`tldr`) |
 | Music and video | mpd, rmpc, cava, mpv |
 | Browser | Helium |
 | Login | ly |
@@ -111,6 +112,8 @@ Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-
 | `cc` | `cache-clean` |
 | `f` | fastfetch |
 | `c` | clear the terminal |
+
+Two terminal programs worth knowing, installed from `pacman.txt`: `lazygit` (git in a window: see what changed, stage, commit, push, switch branches; `?` lists its keys; colours follow the theme) and `tldr NAME` (a few plain examples of how to use a command, e.g. `tldr tar`; downloads its pages on first use).
 
 ### `games` on another PC
 
