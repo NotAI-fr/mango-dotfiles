@@ -111,6 +111,9 @@ done <<<"$out"
 check "a click outside closes it (backdrop layer)" grep -q 'click.connect("pressed", lambda \*_: self.hide())' "$panel"
 check "mouse leaving does not close it" not grep -q 'notify::is-active' "$panel"
 
+check "takes the keyboard while open (Esc works)" grep -q 'KeyboardMode.EXCLUSIVE)' "$panel"
+check "later opens skip GTK (socket fast path)" grep -q 'if send_to_running(page_from_args(sys.argv\[1:\]), demo):' "$panel"
+
 # -- 2. what opens it ----------------------------------------------------------
 keys="$repo/home/mango/.config/mango/config.d/keybinds.conf"
 check "Super+B opens the Bluetooth panel" grep -qx 'bind=SUPER,b,spawn,$HOME/.local/bin/connect-panel bluetooth' "$keys"
