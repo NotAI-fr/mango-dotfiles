@@ -129,3 +129,4 @@ apostrophe              # Markdown editor
 # Short example-first help pages: tldr tar
 tealdeer
 luciole
+gtk4-layer-shell
