@@ -249,7 +249,7 @@ if command -v fish >/dev/null; then
     RFAIL=1 rfish "r foobar"
     check "r: a failed removal changed the list" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
 
-    # Fakes for s / rf / sf. pacman: -Qqe lists qux and quux; -Qq NAME
+    # Fakes for s / rf / sf. pacman: -Qe lists qux (extra) and quux (AUR); -Qq NAME
     # succeeds for names in $PAC_HAVE, -Qqm NAME for names in $PAC_AUR.
     # paru: logs, -Sl prints two repo lines. fzf: logs its options, saves
     # what it was given, "picks" $FZF_PICK on its first run only, then
@@ -258,7 +258,8 @@ if command -v fish >/dev/null; then
 #!/bin/sh
 echo "pacman \$*" >>"$work/r.log"
 case "\$1" in
-    -Qqe) printf 'qux\nquux\n' ;;
+    -Qe) printf 'qux 1-1\nquux 2-1\n' ;;
+    -Sl) printf 'core linux 6-1 [installed]\nextra qux 1-1 [installed]\n' ;;
     -Qq) case " \$PAC_HAVE " in *" \$3 "*) exit 0 ;; esac; exit 1 ;;
     -Qqm) case " \$PAC_AUR " in *" \$3 "*) exit 0 ;; esac; exit 1 ;;
 esac
@@ -267,7 +268,7 @@ EOF
 #!/bin/sh
 echo "paru \$*" >>"$work/r.log"
 [ "\${RFAIL:-}" = 1 ] && exit 1
-[ "\$1" = -Sl ] && printf 'extra steam 1.0-1\naur vesktop 1.2-1 [installed]\n'
+[ "\$1" = -Sl ] && printf 'extra steam 1.0-1\naur vesktop unknown-version [installed]\naur newborn unknown-version\n'
 exit 0
 EOF
     cat >"$work/rbin/fzf" <<EOF
@@ -278,16 +279,29 @@ n=\$(cat "$work/fzf.n" 2>/dev/null || echo 0); echo \$((n + 1)) >"$work/fzf.n"
 [ "\$n" = 0 ] && [ -n "\${FZF_PICK:-}" ] && printf '%s\n' "\$FZF_PICK" | tr '|' '\n'
 exit 0
 EOF
-    chmod +x "$work/rbin/pacman" "$work/rbin/paru" "$work/rbin/fzf"
+    printf '#!/bin/sh\nprintf "core\\nextra\\n"\n' >"$work/rbin/pacman-conf"
+    # curl: the AUR's version file (one package per line), or a failure.
+    cat >"$work/rbin/curl" <<EOF
+#!/bin/sh
+echo "curl \$*" >>"$work/r.log"
+[ "\${CURLFAIL:-}" = 1 ] && exit 22
+printf '%s\n' '[' \\
+    '{"ID":1,"Name":"vesktop","PackageBaseID":1,"PackageBase":"vesktop","Version":"1:1.2-1","Description":"a \\"Version\\":\\"9\\" b"},' \\
+    '{"ID":2,"Name":"other","PackageBaseID":2,"PackageBase":"other","Version":"3-1","Description":null}' ']' | gzip -c
+EOF
+    chmod +x "$work/rbin/"*
     fresh() { : >"$work/r.log"; rm -f "$work/fzf.n"; }
 
-    # rf: pacman -Qqe into fzf; the picks go to r; Enter brings the list back.
+    # rf: pacman -Qe, with each one's repo, into fzf; the picks go to r; Enter brings the list back.
     printf 'qux\nquux\n' >>"$rhome/mango-dotfiles/packages/pacman.txt"
     fresh
-    printf '\n' | FZF_PICK="qux|quux" rfish "rf"
-    check "rf: lists explicitly installed packages" grep -qx "pacman -Qqe" "$work/r.log"
+    printf '\n' | FZF_PICK="extra qux 1-1|aur quux 2-1" rfish "rf"
+    check "rf: lists explicitly installed packages" grep -qx "pacman -Qe" "$work/r.log"
+    check "rf: shows the repo of an official package" grep -qx "extra qux 1-1" "$work/fzf.in"
+    check "rf: a package in no repo shows as aur" grep -qx "aur quux 2-1" "$work/fzf.in"
+    check "rf: lists only what you installed" test "$(wc -l <"$work/fzf.in")" = 2
     check "rf: fzf lets you pick several" grep -q "^fzf.*--multi" "$work/r.log"
-    check "rf: preview shows pacman -Qi" grep -qF "pacman -Qi {}" "$work/r.log"
+    check "rf: preview shows pacman -Qi" grep -qF "pacman -Qi {2}" "$work/r.log"
     check "rf: removes the picked ones with paru -Rns" grep -qx "paru -Rns qux quux" "$work/r.log"
     check "rf: picked ones leave pacman.txt (r's cleanup)" not grep -qE "^(qux|quux)$" "$rhome/mango-dotfiles/packages/pacman.txt"
     check "rf: goes back to the list after removing" test "$(grep -c '^fzf' "$work/r.log")" = 2
@@ -323,6 +337,34 @@ EOF
     fresh
     rfish "sf" </dev/null
     check "sf: Esc installs nothing" not grep -q "^paru -S " "$work/r.log"
+
+    # sf's AUR versions: one download a day, kept when a later one fails.
+    vlist="$rhome/.cache/sf/aur-versions"
+    check "sf: AUR rows get their version" grep -qx "aur vesktop 1:1.2-1 \[installed\]" "$work/fzf.in"
+    check "sf: an AUR package not in the file yet stays unknown" grep -qx "aur newborn unknown-version" "$work/fzf.in"
+    check "sf: official rows unchanged" grep -qx "extra steam 1.0-1" "$work/fzf.in"
+    check "sf: no second download the same day" not grep -q "^curl" "$work/r.log"
+    touch -d '2 days ago' "$vlist"; fresh
+    CURLFAIL=1 rfish "sf" </dev/null
+    check "sf: tries a new download after a day" grep -q "^curl" "$work/r.log"
+    check "sf: a failed download keeps the old versions" grep -q "^aur vesktop 1:1.2-1" "$work/fzf.in"
+    rm "$vlist"; fresh
+    CURLFAIL=1 rfish "sf" </dev/null
+    check "sf: still lists everything without versions" grep -q "^aur vesktop unknown-version" "$work/fzf.in"
+
+    # Ctrl-R: run the script given to fzf, as fzf would, on several searches.
+    cat >"$work/rbin/fzf" <<EOF
+#!/bin/sh
+cat >/dev/null
+for a in "\$@"; do case "\$a" in ctrl-r:transform-query:*) printf '%s' "\${a#ctrl-r:transform-query:}" >"$work/next-repo" ;; esac; done
+EOF
+    rfish "rf" </dev/null
+    next_repo() { FZF_QUERY="$1" sh -c "$(cat "$work/next-repo")"; }
+    check "Ctrl-R: all -> first repo, keeps the search" test "$(next_repo 'claude desk')" = "^core claude desk"
+    check "Ctrl-R: core -> extra" test "$(next_repo '^core claude')" = "^extra claude"
+    check "Ctrl-R: extra -> aur, nothing typed" test "$(next_repo '^extra ')" = "^aur "
+    check "Ctrl-R: aur -> all" test "$(next_repo '^aur claude')" = "claude"
+    check "Ctrl-R: your own ^word is left alone" test "$(next_repo '^corefoo')" = "^core ^corefoo"
 else
     echo "skip: fish not installed"
 fi

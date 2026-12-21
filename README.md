@@ -110,8 +110,8 @@ Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-
 | --- | --- |
 | `s NAME` | install a package and add it to the package lists |
 | `r NAME` | remove a package, what came with it, and its line in the lists |
-| `sf` | search every package (repos and AUR) and install the picked ones |
-| `rf` | search what I installed and remove the picked ones |
+| `sf` | search every package (repos and AUR) and install the picked ones; Ctrl-R shows one repo at a time |
+| `rf` | search what I installed and remove the picked ones; Ctrl-R as in `sf` |
 | `syu` | update everything |
 | `cc` | `cache-clean` |
 | `f` | fastfetch |
