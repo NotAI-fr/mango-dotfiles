@@ -1,0 +1,2049 @@
+#!/usr/bin/env python3
+"""connect-panel: a drop-down panel for Wi-Fi, Bluetooth and earbuds.
+
+    connect-panel          open the panel, or close it if it is open
+    connect-panel --demo   open it with made-up networks and devices (to try
+                           the look; nothing real is touched)
+
+It works the way phones and KDE do: open it and the networks and devices
+around you are just there, updating while you watch. Click a network and a
+password box opens under it; "Connecting…", "Wrong password" or
+"Connected" then shows in that same spot. Click a device to connect it, or
+Pair for a new one. The ⋯ button on anything saved opens its options
+(details, Auto-connect, Forget, Disconnect, ...). Esc or clicking elsewhere
+closes it.
+
+Where it gets things from (all over D-Bus, the desktop's message bus):
+  NetworkManager (libnm)  Wi-Fi networks, connecting, saved passwords
+  BlueZ                   Bluetooth adapter and devices, pairing, battery
+  budslink                earbud battery, noise control, ambient level and
+                          the other earbud settings (only while earbuds that
+                          budslink knows are connected)
+These programs announce every change, and the panel just listens, so nothing
+polls. Wi-Fi scanning and Bluetooth searching only run while it is open.
+
+The first open starts it (about a second on this laptop); after that it
+stays in the background, hidden, so the next open is instant. Colours come
+from the SwayNC colours file the `theme` script writes, read again on each
+open, so it follows theme changes. The look is the CSS near the end.
+
+Needs: python-gobject, gtk4, gtk4-layer-shell (to sit under the bar like
+SwayNC), and networkmanager / bluez / budslink for the parts it shows.
+Missing pieces just hide their section.
+"""
+
+import json
+import os
+import sys
+
+APP_ID = "dev.mango.ConnectPanel"
+COLOURS = os.path.expanduser(os.environ.get(
+    "CONNECT_PANEL_COLOURS", "~/.config/swaync/colors.css"))
+MARGIN = 12            # gap to the bar and the screen edge (SwayNC uses 12)
+WIDTH = 380
+SHOWN_NETWORKS = 5     # "Show N more" hides the rest
+SHOWN_NEARBY = 6
+STATE_DIR = os.path.expanduser("~/.local/state")   # shared with `buds`
+
+# Nerd Font icons (FiraMono Nerd Font).
+ICON = {
+    "wifi": "\U000F05A9", "bluetooth": "\U000F00AF", "lock": "\uf023",
+    "more": "\U000F01D8", "down": "\U000F0140", "up": "\U000F0143",
+    "plus": "\U000F0415", "check": "\U000F012C", "warn": "\U000F0026",
+    "headphones": "\U000F02CB", "mouse": "\U000F037D", "keyboard": "\U000F030C",
+    "speaker": "\U000F04C3", "phone": "\U000F03F2", "computer": "\U000F0322",
+    "gamepad": "\U000F0EB5", "watch": "\U000F0598", "device": "\U000F00AF",
+}
+FAN = ["\U000F0928", "\U000F091F", "\U000F0922", "\U000F0925", "\U000F0928"]
+
+
+# ---------------------------------------------------------------------------
+# Plain helpers (no GTK; tests/connect-panel-test.sh checks these)
+# ---------------------------------------------------------------------------
+
+def signal_level(strength):
+    """0-100 signal strength -> 1-4 filled parts of the Wi-Fi fan."""
+    if strength >= 75:
+        return 4
+    if strength >= 50:
+        return 3
+    if strength >= 25:
+        return 2
+    return 1
+
+
+def channel(freq):
+    """Wi-Fi frequency in MHz -> (band, channel)."""
+    if 2412 <= freq <= 2472:
+        return "2.4 GHz", (freq - 2407) // 5
+    if freq == 2484:
+        return "2.4 GHz", 14
+    if 5150 <= freq <= 5895:
+        return "5 GHz", (freq - 5000) // 5
+    if 5945 <= freq <= 7125:
+        return "6 GHz", (freq - 5950) // 5
+    return "", 0
+
+
+# NetworkManager's security bits (NM80211ApSecurityFlags), fixed by its API.
+KEY_PSK, KEY_8021X, KEY_SAE, KEY_OWE = 0x100, 0x200, 0x400, 0x800
+
+
+def security_name(privacy, wpa_flags, rsn_flags):
+    """'' for an open network, else WPA3 / WPA2 / WPA / WEP / Enterprise."""
+    if (wpa_flags | rsn_flags) & KEY_8021X:
+        return "Enterprise"
+    if rsn_flags & KEY_SAE:
+        return "WPA3"
+    if rsn_flags & KEY_PSK:
+        return "WPA2"
+    if wpa_flags & KEY_PSK:
+        return "WPA"
+    if rsn_flags & KEY_OWE:
+        return ""          # "enhanced open": no password
+    if privacy:
+        return "WEP"
+    return ""
+
+
+def strongest_per_name(access_points):
+    """One entry per network name (the strongest of its access points),
+    strongest first. Each access point is a dict with ssid and strength."""
+    best = {}
+    for ap in access_points:
+        if not ap["ssid"]:
+            continue
+        old = best.get(ap["ssid"])
+        if old is None or ap["strength"] > old["strength"]:
+            best[ap["ssid"]] = ap
+    return sorted(best.values(), key=lambda a: (-a["strength"], a["ssid"].lower()))
+
+
+# NetworkManager's reasons (NMDeviceStateReason) that mean "the password is
+# wrong": no (right) secrets, or the Wi-Fi chip's handshake failed.
+WRONG_PASSWORD_REASONS = {7, 8, 9, 10, 11}
+
+
+def failure_text(reason, secured):
+    """What to show when connecting failed with this reason number."""
+    if secured and reason in WRONG_PASSWORD_REASONS:
+        return "Wrong password"
+    if reason == 5:
+        return "No address from the router"
+    if reason == 53:
+        return "Network not found"
+    return "Couldn't connect"
+
+
+def bluez_error_text(name, message):
+    """A BlueZ D-Bus error -> a short sentence."""
+    text = f"{name} {message}".lower()
+    if "page-timeout" in text or "connectionattemptfailed" in text or "hostdown" in text:
+        return "Not reachable. Is it on and nearby?"
+    if "authenticationfailed" in text or "authenticationrejected" in text:
+        return "Pairing failed"
+    if "authenticationcanceled" in text or "canceled" in text:
+        return "Cancelled"
+    if "alreadyexists" in text or "alreadyconnected" in text:
+        return ""
+    if "notready" in text or "blocked" in text:
+        return "Bluetooth is off or blocked"
+    if "profile-unavailable" in text:
+        return "Not a device this laptop can use"
+    return "Didn't work"
+
+
+def device_icon(bluez_icon):
+    """BlueZ's Icon property (a freedesktop icon name) -> Nerd Font icon."""
+    name = bluez_icon or ""
+    for key, icon in (("audio-head", "headphones"), ("audio-card", "speaker"),
+                      ("audio", "speaker"), ("mouse", "mouse"),
+                      ("keyboard", "keyboard"), ("phone", "phone"),
+                      ("computer", "computer"), ("gaming", "gamepad"),
+                      ("joystick", "gamepad"), ("watch", "watch")):
+        if key in name:
+            return ICON[icon]
+    return ICON["device"]
+
+
+def device_kind(bluez_icon):
+    """A word for a nearby device's subtitle."""
+    name = bluez_icon or ""
+    for key, word in (("audio-head", "Headphones"), ("audio", "Speaker"),
+                      ("mouse", "Mouse"), ("keyboard", "Keyboard"),
+                      ("phone", "Phone"), ("computer", "Computer"),
+                      ("gaming", "Controller"), ("watch", "Watch")):
+        if key in name:
+            return word
+    return "Device"
+
+
+def budslink_bluez_path(budslink_path):
+    """/io/github/maniacx/BudsLink/Devices/hci0/dev_X -> /org/bluez/hci0/dev_X"""
+    parts = budslink_path.rstrip("/").split("/")
+    return "/org/bluez/" + "/".join(parts[-2:])
+
+
+def parse_buds(config_json, state_json):
+    """budslink's Config and State (JSON strings) -> what the earbuds card
+    shows. budslink describes any supported earbuds this way, so nothing here
+    is WF-C510 specific."""
+    try:
+        config = json.loads(config_json or "{}")
+        state = json.loads(state_json or "{}")
+    except ValueError:
+        return None
+    batteries = []
+    for n in (1, 2, 3):
+        icon = config.get(f"battery{n}Icon")
+        status = state.get(f"battery{n}Status", "")
+        if not icon or status in ("disconnected", "not-reported"):
+            continue
+        icon = str(icon).lower()
+        if "left" in icon:
+            short, name = "L", "Left earbud"
+        elif "right" in icon:
+            short, name = "R", "Right earbud"
+        elif n == 3 or "case" in icon:
+            short, name = "Case", "Charging case"
+        else:
+            short, name = "", "Battery"
+        batteries.append({"short": short, "name": name,
+                          "level": int(state.get(f"battery{n}Level", 0)),
+                          "charging": status == "charging"})
+    modes = []
+    if state.get("toggle1Visible", True):
+        for n in (1, 2, 3, 4):
+            name = config.get(f"toggle1Button{n}Name")
+            if name:
+                modes.append(name)
+    slider = None
+    checks = []
+    box = int(state.get("optionsBoxVisible", 0))
+    if box:
+        widgets = config.get(f"optionsBox{box}") or []
+        if "slider" in widgets:
+            slider = {"key": f"box{box}SliderValue",
+                      "title": config.get(f"box{box}SliderTitle", "Level"),
+                      "value": int(state.get(f"box{box}SliderValue", 0))}
+        if "check-button" in widgets:
+            for i, title in enumerate(config.get(f"box{box}CheckButton") or [], 1):
+                key = f"box{box}CheckButton{i}State"
+                checks.append({"key": key, "title": title,
+                               "on": bool(state.get(key, 0))})
+    return {"batteries": batteries, "modes": modes,
+            "mode": int(state.get("toggle1State", 0)),
+            "slider": slider, "checks": checks}
+
+
+# ---------------------------------------------------------------------------
+# GTK. Imported here so the helpers above can be tested without it.
+# ---------------------------------------------------------------------------
+
+def preload_layer_shell():
+    """gtk4-layer-shell must be loaded before GTK talks to Wayland, so
+    restart this script once with it preloaded."""
+    lib = "/usr/lib/libgtk4-layer-shell.so"
+    if (os.environ.get("WAYLAND_DISPLAY") and os.path.exists(lib)
+            and lib not in os.environ.get("LD_PRELOAD", "")):
+        env = dict(os.environ)
+        env["LD_PRELOAD"] = (lib + " " + env.get("LD_PRELOAD", "")).strip()
+        os.execve(sys.executable, [sys.executable] + sys.argv, env)
+
+
+Gtk = Gdk = GLib = Gio = NM = LayerShell = None
+
+
+def import_gtk():
+    global Gtk, Gdk, GLib, Gio, NM, LayerShell
+    import gi
+    gi.require_version("Gtk", "4.0")
+    from gi.repository import Gtk as _Gtk, Gdk as _Gdk, GLib as _GLib, Gio as _Gio
+    Gtk, Gdk, GLib, Gio = _Gtk, _Gdk, _GLib, _Gio
+    try:
+        gi.require_version("NM", "1.0")
+        from gi.repository import NM as _NM
+        NM = _NM
+    except (ValueError, ImportError):
+        NM = None
+    try:
+        gi.require_version("Gtk4LayerShell", "1.0")
+        from gi.repository import Gtk4LayerShell
+        LayerShell = Gtk4LayerShell
+    except (ValueError, ImportError):
+        LayerShell = None
+
+
+def later(callback, ms=0):
+    """Run callback once, ms milliseconds from now, from the main loop."""
+    def run():
+        callback()
+        return False
+    if ms:
+        return GLib.timeout_add(ms, run)
+    return GLib.idle_add(run)
+
+
+def label(text="", css=(), xalign=0.0, hexpand=False, ellipsize=False):
+    lab = Gtk.Label(label=text, xalign=xalign, hexpand=hexpand)
+    for c in css:
+        lab.add_css_class(c)
+    if ellipsize:
+        from gi.repository import Pango
+        lab.set_ellipsize(Pango.EllipsizeMode.END)
+    return lab
+
+
+def button(text, on_click, css=("btn",)):
+    b = Gtk.Button(label=text)
+    for c in css:
+        b.add_css_class(c)
+    b.connect("clicked", lambda *_: on_click())
+    return b
+
+
+def hbox(spacing=0, css=()):
+    b = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=spacing)
+    for c in css:
+        b.add_css_class(c)
+    return b
+
+
+def vbox(spacing=0, css=()):
+    b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
+    for c in css:
+        b.add_css_class(c)
+    return b
+
+
+def clear(box):
+    child = box.get_first_child()
+    while child:
+        nxt = child.get_next_sibling()
+        box.remove(child)
+        child = nxt
+
+
+# ---------------------------------------------------------------------------
+# Wi-Fi: NetworkManager through libnm
+# ---------------------------------------------------------------------------
+
+class Wifi:
+    """Keeps the list of networks and does what the panel asks. Calls
+    self.changed() whenever something the panel shows has changed."""
+
+    def __init__(self, changed):
+        self.changed = changed
+        self.client = None
+        self.device = None
+        self.status = {}        # network name -> "connecting" / error text
+        self.target = None      # name of the network being connected to
+        self.new_connection = None   # saved by us for target; dropped if it fails
+        self.scanning = False
+        try:
+            self.client = NM.Client.new(None)
+        except Exception:
+            return
+        self.client.connect("notify::wireless-enabled", lambda *_: self.changed())
+        self.client.connect("device-added", lambda *_: self.find_device())
+        self.client.connect("device-removed", lambda *_: self.find_device())
+        self.client.connect("connection-added", lambda *_: self.changed())
+        self.client.connect("connection-removed", lambda *_: self.changed())
+        self.find_device()
+
+    @property
+    def available(self):
+        return self.device is not None
+
+    @property
+    def enabled(self):
+        return bool(self.client and self.client.wireless_get_enabled())
+
+    def find_device(self):
+        old = self.device
+        self.device = None
+        for dev in self.client.get_devices():
+            if isinstance(dev, NM.DeviceWifi):
+                self.device = dev
+                break
+        if self.device is not None and self.device is not old:
+            d = self.device
+            d.connect("access-point-added", self.on_ap_added)
+            d.connect("access-point-removed", lambda *_: self.changed())
+            d.connect("notify::active-access-point", lambda *_: self.changed())
+            d.connect("notify::last-scan", self.on_scanned)
+            d.connect("state-changed", self.on_state)
+            for ap in d.get_access_points():
+                ap.connect("notify::strength", lambda *_: self.changed())
+        self.changed()
+
+    def on_ap_added(self, _dev, ap):
+        ap.connect("notify::strength", lambda *_: self.changed())
+        self.changed()
+
+    def on_scanned(self, *_):
+        self.scanning = False
+        self.changed()
+
+    def set_enabled(self, on):
+        self.client.dbus_set_property(
+            NM.DBUS_PATH, NM.DBUS_INTERFACE, "WirelessEnabled",
+            GLib.Variant("b", on), -1, None, None, None)
+
+    def scan(self):
+        if not (self.available and self.enabled):
+            return
+        self.scanning = True
+        self.device.request_scan_async(None, self.scan_done)
+        later(self.on_scanned, 15000)   # never show "Scanning" for ever
+        self.changed()
+
+    def scan_done(self, dev, result):
+        try:
+            dev.request_scan_finish(result)
+        except Exception:
+            pass   # NetworkManager refuses scans less than ~10 s apart: fine
+
+    # -- what the panel shows --------------------------------------------
+
+    def saved_for(self, ssid):
+        """The saved connection for this network name, if any."""
+        for conn in self.client.get_connections():
+            s = conn.get_setting_wireless()
+            if s is None or s.get_mode() == "ap":
+                continue
+            raw = s.get_ssid()
+            if raw is not None and NM.utils_ssid_to_utf8(raw.get_data()) == ssid:
+                return conn
+        return None
+
+    def items(self):
+        if not (self.available and self.enabled):
+            return []
+        aps = []
+        for ap in self.device.get_access_points():
+            raw = ap.get_ssid()
+            if raw is None:
+                continue
+            aps.append({
+                "ssid": NM.utils_ssid_to_utf8(raw.get_data()),
+                "strength": ap.get_strength(), "freq": ap.get_frequency(),
+                "path": ap.get_path(),
+                "security": security_name(
+                    bool(int(ap.get_flags()) & 1), int(ap.get_wpa_flags()),
+                    int(ap.get_rsn_flags())),
+            })
+        active = self.device.get_active_access_point()
+        active_ssid = None
+        if active is not None and active.get_ssid() is not None:
+            active_ssid = NM.utils_ssid_to_utf8(active.get_ssid().get_data())
+        state = int(self.device.get_state())
+        items = []
+        for ap in strongest_per_name(aps):
+            ssid = ap["ssid"]
+            conn = self.saved_for(ssid)
+            connected = ssid == active_ssid and state == 100
+            status = self.status.get(ssid, "")
+            if ssid == active_ssid and 40 <= state < 100:
+                status = "connecting"
+            items.append({
+                "key": ssid, "name": ssid, "level": signal_level(ap["strength"]),
+                "strength": ap["strength"], "security": ap["security"],
+                "freq": ap["freq"], "path": ap["path"],
+                "saved": conn is not None, "connected": connected,
+                "autoconnect": bool(conn and conn.get_setting_connection().get_autoconnect()),
+                "status": status,
+            })
+        items.sort(key=lambda i: not i["connected"])
+        return items
+
+    def details(self, ssid):
+        """Rows for the ⋯ options of a network: (name, value) pairs."""
+        rows = []
+        for item in self.items():
+            if item["key"] != ssid:
+                continue
+            band, chan = channel(item["freq"])
+            rows.append(("Security", item["security"] or "None (open)"))
+            if band:
+                rows.append(("Band", f"{band}, channel {chan}"))
+            rows.append(("Signal", f"{item['strength']}%"))
+            if item["connected"]:
+                ip = self.device.get_ip4_config()
+                if ip is not None and ip.get_addresses():
+                    rows.append(("IP address", ip.get_addresses()[0].get_address()))
+                rate = self.device.get_bitrate()
+                if rate:
+                    rows.append(("Speed", f"{rate // 1000} Mb/s"))
+        return rows
+
+    # -- actions ----------------------------------------------------------
+
+    def on_state(self, _dev, new, _old, reason):
+        new, reason = int(new), int(reason)
+        if self.target is None:
+            self.changed()
+            return
+        ssid = self.target
+        if new == 100:                       # connected
+            self.status.pop(ssid, None)
+            self.target = self.new_connection = None
+        elif new == 120:                     # failed
+            secured = any(i["key"] == ssid and i["security"] for i in self.items())
+            self.status[ssid] = failure_text(reason, secured)
+            if self.new_connection is not None:
+                # A password that never worked is not worth keeping.
+                self.new_connection.delete_async(None, None, None)
+            self.target = self.new_connection = None
+        self.changed()
+
+    def connect_to(self, ssid, password=None):
+        item = next((i for i in self.items() if i["key"] == ssid), None)
+        conn = self.saved_for(ssid)
+        self.target = ssid
+        self.status[ssid] = "connecting"
+        if conn is not None and password is None:
+            self.client.activate_connection_async(
+                conn, self.device, item["path"] if item else None, None, self.done, None)
+        elif conn is not None:
+            self.set_password(conn, password, activate=True)
+        else:
+            partial = NM.SimpleConnection.new()
+            if item and item["security"]:
+                sec = NM.SettingWirelessSecurity.new()
+                sec.set_property("key-mgmt", "sae" if item["security"] == "WPA3" else "wpa-psk")
+                sec.set_property("psk", password or "")
+                partial.add_setting(sec)
+            self.client.add_and_activate_connection_async(
+                partial, self.device, item["path"] if item else None, None,
+                self.added, None)
+        self.changed()
+
+    def connect_hidden(self, ssid, password):
+        partial = NM.SimpleConnection.new()
+        wifi = NM.SettingWireless.new()
+        wifi.set_property("ssid", GLib.Bytes.new(ssid.encode()))
+        wifi.set_property("hidden", True)
+        partial.add_setting(wifi)
+        if password:
+            sec = NM.SettingWirelessSecurity.new()
+            sec.set_property("key-mgmt", "wpa-psk")
+            sec.set_property("psk", password)
+            partial.add_setting(sec)
+        self.target = ssid
+        self.status[ssid] = "connecting"
+        self.client.add_and_activate_connection_async(
+            partial, self.device, None, None, self.added, None)
+        self.changed()
+
+    def added(self, client, result, _data):
+        try:
+            active = client.add_and_activate_connection_finish(result)
+            self.new_connection = active.get_connection()
+        except Exception as error:
+            self.fail(error)
+
+    def done(self, client, result, _data):
+        try:
+            client.activate_connection_finish(result)
+        except Exception as error:
+            self.fail(error)
+
+    def fail(self, error):
+        if self.target is not None:
+            message = str(error).lower()
+            self.status[self.target] = ("Wrong password" if "secret" in message
+                                        or "802-11-wireless-security" in message
+                                        else "Couldn't connect")
+            self.target = None
+        self.changed()
+
+    def set_password(self, conn, password, activate=False):
+        sec = conn.get_setting_wireless_security()
+        if sec is None:
+            return
+        sec.set_property("psk", password)
+        def saved(c, result, _data):
+            try:
+                c.commit_changes_finish(result)
+            except Exception as error:
+                self.fail(error)
+                return
+            if activate:
+                self.client.activate_connection_async(c, self.device, None, None, self.done, None)
+        conn.commit_changes_async(True, None, saved, None)
+
+    def change_password(self, ssid, password):
+        self.connect_to(ssid, password)
+
+    def set_autoconnect(self, ssid, on):
+        conn = self.saved_for(ssid)
+        if conn is not None:
+            conn.get_setting_connection().set_property("autoconnect", on)
+            conn.commit_changes_async(True, None, lambda *_: self.changed(), None)
+
+    def forget(self, ssid):
+        conn = self.saved_for(ssid)
+        if conn is not None:
+            conn.delete_async(None, None, None)
+
+    def disconnect(self, _ssid):
+        self.device.disconnect_async(None, None, None)
+
+    def clear_status(self, ssid):
+        if self.status.get(ssid) != "connecting":
+            self.status.pop(ssid, None)
+
+
+# ---------------------------------------------------------------------------
+# Bluetooth: BlueZ over the system D-Bus
+# ---------------------------------------------------------------------------
+
+AGENT_PATH = "/dev/mango/ConnectPanel/agent"
+AGENT_XML = """<node><interface name="org.bluez.Agent1">
+<method name="Release"/>
+<method name="RequestPinCode"><arg type="o" direction="in"/><arg type="s" direction="out"/></method>
+<method name="DisplayPinCode"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+<method name="RequestPasskey"><arg type="o" direction="in"/><arg type="u" direction="out"/></method>
+<method name="DisplayPasskey"><arg type="o" direction="in"/><arg type="u" direction="in"/><arg type="q" direction="in"/></method>
+<method name="RequestConfirmation"><arg type="o" direction="in"/><arg type="u" direction="in"/></method>
+<method name="RequestAuthorization"><arg type="o" direction="in"/></method>
+<method name="AuthorizeService"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+<method name="Cancel"/>
+</interface></node>"""
+
+
+class Bluetooth:
+    def __init__(self, changed):
+        self.changed = changed
+        self.manager = None
+        self.status = {}        # device path -> "connecting" / "pairing" / error text
+        self.codes = {}         # device path -> (code, how) while pairing asks
+        self.waiting = {}       # device path -> D-Bus call waiting for Yes/No
+        self.searching_wanted = False
+        try:
+            self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            self.manager = Gio.DBusObjectManagerClient.new_for_bus_sync(
+                Gio.BusType.SYSTEM, Gio.DBusObjectManagerClientFlags.DO_NOT_AUTO_START,
+                "org.bluez", "/", None, None, None)
+        except Exception:
+            self.manager = None
+            return
+        for sig in ("object-added", "object-removed", "interface-added",
+                    "interface-removed", "interface-proxy-properties-changed"):
+            self.manager.connect(sig, lambda *_: self.changed())
+        self.manager.connect("notify::name-owner", lambda *_: self.register_agent())
+        self.register_agent()
+
+    # -- small D-Bus helpers -----------------------------------------------
+
+    def proxy(self, path, iface):
+        return self.manager.get_interface(path, iface) if self.manager else None
+
+    @staticmethod
+    def prop(proxy, name, default=None):
+        if proxy is None:
+            return default
+        value = proxy.get_cached_property(name)
+        return default if value is None else value.unpack()
+
+    def call(self, path, iface, method, args=None, then=None, timeout=60000):
+        def finish(bus, result, _data):
+            try:
+                bus.call_finish(result)
+                if then:
+                    then(None)
+            except GLib.Error as error:
+                name = Gio.DBusError.get_remote_error(error) or ""
+                if then:
+                    then(bluez_error_text(name, error.message))
+        self.bus.call("org.bluez", path, iface, method, args, None,
+                      Gio.DBusCallFlags.NONE, timeout, None, finish, None)
+
+    def set_prop(self, path, iface, name, value, then=None):
+        self.call(path, "org.freedesktop.DBus.Properties", "Set",
+                  GLib.Variant("(ssv)", (iface, name, value)), then)
+
+    # -- the adapter ---------------------------------------------------------
+
+    @property
+    def adapter(self):
+        if not self.manager or not self.manager.get_name_owner():
+            return None
+        for obj in self.manager.get_objects():
+            if obj.get_interface("org.bluez.Adapter1"):
+                return obj.get_object_path()
+        return None
+
+    @property
+    def available(self):
+        return self.adapter is not None
+
+    @property
+    def powered(self):
+        return bool(self.prop(self.proxy(self.adapter, "org.bluez.Adapter1"), "Powered", False))
+
+    @property
+    def searching(self):
+        return bool(self.prop(self.proxy(self.adapter, "org.bluez.Adapter1"), "Discovering", False))
+
+    def set_powered(self, on):
+        def done(error):
+            if error:
+                self.status["adapter"] = error
+            self.changed()
+        self.set_prop(self.adapter, "org.bluez.Adapter1", "Powered", GLib.Variant("b", on), done)
+        if on:
+            later(self.search, 1500)
+
+    def search(self, on=True):
+        self.searching_wanted = on
+        if not (self.available and self.powered):
+            return
+        if on and not self.searching:
+            self.call(self.adapter, "org.bluez.Adapter1", "StartDiscovery")
+        elif not on and self.searching:
+            self.call(self.adapter, "org.bluez.Adapter1", "StopDiscovery")
+
+    # -- devices -----------------------------------------------------------
+
+    def items(self):
+        adapter = self.adapter
+        if adapter is None or not self.powered:
+            return []
+        items = []
+        for obj in self.manager.get_objects():
+            dev = obj.get_interface("org.bluez.Device1")
+            if dev is None or self.prop(dev, "Adapter") != adapter:
+                continue
+            path = obj.get_object_path()
+            known = bool(self.prop(dev, "Paired") or self.prop(dev, "Bonded"))
+            name = self.prop(dev, "Name")
+            if not known and (not name or self.prop(dev, "RSSI") is None):
+                continue      # nameless or not seen this time: not worth listing
+            battery = self.prop(obj.get_interface("org.bluez.Battery1"), "Percentage")
+            icon = self.prop(dev, "Icon", "")
+            items.append({
+                "key": path, "name": self.prop(dev, "Alias") or name or "Unknown",
+                "icon": icon, "known": known,
+                "connected": bool(self.prop(dev, "Connected")),
+                "trusted": bool(self.prop(dev, "Trusted")),
+                "address": self.prop(dev, "Address", ""),
+                "rssi": self.prop(dev, "RSSI", -999),
+                "battery": battery, "status": self.status.get(path, ""),
+                "code": self.codes.get(path),
+            })
+        items.sort(key=lambda i: (not i["connected"], -i["rssi"] if not i["known"] else 0,
+                                  i["name"].lower()))
+        return items
+
+    def headset_connected(self):
+        return any(i["connected"] and i["icon"].startswith("audio-head") for i in self.items())
+
+    def _run(self, path, method, busy, then=None):
+        self.status[path] = busy
+        self.changed()
+        def done(error):
+            if error:
+                self.status[path] = error
+            else:
+                self.status.pop(path, None)
+            self.changed()
+            if then and not error:
+                then()
+        self.call(path, "org.bluez.Device1", method, None, done)
+
+    def connect_device(self, path):
+        self._run(path, "Connect", "connecting")
+
+    def disconnect(self, path):
+        self._run(path, "Disconnect", "disconnecting")
+
+    def pair(self, path):
+        def trust_and_connect():
+            self.set_prop(path, "org.bluez.Device1", "Trusted", GLib.Variant("b", True))
+            self.connect_device(path)
+        self._run(path, "Pair", "pairing", trust_and_connect)
+
+    def cancel_pair(self, path):
+        self.call(path, "org.bluez.Device1", "CancelPairing")
+        self.answer(path, False)
+
+    def forget(self, path):
+        self.call(self.adapter, "org.bluez.Adapter1", "RemoveDevice",
+                  GLib.Variant("(o)", (path,)))
+
+    def set_trusted(self, path, on):
+        self.set_prop(path, "org.bluez.Device1", "Trusted", GLib.Variant("b", on))
+
+    def rename(self, path, name):
+        self.set_prop(path, "org.bluez.Device1", "Alias", GLib.Variant("s", name))
+
+    def clear_status(self, path):
+        if self.status.get(path) not in ("connecting", "pairing", "disconnecting"):
+            self.status.pop(path, None)
+
+    # -- pairing questions (BlueZ "agent") ---------------------------------
+
+    def register_agent(self):
+        if not self.manager or not self.manager.get_name_owner():
+            return
+        if not getattr(self, "agent_id", 0):
+            info = Gio.DBusNodeInfo.new_for_xml(AGENT_XML).interfaces[0]
+            self.agent_id = self.bus.register_object(AGENT_PATH, info, self.agent_call, None, None)
+        self.call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent",
+                  GLib.Variant("(os)", (AGENT_PATH, "DisplayYesNo")))
+
+    def agent_call(self, _bus, _sender, _path, _iface, method, args, invocation):
+        values = args.unpack()
+        path = values[0] if values else None
+        if method == "RequestConfirmation":
+            # "Does the code on the phone match?" Shown in the device's tile.
+            self.codes[path] = (f"{values[1]:06d}", "confirm")
+            self.waiting[path] = invocation
+            self.changed()
+            return
+        if method in ("DisplayPasskey", "DisplayPinCode"):
+            code = f"{values[1]:06d}" if method == "DisplayPasskey" else values[1]
+            self.codes[path] = (code, "type")
+            self.changed()
+            invocation.return_value(None)
+            return
+        if method in ("RequestAuthorization", "AuthorizeService"):
+            # Only for a device being paired here, or one already paired.
+            dev = self.proxy(path, "org.bluez.Device1")
+            if self.status.get(path) == "pairing" or self.prop(dev, "Paired"):
+                invocation.return_value(None)
+            else:
+                invocation.return_dbus_error("org.bluez.Error.Rejected", "Not asked for")
+            return
+        if method in ("RequestPinCode", "RequestPasskey"):
+            # Old-style devices that want a code typed in here: rare, and
+            # bluetoothctl handles them. Say so instead of guessing.
+            self.status[path] = "Needs a PIN: pair it with bluetoothctl"
+            self.changed()
+            invocation.return_dbus_error("org.bluez.Error.Rejected", "Not supported")
+            return
+        if method == "Cancel":
+            for p in list(self.waiting):
+                self.answer(p, False)
+            self.codes.clear()
+            self.changed()
+        invocation.return_value(None)
+
+    def answer(self, path, yes):
+        invocation = self.waiting.pop(path, None)
+        self.codes.pop(path, None)
+        if invocation is not None:
+            if yes:
+                invocation.return_value(None)
+            else:
+                invocation.return_dbus_error("org.bluez.Error.Rejected", "Cancelled")
+        self.changed()
+
+
+# ---------------------------------------------------------------------------
+# Earbuds: budslink's remote control on the session D-Bus (see `buds`)
+# ---------------------------------------------------------------------------
+
+BUDS_BUS = "io.github.maniacx.BudsLink"
+BUDS_MANAGER = "/io/github/maniacx/BudsLink"
+BUDS_IFACE_MANAGER = "io.github.maniacx.BudsLink.DeviceManager"
+BUDS_IFACE_DEVICE = "io.github.maniacx.BudsLink.Device"
+BUDS_CLIENT = "connect-panel"
+
+
+class Buds:
+    def __init__(self, changed):
+        self.changed = changed
+        self.devices = {}       # budslink path -> parsed card data
+        self.holding = False
+        self.heartbeat = 0
+        try:
+            self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        except Exception:
+            self.bus = None
+            return
+        self.bus.signal_subscribe(BUDS_BUS, "org.freedesktop.DBus.Properties",
+                                  "PropertiesChanged", None, BUDS_IFACE_DEVICE,
+                                  Gio.DBusSignalFlags.NONE, self.on_props)
+        for sig in ("DeviceAdded", "DeviceRemoved"):
+            self.bus.signal_subscribe(BUDS_BUS, BUDS_IFACE_MANAGER, sig, BUDS_MANAGER,
+                                      None, Gio.DBusSignalFlags.NONE,
+                                      lambda *_: self.list_devices())
+
+    def _call(self, path, iface, method, args, then=None, start=True):
+        flags = Gio.DBusCallFlags.NONE if start else Gio.DBusCallFlags.NO_AUTO_START
+        def finish(bus, result, _data):
+            try:
+                value = bus.call_finish(result)
+            except GLib.Error:
+                value = None
+            if then:
+                then(value)
+        self.bus.call(BUDS_BUS, path, iface, method, args, None, flags, 30000,
+                      None, finish, None)
+
+    def hold(self):
+        """Start budslink (windowless) and ask it to stay up; it then talks to
+        the earbuds. budslink lets a holder go after ~2 min unless reminded,
+        hence the reminder every 100 s, only while the panel is open."""
+        if self.bus is None:
+            return
+        self._call(BUDS_MANAGER, BUDS_IFACE_MANAGER, "HoldService",
+                   GLib.Variant("(s)", (BUDS_CLIENT,)), lambda v: self.list_devices())
+        self.holding = True
+        if not self.heartbeat:
+            self.heartbeat = GLib.timeout_add_seconds(100, self._remind)
+
+    def _remind(self):
+        if not self.holding:
+            self.heartbeat = 0
+            return False
+        self._call(BUDS_MANAGER, BUDS_IFACE_MANAGER, "HoldService",
+                   GLib.Variant("(s)", (BUDS_CLIENT,)))
+        return True
+
+    def release(self):
+        if self.bus is None or not self.holding:
+            return
+        self.holding = False
+        self._call(BUDS_MANAGER, BUDS_IFACE_MANAGER, "ReleaseService",
+                   GLib.Variant("(s)", (BUDS_CLIENT,)), start=False)
+
+    def list_devices(self):
+        def got(value):
+            paths = value.unpack()[0] if value is not None else []
+            for gone in set(self.devices) - set(paths):
+                del self.devices[gone]
+            for path in paths:
+                self.read(path)
+            self.changed()
+        self._call(BUDS_MANAGER, BUDS_IFACE_MANAGER, "ListDevices", None, got, start=False)
+
+    def read(self, path):
+        def got(value):
+            if value is None:
+                return
+            props = value.unpack()[0]
+            card = parse_buds(props.get("Config"), props.get("State"))
+            if card is not None:
+                card["name"] = props.get("Alias", "Earbuds")
+                card["bluez"] = budslink_bluez_path(path)
+                self.devices[path] = card
+                self.changed()
+        self._call(path, "org.freedesktop.DBus.Properties", "GetAll",
+                   GLib.Variant("(s)", (BUDS_IFACE_DEVICE,)), got, start=False)
+
+    def on_props(self, _bus, _sender, path, *_):
+        self.read(path)
+
+    def items(self):
+        return [dict(card, key=path) for path, card in self.devices.items()]
+
+    def action(self, path, name, value):
+        self._call(path, BUDS_IFACE_DEVICE, "UiAction", GLib.Variant("(si)", (name, value)))
+        # Keep `buds` (the SwayNC Ambient tile) in step with what was set here.
+        remember = {"box1SliderValue": ("buds-level", str(value)),
+                    "box1CheckButton1State": ("buds-voice", "on" if value else "off")}
+        if name in remember:
+            try:
+                os.makedirs(STATE_DIR, exist_ok=True)
+                with open(os.path.join(STATE_DIR, remember[name][0]), "w") as f:
+                    f.write(remember[name][1] + "\n")
+            except OSError:
+                pass
+
+
+# ---------------------------------------------------------------------------
+# Made-up data for --demo
+# ---------------------------------------------------------------------------
+
+class DemoWifi:
+    available, enabled, scanning = True, True, True
+
+    def __init__(self, changed):
+        self.changed = changed
+        self.status = {}
+        self.nets = [
+            {"key": "VM4821337", "strength": 90, "security": "WPA2", "freq": 5220, "saved": True, "connected": True},
+            {"key": "BT-7HKA2Q", "strength": 68, "security": "WPA2", "freq": 2437, "saved": False, "connected": False},
+            {"key": "SKY9F3A1", "strength": 41, "security": "WPA2", "freq": 2412, "saved": False, "connected": False},
+            {"key": "TALKTALK5E2C10", "strength": 22, "security": "WPA3", "freq": 5180, "saved": False, "connected": False},
+            {"key": "_The Cloud", "strength": 35, "security": "", "freq": 2462, "saved": False, "connected": False},
+        ] + [{"key": f"Neighbour {n}", "strength": 10, "security": "WPA2", "freq": 2412,
+              "saved": False, "connected": False} for n in (1, 2, 3)]
+        self.auto = {"VM4821337": True}
+
+    def items(self):
+        out = []
+        for n in self.nets:
+            out.append(dict(n, name=n["key"], level=signal_level(n["strength"]),
+                            path="", autoconnect=self.auto.get(n["key"], False),
+                            status=self.status.get(n["key"], "")))
+        return sorted(out, key=lambda i: not i["connected"])
+
+    def details(self, ssid):
+        n = next(i for i in self.items() if i["key"] == ssid)
+        band, chan = channel(n["freq"])
+        rows = [("Security", n["security"] or "None (open)"), ("Band", f"{band}, channel {chan}"),
+                ("Signal", f"{n['strength']}%")]
+        if n["connected"]:
+            rows += [("IP address", "192.168.0.34"), ("Speed", "433 Mb/s")]
+        return rows
+
+    def set_enabled(self, on):
+        self.enabled = on
+        self.changed()
+
+    def scan(self):
+        later(self._scanned, 3000)
+
+    def _scanned(self):
+        self.scanning = False
+        self.changed()
+
+    def connect_to(self, ssid, password=None):
+        self.status[ssid] = "connecting"
+        self.changed()
+        def finish():
+            net = next(n for n in self.nets if n["key"] == ssid)
+            if net["security"] and not net["saved"] and password != "demo":
+                self.status[ssid] = "Wrong password"   # "demo" is the right one
+            else:
+                for n in self.nets:
+                    n["connected"] = n is net
+                net["saved"] = True
+                self.status.pop(ssid, None)
+            self.changed()
+        later(finish, 1500)
+
+    def connect_hidden(self, ssid, password):
+        self.status[ssid] = "Network not found"
+        self.changed()
+
+    def change_password(self, ssid, password):
+        self.connect_to(ssid, password)
+
+    def set_autoconnect(self, ssid, on):
+        self.auto[ssid] = on
+        self.changed()
+
+    def forget(self, ssid):
+        for n in self.nets:
+            if n["key"] == ssid:
+                n["saved"] = n["connected"] = False
+        self.changed()
+
+    def disconnect(self, ssid):
+        for n in self.nets:
+            n["connected"] = False
+        self.changed()
+
+    def clear_status(self, ssid):
+        if self.status.get(ssid) != "connecting":
+            self.status.pop(ssid, None)
+
+
+class DemoBluetooth:
+    available, powered, searching = True, True, True
+
+    def __init__(self, changed):
+        self.changed = changed
+        self.status = {}
+        self.codes = {}
+        self.devs = {
+            "buds": {"name": "WF-C510", "icon": "audio-headset", "known": True, "connected": True, "trusted": True, "battery": None, "rssi": -40},
+            "mouse": {"name": "MX Anywhere 3", "icon": "input-mouse", "known": True, "connected": True, "trusted": True, "battery": 64, "rssi": -50},
+            "jbl": {"name": "JBL Flip 5", "icon": "audio-card", "known": True, "connected": False, "trusted": True, "battery": None, "rssi": -70},
+            "pixel": {"name": "Pixel 8", "icon": "phone", "known": False, "connected": False, "trusted": False, "battery": None, "rssi": -55},
+            "bose": {"name": "Bose QC45", "icon": "audio-headphones", "known": False, "connected": False, "trusted": False, "battery": None, "rssi": -75},
+        }
+
+    def items(self):
+        return [dict(d, key=k, address="D4:3A:2C:91:7E:05", status=self.status.get(k, ""),
+                     code=self.codes.get(k)) for k, d in self.devs.items()]
+
+    def headset_connected(self):
+        return self.devs["buds"]["connected"]
+
+    def set_powered(self, on):
+        self.powered = on
+        self.changed()
+
+    def search(self, on=True):
+        pass
+
+    def _later(self, key, busy, then):
+        self.status[key] = busy
+        self.changed()
+        def done():
+            self.status.pop(key, None)
+            then()
+            self.changed()
+        later(done, 1500)
+
+    def connect_device(self, key):
+        self._later(key, "connecting", lambda: self.devs[key].update(connected=True))
+
+    def disconnect(self, key):
+        self._later(key, "disconnecting", lambda: self.devs[key].update(connected=False))
+
+    def pair(self, key):
+        self.status[key] = "pairing"
+        self.codes[key] = ("482913", "confirm")
+        self.changed()
+
+    def answer(self, key, yes):
+        self.codes.pop(key, None)
+        if yes:
+            self._later(key, "pairing", lambda: self.devs[key].update(known=True, connected=True, trusted=True))
+        else:
+            self.status[key] = "Cancelled"
+            self.changed()
+
+    def cancel_pair(self, key):
+        self.answer(key, False)
+
+    def forget(self, key):
+        self.devs[key].update(known=False, connected=False)
+        self.changed()
+
+    def set_trusted(self, key, on):
+        self.devs[key]["trusted"] = on
+        self.changed()
+
+    def rename(self, key, name):
+        self.devs[key]["name"] = name
+        self.changed()
+
+    def clear_status(self, key):
+        if self.status.get(key) not in ("connecting", "pairing", "disconnecting"):
+            self.status.pop(key, None)
+
+
+class DemoBuds:
+    def __init__(self, changed):
+        self.changed = changed
+        self.state = {"battery1Level": 80, "battery2Level": 75, "battery3Level": 50,
+                      "battery1Status": "discharging", "battery2Status": "discharging",
+                      "battery3Status": "charging", "toggle1State": 2, "toggle1Visible": True,
+                      "optionsBoxVisible": 1, "box1SliderValue": 70, "box1CheckButton1State": 1}
+        self.config = {"battery1Icon": "bbm-earbuds-left", "battery2Icon": "bbm-earbuds-right",
+                       "battery3Icon": "bbm-case", "toggle1Button1Name": "Off",
+                       "toggle1Button2Name": "Ambient", "optionsBox1": ["slider", "check-button"],
+                       "box1SliderTitle": "Ambient Level", "box1CheckButton": ["Focus on Voice"]}
+
+    def hold(self):
+        pass
+
+    def release(self):
+        pass
+
+    def items(self):
+        card = parse_buds(json.dumps(self.config), json.dumps(self.state))
+        return [dict(card, key="buds", name="WF-C510", bluez="buds")]
+
+    def action(self, _key, name, value):
+        self.state[name] = value
+        if name == "toggle1State":
+            self.state["optionsBoxVisible"] = 1 if value == 2 else 0
+        self.changed()
+
+
+# ---------------------------------------------------------------------------
+# The panel
+# ---------------------------------------------------------------------------
+
+class Tile:
+    """One network or device: a row (icon, name, status, ⋯ button) and a part
+    that opens under it (password box, options, pairing code)."""
+
+    def __init__(self, on_click, on_more):
+        self.widget = vbox(css=("tile",))
+        self.row = hbox(12, ("row",))
+        self.icon_box = Gtk.Overlay()
+        self.icon_back = label(css=("dev", "fan-back"), xalign=0.5)
+        self.icon = label(css=("dev",), xalign=0.5)
+        self.icon_box.set_child(self.icon_back)
+        self.icon_box.add_overlay(self.icon)
+        self.name = label(ellipsize=True, css=("name",))
+        self.sub = label(css=("sub",))
+        names = vbox(1)
+        names.set_valign(Gtk.Align.CENTER)
+        names.set_hexpand(True)
+        names.append(self.name)
+        names.append(self.sub)
+        self.trail = label(css=("trail",))
+        self.spinner = Gtk.Spinner()
+        self.more = Gtk.Button(label=ICON["more"])
+        self.more.add_css_class("more")
+        self.more.set_valign(Gtk.Align.CENTER)
+        self.more.connect("clicked", lambda *_: on_more())
+        for w in (self.icon_box, names, self.spinner, self.trail, self.more):
+            self.row.append(w)
+        click = Gtk.GestureClick()
+        click.connect("released", lambda *_: on_click())
+        self.row.add_controller(click)
+        self.widget.append(self.row)
+        self.body = vbox(css=("body",))
+        self.widget.append(self.body)
+        self.body_kind = None
+        self.body_parts = {}
+
+    def update(self, icon, name, sub, sub_bad=False, trail="", busy=False,
+               more=None, fan=False, active=False, open_=False):
+        self.icon.set_label(icon)
+        self.icon_back.set_label(FAN[0] if fan else "")
+        self.icon.set_css_classes(["dev", "fan-front"] if fan else ["dev"])
+        self.name.set_label(name)
+        self.sub.set_label(sub)
+        self.sub.set_visible(bool(sub))
+        self.sub.set_css_classes(["sub", "bad"] if sub_bad else ["sub"])
+        self.trail.set_label(trail)
+        self.trail.set_visible(bool(trail))
+        self.spinner.set_visible(busy)
+        self.spinner.set_spinning(busy)
+        # The ⋯ button: None = not for this item (space kept so things line up)
+        self.more.set_opacity(0 if more is None else 1)
+        self.more.set_sensitive(more is not None)
+        css = ["tile"]
+        if active:
+            css.append("active")
+        if open_:
+            css.append("open")
+        self.widget.set_css_classes(css)
+
+    def show_body(self, kind, build):
+        """Open the part under the row. build() makes its widgets the first
+        time; while it stays the same kind they are kept (so typing in a
+        password box is never interrupted)."""
+        if kind != self.body_kind:
+            clear(self.body)
+            self.body_parts = {}
+            if kind:
+                build(self.body, self.body_parts)
+            self.body_kind = kind
+        self.body.set_visible(bool(kind))
+
+
+class ListOf:
+    """A column of tiles, kept in step with a list of items by key."""
+
+    def __init__(self, box, make_tile):
+        self.box = box
+        self.make_tile = make_tile
+        self.tiles = {}
+
+    def update(self, items, fill):
+        keys = [i["key"] for i in items]
+        for key in list(self.tiles):
+            if key not in keys:
+                self.box.remove(self.tiles.pop(key).widget)
+        previous = None
+        for item in items:
+            tile = self.tiles.get(item["key"])
+            if tile is None:
+                tile = self.tiles[item["key"]] = self.make_tile(item["key"])
+                self.box.append(tile.widget)
+            self.box.reorder_child_after(tile.widget, previous)
+            previous = tile.widget
+            fill(tile, item)
+
+
+class Panel:
+    def __init__(self, app, demo):
+        self.app = app
+        self.window = Gtk.ApplicationWindow(application=app, title="Connections")
+        self.window.add_css_class("connect-panel")
+        self.window.set_resizable(False)
+        self.window.set_decorated(False)
+        if LayerShell is not None and LayerShell.is_supported():
+            LayerShell.init_for_window(self.window)
+            LayerShell.set_namespace(self.window, "connect-panel")
+            LayerShell.set_layer(self.window, LayerShell.Layer.OVERLAY)
+            LayerShell.set_anchor(self.window, LayerShell.Edge.TOP, True)
+            LayerShell.set_anchor(self.window, LayerShell.Edge.RIGHT, True)
+            LayerShell.set_margin(self.window, LayerShell.Edge.TOP, MARGIN)
+            LayerShell.set_margin(self.window, LayerShell.Edge.RIGHT, MARGIN)
+            LayerShell.set_keyboard_mode(self.window, LayerShell.KeyboardMode.ON_DEMAND)
+        self.was_active = False
+        self.window.connect("notify::is-active", self.on_active)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.on_key)
+        self.window.add_controller(keys)
+        self.window.connect("close-request", lambda *_: (self.hide(), True)[1])
+
+        self.pending = 0
+        self.syncing = False
+        self.open = {}          # section -> (key, kind) of the open tile part
+        self.more_networks = False
+        self.hidden_open = False
+        Backends = (DemoWifi, DemoBluetooth, DemoBuds) if demo else (Wifi, Bluetooth, Buds)
+        changed = self.refresh_soon
+        self.wifi = Backends[0](changed) if demo or NM else None
+        self.bt = Backends[1](changed)
+        self.buds = Backends[2](changed)
+
+        self.css = Gtk.CssProvider()
+        self.colours = Gtk.CssProvider()
+        display = Gdk.Display.get_default()
+        # Above the GTK theme and gtk.css, so the panel looks the same anywhere.
+        Gtk.StyleContext.add_provider_for_display(display, self.colours, 900)
+        Gtk.StyleContext.add_provider_for_display(display, self.css, 901)
+        self.css.load_from_data(STYLE, -1)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_propagate_natural_height(True)
+        scroller.set_max_content_height(self.max_height())
+        panel = vbox(css=("panel",))
+        panel.set_size_request(WIDTH, -1)
+        scroller.set_child(panel)
+        self.window.set_child(scroller)
+
+        self.build_wifi(panel)
+        self.build_bt(panel)
+        self.build_buds(panel)
+        self.refresh()
+
+    def max_height(self):
+        try:
+            monitor = Gdk.Display.get_default().get_monitors().get_item(0)
+            return monitor.get_geometry().height - 100
+        except Exception:
+            return 900
+
+    # -- opening and closing -------------------------------------------------
+
+    def toggle(self):
+        if self.window.get_visible():
+            self.hide()
+        else:
+            self.show()
+
+    def show(self):
+        self.load_colours()
+        self.was_active = False
+        if self.wifi:
+            self.wifi.scan()
+        self.bt.search(True)
+        if self.bt.headset_connected():
+            self.buds.hold()
+        self.refresh()
+        self.window.present()
+
+    def hide(self):
+        self.window.set_visible(False)
+        self.bt.search(False)
+        self.buds.release()
+        self.open.clear()
+        self.more_networks = self.hidden_open = False
+
+    def on_active(self, *_):
+        # Clicking another window takes the keyboard away: close, like a menu.
+        if self.window.is_active():
+            self.was_active = True
+        elif self.was_active and self.window.get_visible():
+            self.hide()
+
+    def on_key(self, _ctrl, keyval, *_):
+        if keyval == Gdk.KEY_Escape:
+            self.hide()
+            return True
+        return False
+
+    def load_colours(self):
+        try:
+            with open(COLOURS) as f:
+                text = f.read()
+        except OSError:
+            text = DEFAULT_COLOURS
+        self.colours.load_from_data(text, -1)
+
+    # -- refreshing ---------------------------------------------------------
+
+    def refresh_soon(self):
+        """Backends call this on every change; many changes at once (a scan
+        reports each network) become one redraw."""
+        if not self.pending:
+            self.pending = GLib.timeout_add(60, self._refresh_now)
+
+    def _refresh_now(self):
+        self.pending = 0
+        self.refresh()
+        return False
+
+    def refresh(self):
+        self.refresh_wifi()
+        self.refresh_bt()
+        self.refresh_buds()
+
+    def toggle_open(self, section, key, kind):
+        if self.open.get(section) == (key, kind):
+            del self.open[section]
+        else:
+            self.open[section] = (key, kind)
+        self.refresh()
+
+    # -- Wi-Fi ----------------------------------------------------------------
+
+    def section_head(self, parent, icon, title):
+        card = vbox(css=("card",))
+        head = hbox(10, ("head",))
+        head.append(label(icon, ("ic",), xalign=0.5))
+        head.append(label(title, ("t",), hexpand=True))
+        spinner = Gtk.Spinner()
+        status = label(css=("s",))
+        switch = Gtk.Switch()
+        switch.set_valign(Gtk.Align.CENTER)
+        for w in (spinner, status, switch):
+            head.append(w)
+        card.append(head)
+        parent.append(card)
+        return card, spinner, status, switch
+
+    def build_wifi(self, parent):
+        (self.wifi_card, self.wifi_spin, self.wifi_status,
+         self.wifi_switch) = self.section_head(parent, ICON["wifi"], "Wi-Fi")
+        self.wifi_switch.connect("state-set", lambda _s, on: None if self.syncing else self.wifi.set_enabled(on))
+        self.wifi_current = vbox(4, ("list",))
+        self.wifi_label = label("Other networks", ("lbl",))
+        self.wifi_others = vbox(4, ("list",))
+        self.wifi_hidden = vbox(4, ("list",))
+        foot = hbox(4, ("foot",))
+        self.more_button = button("", self.toggle_more, ("foot-btn",))
+        self.more_button.set_hexpand(True)
+        hidden = button(f"{ICON['plus']}  Hidden network", self.toggle_hidden, ("foot-btn",))
+        hidden.set_hexpand(True)
+        foot.append(self.more_button)
+        foot.append(hidden)
+        self.wifi_foot = foot
+        for w in (self.wifi_current, self.wifi_label, self.wifi_others, self.wifi_hidden, foot):
+            self.wifi_card.append(w)
+        make = lambda key: Tile(lambda: self.click_network(key),
+                                lambda: self.toggle_open("wifi", key, "options"))
+        self.wifi_list_current = ListOf(self.wifi_current, make)
+        self.wifi_list_others = ListOf(self.wifi_others, make)
+        self.hidden_tile = Tile(lambda: None, lambda: None)
+        self.wifi_hidden.append(self.hidden_tile.widget)
+
+    def toggle_more(self):
+        self.more_networks = not self.more_networks
+        self.refresh()
+
+    def toggle_hidden(self):
+        self.hidden_open = not self.hidden_open
+        self.refresh()
+
+    def click_network(self, ssid):
+        item = next((i for i in self.wifi.items() if i["key"] == ssid), None)
+        if item is None or item["connected"] or item["status"] == "connecting":
+            self.toggle_open("wifi", ssid, "options")
+        elif item["security"] == "Enterprise" and not item["saved"]:
+            self.wifi.status[ssid] = "Needs a work/school login: use nm-connection-editor"
+            self.refresh()
+        elif item["saved"] or not item["security"]:
+            self.open.pop("wifi", None)
+            self.wifi.connect_to(ssid)
+        else:
+            self.wifi.clear_status(ssid)
+            self.toggle_open("wifi", ssid, "password")
+
+    def refresh_wifi(self):
+        card = self.wifi_card
+        if self.wifi is None or not self.wifi.available:
+            card.set_visible(False)
+            return
+        card.set_visible(True)
+        on = self.wifi.enabled
+        self.syncing = True     # showing the real state is not a click
+        self.wifi_switch.set_state(on)
+        self.wifi_switch.set_active(on)
+        self.syncing = False
+        scanning = on and self.wifi.scanning
+        self.wifi_spin.set_visible(scanning)
+        self.wifi_spin.set_spinning(scanning)
+        self.wifi_status.set_label("Scanning" if scanning else ("" if on else "Off"))
+        items = self.wifi.items()
+        current = [i for i in items if i["connected"]]
+        others = [i for i in items if not i["connected"]]
+        open_key = self.open.get("wifi", (None, None))[0]
+        shown = others if self.more_networks else others[:SHOWN_NETWORKS]
+        # The network being typed into or connected to never hides.
+        for i in others[SHOWN_NETWORKS:]:
+            if i not in shown and (i["key"] == open_key or i["status"]):
+                shown.append(i)
+        self.wifi_list_current.update(current, self.fill_network)
+        self.wifi_list_others.update(shown, self.fill_network)
+        for w in (self.wifi_current, self.wifi_label, self.wifi_others, self.wifi_foot):
+            w.set_visible(on)
+        self.wifi_label.set_visible(on and bool(others))
+        hidden_count = len(others) - len(shown)
+        if self.more_networks:
+            self.more_button.set_label(f"{ICON['up']}  Show fewer")
+        else:
+            self.more_button.set_label(f"{ICON['down']}  Show {hidden_count} more")
+        self.more_button.set_visible(self.more_networks or hidden_count > 0)
+        self.fill_hidden()
+        self.wifi_hidden.set_visible(on and self.hidden_open)
+
+    def fill_network(self, tile, item):
+        ssid = item["key"]
+        status = item["status"]
+        open_key, kind = self.open.get("wifi", (None, None))
+        if open_key != ssid:
+            kind = None
+        if status == "Wrong password" or (status and status != "connecting"
+                                          and item["security"] and not item["saved"]):
+            kind = "password"        # wrong password: box stays open to try again
+            self.open["wifi"] = (ssid, kind)
+        if item["connected"]:
+            sub = "Connected"
+        elif status == "connecting":
+            sub = "Connecting…"
+        elif status:
+            sub = status
+        elif item["saved"]:
+            sub = "Saved"
+        else:
+            sub = "Secured" if item["security"] else "Open"
+        tile.update(FAN[item["level"]], item["name"], sub,
+                    sub_bad=bool(status) and status != "connecting",
+                    trail=ICON["lock"] if item["security"] else "",
+                    busy=status == "connecting",
+                    more=True if (item["saved"] or item["connected"]) else None,
+                    fan=True, active=item["connected"], open_=bool(kind))
+        if kind == "password":
+            tile.show_body(f"password:{'change' if item['saved'] else 'new'}",
+                           lambda box, parts: self.build_password(box, parts, ssid, item["saved"]))
+            parts = tile.body_parts
+            busy = status == "connecting"
+            parts["entry"].set_sensitive(not busy)
+            parts["msg"].set_label("Checking password…" if busy else
+                                   (f"{ICON['warn']} {status}" if status else ""))
+            parts["msg"].set_css_classes(["msg", "bad"] if status and not busy else ["msg"])
+            parts["go"].set_visible(not busy)
+            parts["go"].set_label("Try again" if status and not busy else "Connect")
+            parts["entry"].set_css_classes(["field", "err"] if status and not busy else ["field"])
+        elif kind == "options":
+            tile.show_body("options", lambda box, parts: self.build_net_options(box, parts, ssid))
+            self.fill_net_options(tile.body_parts, item)
+        else:
+            tile.show_body(None, None)
+
+    def build_password(self, box, parts, ssid, saved):
+        entry = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True)
+        entry.set_property("placeholder-text", "New password" if saved else "Password")
+        entry.add_css_class("field")
+        go = lambda: self.wifi.change_password(ssid, entry.get_text()) if saved \
+            else self.wifi.connect_to(ssid, entry.get_text())
+        entry.connect("activate", lambda *_: go())
+        acts = hbox(6, ("acts",))
+        msg = label(css=("msg",), hexpand=True)
+        cancel = button("Cancel", lambda: (self.open.pop("wifi", None),
+                                           self.wifi.clear_status(ssid), self.refresh()))
+        connect = button("Connect", go, ("btn", "p"))
+        for w in (msg, cancel, connect):
+            acts.append(w)
+        box.append(entry)
+        box.append(acts)
+        parts.update(entry=entry, msg=msg, go=connect)
+        later(entry.grab_focus)
+
+    def build_net_options(self, box, parts, ssid):
+        grid = Gtk.Grid(column_spacing=12, row_spacing=5)
+        grid.add_css_class("kv")
+        box.append(grid)
+        buttons = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
+        buttons.add_css_class("grid2")
+        auto = Gtk.ToggleButton()
+        auto.add_css_class("btn")
+        auto.connect("toggled", lambda b: None if parts.get("syncing")
+                     else self.wifi.set_autoconnect(ssid, b.get_active()))
+        change = button("Change password", lambda: self.toggle_open("wifi", ssid, "password"))
+        forget = button("Forget", lambda: (self.open.pop("wifi", None), self.wifi.forget(ssid)),
+                        ("btn", "warn"))
+        conn = button("Disconnect", lambda: None)
+        buttons.attach(auto, 0, 0, 1, 1)
+        buttons.attach(change, 1, 0, 1, 1)
+        buttons.attach(forget, 0, 1, 1, 1)
+        buttons.attach(conn, 1, 1, 1, 1)
+        box.append(buttons)
+        parts.update(grid=grid, auto=auto, conn=conn, ssid=ssid)
+
+    def fill_net_options(self, parts, item):
+        grid = parts["grid"]
+        clear(grid)
+        for row, (k, v) in enumerate(self.wifi.details(item["key"])):
+            grid.attach(label(k, ("k",)), 0, row, 1, 1)
+            grid.attach(label(v, ("v",)), 1, row, 1, 1)
+        parts["syncing"] = True
+        parts["auto"].set_active(item["autoconnect"])
+        parts["auto"].set_label(f"{ICON['check']}  Auto-connect" if item["autoconnect"] else "Auto-connect")
+        parts["syncing"] = False
+        conn = parts["conn"]
+        if parts.get("conn_handler"):
+            conn.disconnect(parts["conn_handler"])
+        if item["connected"]:
+            conn.set_label("Disconnect")
+            parts["conn_handler"] = conn.connect("clicked", lambda *_: self.wifi.disconnect(item["key"]))
+        else:
+            conn.set_label("Connect")
+            parts["conn_handler"] = conn.connect("clicked", lambda *_: self.wifi.connect_to(item["key"]))
+
+    def fill_hidden(self):
+        tile = self.hidden_tile
+        status = self.wifi.status.get(getattr(self, "hidden_name", ""), "") if self.wifi else ""
+        tile.update(ICON["plus"], "Hidden network", status or "Type its name and password",
+                    sub_bad=bool(status) and status != "connecting",
+                    busy=status == "connecting", open_=True)
+        def build(box, parts):
+            name = Gtk.Entry(hexpand=True, placeholder_text="Network name")
+            name.add_css_class("field")
+            pw = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True)
+            pw.set_property("placeholder-text", "Password (empty if open)")
+            pw.add_css_class("field")
+            def go():
+                self.hidden_name = name.get_text().strip()
+                if self.hidden_name:
+                    self.wifi.connect_hidden(self.hidden_name, pw.get_text())
+            pw.connect("activate", lambda *_: go())
+            acts = hbox(6, ("acts",))
+            acts.append(label(hexpand=True))
+            acts.append(button("Cancel", self.toggle_hidden))
+            acts.append(button("Connect", go, ("btn", "p")))
+            box.append(name)
+            box.append(pw)
+            box.append(acts)
+        tile.show_body("hidden", build)
+
+    # -- Bluetooth ------------------------------------------------------------
+
+    def build_bt(self, parent):
+        (self.bt_card, self.bt_spin, self.bt_status,
+         self.bt_switch) = self.section_head(parent, ICON["bluetooth"], "Bluetooth")
+        self.bt_switch.connect("state-set", lambda _s, on: None if self.syncing else self.bt.set_powered(on))
+        self.bt_mine = vbox(4, ("list",))
+        self.bt_label = label("Nearby", ("lbl",))
+        self.bt_near = vbox(4, ("list",))
+        for w in (self.bt_mine, self.bt_label, self.bt_near):
+            self.bt_card.append(w)
+        make = lambda key: Tile(lambda: self.click_device(key),
+                                lambda: self.toggle_open("bt", key, "options"))
+        self.bt_list_mine = ListOf(self.bt_mine, make)
+        self.bt_list_near = ListOf(self.bt_near, make)
+
+    def click_device(self, path):
+        item = next((i for i in self.bt.items() if i["key"] == path), None)
+        if item is None or item["status"] in ("connecting", "pairing", "disconnecting"):
+            return
+        self.bt.clear_status(path)
+        if not item["known"]:
+            self.bt.pair(path)
+        elif item["connected"]:
+            self.toggle_open("bt", path, "options")
+        else:
+            self.bt.connect_device(path)
+
+    def refresh_bt(self):
+        if not self.bt.available:
+            self.bt_card.set_visible(False)
+            return
+        self.bt_card.set_visible(True)
+        on = self.bt.powered
+        self.syncing = True
+        self.bt_switch.set_state(on)
+        self.bt_switch.set_active(on)
+        self.syncing = False
+        searching = on and self.bt.searching and self.window.get_visible()
+        self.bt_spin.set_visible(searching)
+        self.bt_spin.set_spinning(searching)
+        self.bt_status.set_label("Searching" if searching else ("" if on else "Off"))
+        items = self.bt.items()
+        buds = {b["bluez"]: b for b in self.buds.items()}
+        for i in items:
+            i["buds"] = buds.get(i["key"])
+        mine = [i for i in items if i["known"]]
+        near = [i for i in items if not i["known"]][:SHOWN_NEARBY]
+        self.bt_list_mine.update(mine, self.fill_device)
+        self.bt_list_near.update(near, self.fill_device)
+        self.bt_mine.set_visible(on and bool(mine))
+        self.bt_label.set_visible(on and bool(near))
+        self.bt_near.set_visible(on and bool(near))
+
+    def fill_device(self, tile, item):
+        path, status = item["key"], item["status"]
+        busy = status in ("connecting", "pairing", "disconnecting")
+        if busy:
+            sub = {"connecting": "Connecting…", "pairing": "Pairing…",
+                   "disconnecting": "Disconnecting…"}[status]
+        elif status:
+            sub = status
+        elif item["known"]:
+            sub = "Connected" if item["connected"] else "Not connected"
+        else:
+            sub = device_kind(item["icon"])
+        trail = ""
+        if item.get("buds") and item["connected"]:
+            trail = "  ".join(f"{b['short']} {b['level']}%" for b in item["buds"]["batteries"]
+                              if b["short"] in ("L", "R"))
+        elif item["battery"] is not None and item["connected"]:
+            trail = f"{item['battery']}%"
+        open_key, kind = self.open.get("bt", (None, None))
+        if open_key != path:
+            kind = None
+        if item.get("code"):
+            kind = "code"
+        tile.update(device_icon(item["icon"]), item["name"], sub,
+                    sub_bad=bool(status) and not busy, trail=trail, busy=busy,
+                    more=True if item["known"] else None,
+                    active=item["connected"], open_=bool(kind))
+        if kind == "code":
+            code, how = item["code"]
+            tile.show_body(f"code:{how}", lambda box, parts: self.build_code(box, path, item["name"], code, how))
+        elif kind == "options":
+            tile.show_body("options", lambda box, parts: self.build_dev_options(box, parts, path))
+            self.fill_dev_options(tile.body_parts, item)
+        elif kind == "rename":
+            tile.show_body("rename", lambda box, parts: self.build_rename(box, path, item["name"]))
+        else:
+            tile.show_body(None, None)
+
+    def build_code(self, box, path, name, code, how):
+        text = (f"Check that {name} shows this code" if how == "confirm"
+                else f"Type this on {name}, then press Enter")
+        box.append(label(text, ("hint",)))
+        box.append(label(f"{code[:3]} {code[3:]}", ("code",)))
+        acts = hbox(6, ("acts",))
+        acts.append(label(hexpand=True))
+        acts.append(button("Cancel", lambda: self.bt.cancel_pair(path)))
+        if how == "confirm":
+            acts.append(button("Pair", lambda: self.bt.answer(path, True), ("btn", "p")))
+        box.append(acts)
+
+    def build_dev_options(self, box, parts, path):
+        grid = Gtk.Grid(column_spacing=12, row_spacing=5)
+        grid.add_css_class("kv")
+        box.append(grid)
+        buttons = Gtk.Grid(column_spacing=6, row_spacing=6, column_homogeneous=True)
+        buttons.add_css_class("grid2")
+        auto = Gtk.ToggleButton()
+        auto.add_css_class("btn")
+        auto.connect("toggled", lambda b: None if parts.get("syncing")
+                     else self.bt.set_trusted(path, b.get_active()))
+        rename = button("Rename", lambda: self.toggle_open("bt", path, "rename"))
+        forget = button("Forget", lambda: (self.open.pop("bt", None), self.bt.forget(path)),
+                        ("btn", "warn"))
+        conn = button("Disconnect", lambda: None)
+        buttons.attach(auto, 0, 0, 1, 1)
+        buttons.attach(rename, 1, 0, 1, 1)
+        buttons.attach(forget, 0, 1, 1, 1)
+        buttons.attach(conn, 1, 1, 1, 1)
+        box.append(buttons)
+        parts.update(grid=grid, auto=auto, conn=conn)
+
+    def fill_dev_options(self, parts, item):
+        grid = parts["grid"]
+        clear(grid)
+        rows = []
+        if item["battery"] is not None:
+            rows.append(("Battery", f"{item['battery']}%"))
+        rows.append(("Address", item["address"]))
+        for row, (k, v) in enumerate(rows):
+            grid.attach(label(k, ("k",)), 0, row, 1, 1)
+            grid.attach(label(v, ("v",)), 1, row, 1, 1)
+        parts["syncing"] = True
+        parts["auto"].set_active(item["trusted"])
+        parts["auto"].set_label(f"{ICON['check']}  Auto-connect" if item["trusted"] else "Auto-connect")
+        parts["syncing"] = False
+        conn = parts["conn"]
+        if parts.get("conn_handler"):
+            conn.disconnect(parts["conn_handler"])
+        path = item["key"]
+        if item["connected"]:
+            conn.set_label("Disconnect")
+            parts["conn_handler"] = conn.connect("clicked", lambda *_: self.bt.disconnect(path))
+        else:
+            conn.set_label("Connect")
+            parts["conn_handler"] = conn.connect("clicked", lambda *_: self.bt.connect_device(path))
+
+    def build_rename(self, box, path, name):
+        entry = Gtk.Entry(hexpand=True, text=name)
+        entry.add_css_class("field")
+        def save():
+            if entry.get_text().strip():
+                self.bt.rename(path, entry.get_text().strip())
+            self.open.pop("bt", None)
+            self.refresh()
+        entry.connect("activate", lambda *_: save())
+        acts = hbox(6, ("acts",))
+        acts.append(label(hexpand=True))
+        acts.append(button("Cancel", lambda: self.toggle_open("bt", path, "rename")))
+        acts.append(button("Save", save, ("btn", "p")))
+        box.append(entry)
+        box.append(acts)
+        later(entry.grab_focus)
+
+    # -- Earbuds ----------------------------------------------------------------
+
+    def build_buds(self, parent):
+        self.buds_box = vbox()
+        parent.append(self.buds_box)
+        self.buds_cards = {}
+
+    def refresh_buds(self):
+        connected = {i["key"] for i in self.bt.items() if i["connected"]} if self.bt.available else set()
+        cards = [c for c in self.buds.items() if c["bluez"] in connected]
+        if self.bt.available and self.bt.headset_connected() and self.window.get_visible():
+            if not getattr(self.buds, "holding", True):
+                self.buds.hold()
+        for key in list(self.buds_cards):
+            if key not in {c["key"] for c in cards}:
+                self.buds_box.remove(self.buds_cards.pop(key)["card"])
+        for card in cards:
+            parts = self.buds_cards.get(card["key"])
+            if parts is None or parts["shape"] != self.buds_shape(card):
+                if parts is not None:
+                    self.buds_box.remove(parts["card"])
+                parts = self.build_buds_card(card)
+                self.buds_cards[card["key"]] = parts
+                self.buds_box.append(parts["card"])
+            self.fill_buds_card(parts, card)
+
+    @staticmethod
+    def buds_shape(card):
+        """What the card is made of; rebuilt only when this changes."""
+        return (tuple(b["short"] + b["name"] for b in card["batteries"]), tuple(card["modes"]),
+                card["slider"]["key"] if card["slider"] else None,
+                tuple(c["key"] for c in card["checks"]))
+
+    def build_buds_card(self, card):
+        key = card["key"]
+        parts = {"shape": self.buds_shape(card), "syncing": False, "last_drag": 0}
+        box = vbox(css=("card",))
+        head = hbox(10, ("head",))
+        head.append(label(ICON["headphones"], ("ic",), xalign=0.5))
+        parts["title"] = label(card["name"], ("t",), hexpand=True)
+        head.append(parts["title"])
+        box.append(head)
+        bats = Gtk.Grid(column_spacing=6, column_homogeneous=True)
+        parts["bats"] = []
+        for n, b in enumerate(card["batteries"]):
+            tile = vbox(0, ("bat",))
+            top = hbox()
+            short = label(b["short"], ("big",), hexpand=True)
+            pct = label("", ("pct",))
+            top.append(short)
+            top.append(pct)
+            name = label(b["name"], ("nm",))
+            meter = Gtk.LevelBar(min_value=0, max_value=100)
+            for offset in ("low", "high", "full"):
+                meter.remove_offset_value(offset)
+            tile.append(top)
+            tile.append(name)
+            tile.append(meter)
+            bats.attach(tile, n, 0, 1, 1)
+            parts["bats"].append((pct, meter))
+        if card["batteries"]:
+            box.append(bats)
+        if card["modes"]:
+            box.append(label("Noise control", ("lbl",)))
+            seg = hbox(3, ("seg",))
+            group = None
+            parts["modes"] = []
+            for n, name in enumerate(card["modes"], 1):
+                b = Gtk.ToggleButton(label=name, hexpand=True)
+                if group is None:
+                    group = b
+                else:
+                    b.set_group(group)
+                b.connect("toggled", lambda btn, n=n: None if parts["syncing"] or not btn.get_active()
+                          else self.buds.action(key, "toggle1State", n))
+                seg.append(b)
+                parts["modes"].append(b)
+            box.append(seg)
+        if card["slider"]:
+            row = hbox(12, ("slider",))
+            row.append(label("Level", ("k",)))
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 5)
+            scale.set_draw_value(False)
+            scale.set_hexpand(True)
+            value = label("", ("v",), xalign=1.0)
+            value.set_width_chars(4)
+            slider_key = card["slider"]["key"]
+            def moved(s):
+                value.set_label(f"{int(s.get_value())}%")
+                if parts["syncing"]:
+                    return
+                parts["last_drag"] = GLib.get_monotonic_time()
+                if parts.get("send"):
+                    GLib.source_remove(parts["send"])
+                def send():
+                    parts["send"] = 0
+                    self.buds.action(key, slider_key, int(s.get_value()))
+                parts["send"] = later(send, 300)
+            scale.connect("value-changed", moved)
+            row.append(scale)
+            row.append(value)
+            box.append(row)
+            parts["scale"] = scale
+        parts["checks"] = []
+        for check in card["checks"]:
+            row = hbox(0, ("tog",))
+            row.append(label(check["title"], hexpand=True))
+            sw = Gtk.Switch(valign=Gtk.Align.CENTER)
+            sw.connect("state-set", lambda _s, on, k=check["key"]: None if parts["syncing"]
+                       else self.buds.action(key, k, 1 if on else 0))
+            row.append(sw)
+            box.append(row)
+            parts["checks"].append(sw)
+        parts["card"] = box
+        return parts
+
+    def fill_buds_card(self, parts, card):
+        parts["syncing"] = True
+        parts["title"].set_label(card["name"])
+        for (pct, meter), b in zip(parts["bats"], card["batteries"]):
+            pct.set_label(f"{b['level']}%")
+            meter.set_value(b["level"])
+        for n, b in enumerate(parts.get("modes", []), 1):
+            b.set_active(card["mode"] == n)
+        # Don't pull the slider out from under a finger that just moved it.
+        if card["slider"] and GLib.get_monotonic_time() - parts["last_drag"] > 1500000:
+            parts["scale"].set_value(card["slider"]["value"])
+        for sw, check in zip(parts["checks"], card["checks"]):
+            sw.set_active(check["on"])
+        parts["syncing"] = False
+
+
+DEFAULT_COLOURS = """
+@define-color surface #1E1E2E; @define-color surface_container_low #181825;
+@define-color surface_container #242436; @define-color surface_container_high #313244;
+@define-color hover #45475A; @define-color on_surface #CDD6F4;
+@define-color on_surface_variant #BAC2DE; @define-color outline_variant #585B70;
+@define-color primary #B4BEFE; @define-color on_primary #1E1E2E; @define-color error #F38BA8;
+"""
+
+# The look. Same glass as SwayNC: see-through panel, firmer cards, accent edges.
+# Colour names are the theme's (from the SwayNC colours file).
+STYLE = """
+window.connect-panel { background: transparent; }
+.connect-panel * { font-family: "FiraMono Nerd Font", monospace; font-size: 12px; }
+.panel { background: alpha(@surface, 0.72); border: 1px solid alpha(@primary, 0.45);
+  border-radius: 10px; padding: 6px; color: @on_surface; }
+.card { margin: 6px; padding: 10px; border-radius: 10px;
+  background: alpha(@surface_container, 0.9); border: 1px solid alpha(@primary, 0.3); }
+.head { padding: 0 2px 10px 4px; }
+.head .ic { font-size: 16px; color: @primary; min-width: 20px; }
+.head .t { font-weight: bold; font-size: 13px; }
+.head .s { color: @on_surface_variant; font-size: 11px; }
+.lbl { color: @on_surface_variant; font-size: 11px; margin: 12px 4px 6px; }
+
+.tile { border-radius: 8px; background: alpha(@hover, 0.45); border: 1px solid transparent; }
+.tile:hover { background: alpha(@hover, 0.85); }
+.tile.open { background: alpha(@hover, 0.7); border-color: alpha(@primary, 0.3); }
+.tile.active { background: alpha(@primary, 0.14); border-color: alpha(@primary, 0.45); }
+.row { min-height: 40px; padding: 0 6px 0 10px; }
+.dev { font-size: 17px; min-width: 20px; color: @on_surface_variant; }
+.fan-back { color: alpha(@on_surface_variant, 0.3); }
+.fan-front { color: @on_surface; }
+.tile.active .dev { color: @primary; }
+.sub { font-size: 11px; color: @on_surface_variant; }
+.tile.active .sub { color: @primary; }
+.sub.bad, .msg.bad { color: @error; }
+.trail { font-size: 11px; color: @on_surface_variant; }
+button.more { min-width: 24px; min-height: 24px; padding: 0; border-radius: 6px;
+  background: transparent; border: none; box-shadow: none; color: @on_surface_variant;
+  font-size: 15px; }
+button.more:hover { background: alpha(@on_surface, 0.1); }
+.tile.open button.more { background: @primary; color: @on_primary; }
+
+.body { padding: 2px 10px 10px 10px; }
+.body > * + * { margin-top: 8px; }
+.field { background: alpha(@surface, 0.55); border: 1px solid @primary; border-radius: 6px;
+  min-height: 30px; padding: 0 10px; color: @on_surface; box-shadow: none; outline: none; }
+.field.err { border-color: @error; }
+.field:disabled { border-color: @outline_variant; opacity: 0.75; }
+.field image { color: @on_surface_variant; }
+.msg { font-size: 11px; color: @on_surface_variant; }
+.kv { padding-top: 8px; border-top: 1px solid alpha(@outline_variant, 0.6); }
+.kv .k, .slider .k { font-size: 11px; color: @on_surface_variant; min-width: 80px; }
+.kv .v { font-size: 11px; }
+.hint { font-size: 11px; color: @on_surface_variant; padding-top: 8px;
+  border-top: 1px solid alpha(@outline_variant, 0.6); }
+.code { font-size: 20px; letter-spacing: 4px; color: @primary; }
+
+button.btn, button.foot-btn {
+  border-radius: 6px; padding: 4px 12px; min-height: 0; font-size: 11px;
+  border: 1px solid alpha(@primary, 0.35); background: transparent;
+  color: @on_surface; box-shadow: none; text-shadow: none; }
+button.btn:hover, button.foot-btn:hover { background: alpha(@on_surface, 0.08); }
+button.btn.p { background: @primary; color: @on_primary; border-color: @primary; }
+button.btn.warn { color: @error; border-color: alpha(@error, 0.45); }
+button.btn:checked { background: alpha(@primary, 0.18); color: @primary;
+  border-color: alpha(@primary, 0.6); }
+.grid2 button { min-height: 26px; padding: 0; }
+.foot { margin-top: 4px; }
+button.foot-btn { min-height: 28px; color: @on_surface_variant; border-style: dashed;
+  border-color: @outline_variant; }
+
+switch { background: alpha(@on_surface, 0.15); border: none; border-radius: 999px;
+  padding: 2px; min-height: 0; box-shadow: none; outline: none; }
+switch:checked { background: @primary; }
+switch slider { min-width: 14px; min-height: 14px; margin: 0; border-radius: 999px;
+  background: @on_surface_variant; border: none; box-shadow: none; }
+switch:checked slider { background: @on_primary; }
+switch image { color: transparent; }
+spinner { color: @primary; }
+
+.bat { border-radius: 8px; background: alpha(@hover, 0.45); padding: 8px 10px 9px; }
+.bat .big { font-weight: bold; font-size: 13px; color: @primary; }
+.bat .pct { font-size: 13px; }
+.bat .nm { font-size: 11px; color: @on_surface_variant; margin: 3px 0 6px; }
+levelbar trough { min-height: 4px; padding: 0; border: none; border-radius: 999px;
+  background: alpha(@on_surface, 0.12); box-shadow: none; }
+levelbar block { min-height: 4px; border: none; border-radius: 999px; box-shadow: none; }
+levelbar block.filled { background: @primary; }
+levelbar block.empty { background: transparent; }
+.seg { background: alpha(@hover, 0.45); border-radius: 8px; padding: 3px; }
+.seg button { border-radius: 6px; background: transparent; border: none;
+  box-shadow: none; color: @on_surface_variant; min-height: 26px; }
+.seg button:checked { background: @primary; color: @on_primary; }
+.slider { margin: 12px 4px 4px; }
+scale trough { min-height: 6px; border-radius: 999px; background: @surface_container_high;
+  border: none; }
+scale highlight { background: @primary; border-radius: 999px; border: none; }
+scale slider { min-width: 14px; min-height: 14px; margin: -5px; border-radius: 999px;
+  background: @on_surface; border: 2px solid @primary; box-shadow: none; }
+.tog { margin: 10px 4px 2px; }
+"""
+
+
+def main():
+    demo = "--demo" in sys.argv
+    if not demo:
+        preload_layer_shell()
+    import_gtk()
+    if not demo and NM is None:
+        print("connect-panel: libnm (NetworkManager) not found; Wi-Fi hidden", file=sys.stderr)
+    app = Gtk.Application(application_id=APP_ID + (".Demo" if demo else ""),
+                          flags=Gio.ApplicationFlags.DEFAULT_FLAGS
+                          if hasattr(Gio.ApplicationFlags, "DEFAULT_FLAGS")
+                          else Gio.ApplicationFlags.FLAGS_NONE)
+    state = {}
+
+    def activate(app):
+        if "panel" not in state:
+            app.hold()          # stay running while hidden: next open is instant
+            state["panel"] = Panel(app, demo)
+            state["panel"].show()
+        else:
+            state["panel"].toggle()
+
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

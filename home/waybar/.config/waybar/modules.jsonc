@@ -37,7 +37,25 @@
     "tooltip-format-off": "",
     "tooltip-format-on": "",
     "tooltip-format-no-controller": "",
-    "on-click": "$HOME/.config/rofi/rofi-bluetooth.sh"
+    "on-click": "$HOME/.local/bin/connect-panel"
+  },
+  // Wi-Fi: a fan that fills with the signal, crossed out when off. Waybar
+  // hears about changes from the kernel straight away; the interval only
+  // refreshes the signal strength. Click: the Wi-Fi and Bluetooth panel.
+  "network": {
+    "interface": "wl*",
+    "interval": 30,
+    "format-wifi": "{icon}",
+    "format-icons": ["󰤟", "󰤢", "󰤥", "󰤨"],
+    "format-ethernet": "󰈀",
+    "format-linked": "󰤫",
+    "format-disconnected": "󰤮",
+    "format-disabled": "󰤭",
+    "tooltip-format-wifi": "{essid} ({signalStrength}%)",
+    "tooltip-format-ethernet": "{ifname}",
+    "tooltip-format-disconnected": "Not connected",
+    "tooltip-format-disabled": "Wi-Fi off",
+    "on-click": "$HOME/.local/bin/connect-panel"
   },
   "wireplumber": {
     "max-volume": 100,
@@ -55,6 +73,7 @@
     "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
     "on-click-right": "pavucontrol"
   },
+  // Not on any bar at the moment (David, 2026-12-21); kept for later.
   "temperature": {
     "format": "󰔏 {temperatureC}°C",
     "format-warning": "󰸁 {temperatureC}°C",
