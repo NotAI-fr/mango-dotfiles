@@ -38,6 +38,7 @@ window#waybar label {
 #workspaces,
 #custom-music,
 #bluetooth,
+#network,
 #wireplumber,
 #temperature,
 #custom-weather,
@@ -154,6 +155,8 @@ window#waybar label {
 
 #bluetooth.disabled,
 #bluetooth.off,
+#network.disconnected,
+#network.disabled,
 #custom-notification.dnd-none,
 #custom-notification.dnd-notification,
 #custom-notification.dnd-inhibited-none,

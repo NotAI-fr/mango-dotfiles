@@ -65,11 +65,11 @@
         },
         {
           "label": "󰖩  Wi-Fi",
-          "command": "swaync-client --close-panel >/dev/null; $HOME/.config/rofi/rofi-wifi.sh"
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/connect-panel"
         },
         {
           "label": "󰂯  Bluetooth",
-          "command": "swaync-client --close-panel >/dev/null; $HOME/.config/rofi/rofi-bluetooth.sh"
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/connect-panel"
         },
         {
           "label": "󰄀  Screenshot",

@@ -129,8 +129,8 @@ Space launcher, Q kitty, E Luciole, R Helium, C close, F fullscreen,
 Shift+F floating, arrows focus, Shift+arrows move, minus hide/restore
 (scratchpad), N SwayNC panel, L lock, Esc wlogout, S area screenshot (copied
 only), Shift+S area screenshot (copied and saved to `~/Pictures/Screenshots`), P record (press again to stop), V
-clipboard, B Bluetooth, X calculator (rofi-calc), T theme menu, W wallpaper
-picker, Shift+T bar menu, Comma config file menu, Shift+W Wi-Fi menu, Shift+N night light, Shift+C
+clipboard, B Wi-Fi and Bluetooth panel, X calculator (rofi-calc), T theme menu, W wallpaper
+picker, Shift+T bar menu, Comma config file menu, Shift+W the same panel, Shift+N night light, Shift+C
 caffeine, Shift+R reload Mango, Waybar and SwayNC. Media: Super+Alt+Left /
 Right / Space and the media keys (work while locked, `bindl`). Volume,
 mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
@@ -235,11 +235,14 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   square when idle. It stops its playerctl on exit (it used to leak one per
   restart).
 - **On the bar:** workspaces, music, clock, weather (his town, every 15 min;
-  fine in the public repo), volume, Bluetooth and temperature (the notch
-  leaves those two out), tray, the SwayNC bell and power. **Not on the
-  bar:** network (Wi-Fi is in SwayNC), night light, caffeine, power
-  profile, updates, a recording dot (removed 2026-12-19, David). Only
-  modules a bar uses are kept in `modules.jsonc`.
+  fine in the public repo), volume, Bluetooth and Wi-Fi (the notch
+  leaves those two out; both open `connect-panel`), tray, the SwayNC bell
+  and power. **Not on the bar:** temperature (taken off 2026-12-21, David;
+  still defined in `modules.jsonc` for later, the one unused module kept),
+  night light, caffeine, power profile, updates, a recording dot (removed
+  2026-12-19, David). Otherwise only modules a bar uses are kept in
+  `modules.jsonc`. The Wi-Fi module is Waybar's own `network` (kernel
+  events, signal refreshed every 30 s).
 
 ### SwayNC: notifications and quick settings
 
@@ -250,8 +253,8 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 - **Tiles:** Night light, Caffeine, Silent (Do Not Disturb), VPN, Wi-Fi,
   Bluetooth, Screenshot, Mic off, Ambient. Then volume and night-light
   warmth sliders, the media player (left = previous, middle = play/pause,
-  right = next) and notifications. Wi-Fi lives here and on Super+Shift+W,
-  not on the bar. SwayNC asks each script "on or off?" when the panel
+  right = next) and notifications. The Wi-Fi and Bluetooth tiles open
+  `connect-panel` (below). SwayNC asks each script "on or off?" when the panel
   opens, so tiles never drift and nothing polls.
 - **VPN:** one tile opening a rofi server menu (last server on top,
   Disconnect while connected). Proton's WireGuard files, saved by
@@ -267,6 +270,44 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   remote (budslink starts hidden if needed, quits after ~2 min). `buds on`
   sets Ambient 70% + Focus on Voice (David's choice); `buds level N`,
   `buds voice on|off` change them.
+
+### Wi-Fi and Bluetooth panel (`connect-panel`, 2026-12-21)
+
+- David's ask: a live, phone/KDE-style drop-down instead of rofi/nmtui
+  menus ("one of the only real gaps in Linux"). Mock-ups went through three
+  rounds (project files `connect-panel/`); built to v3 with his choice C
+  for the earbuds card (letters L / R / Case, filled switch).
+- One Python + GTK4 script, `home/bin/.local/bin/connect-panel`, with
+  gtk4-layer-shell (re-runs itself with it preloaded) so it sits top-right
+  under the bar with SwayNC's 12px margins. Opened by Super+B,
+  Super+Shift+W, the SwayNC Wi-Fi/Bluetooth tiles and the bar's Bluetooth
+  and Wi-Fi modules; the same command closes it, as do Esc and clicking
+  elsewhere. First open starts it (~1 s); it then stays in the background
+  hidden (a GTK single-instance app), so later opens are instant.
+- Talks over D-Bus only: NetworkManager through libnm, BlueZ directly
+  (plus its own pairing "agent" for the "does this code match?" step),
+  budslink's remote control for the earbuds card. All event-driven; Wi-Fi
+  scans and Bluetooth searches only while open; budslink is started only
+  while the panel is open and headphones are connected (reminded every
+  100 s while open, released on close).
+- Behaviour: one tile per network/device; click = connect (password box
+  inside the tile for new secured networks; "Wrong password" in place;
+  a new network whose password failed is not kept). ⋯ on saved items
+  opens details + 2x2 buttons (Auto-connect, Change password / Rename,
+  Forget, Disconnect). "Show N more" (5 shown) and "Hidden network".
+  Enterprise (work/school) Wi-Fi and Bluetooth devices that want a PIN
+  typed in say to use nm-connection-editor / bluetoothctl.
+- Earbuds card is built from whatever budslink reports (batteries,
+  noise-control modes, level slider, Focus on Voice), so nothing is
+  WF-C510 specific. Moving the level or Focus on Voice also updates
+  `buds`' saved choice, so the SwayNC Ambient tile stays in step.
+- Colours: `~/.config/swaync/colors.css` (read on each open, so theme
+  changes apply); the CSS is at the end of the script.
+- `connect-panel --demo` shows made-up networks and devices (for trying
+  the look; touches nothing). rofi-wifi.sh / rofi-bluetooth.sh stay in the
+  repo as a fallback until the panel is confirmed live, then go.
+- Self-contained on purpose (no paths into this repo) so it could become
+  its own repo / AUR package later if David wants.
 
 ### Volume / brightness pop-up (SwayOSD, 2026-12-20)
 
@@ -298,7 +339,8 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Night light | `mango/cli/night-light`: wlsunset at a fixed temperature |
 | Lock and idle | hyprlock via `hypr/scripts/lock.sh`; hypridle locks after 5 min; `caffeine` stops hypridle |
 | Power menu | wlogout |
-| Launcher, Bluetooth, Wi-Fi, calculator | rofi |
+| Launcher, calculator | rofi |
+| Wi-Fi, Bluetooth, earbuds | `connect-panel` (see above) |
 | Hide a window | `mango/cli/scratchpad` (Super+minus) |
 | Repo upkeep | `dots` (see above) |
 | Editing configs | `rofi-configs.sh` (Super+Comma): apps grouped in sections (Desktop, Terminal, Music & video, Apps, Colours, My commands, Other) with Nerd Font icons from a small table at the top of the script; an app missing from the table lands in Other. Built each time from `home/` (skips wallpapers, svg icons; home/bin scripts are their own apps) plus each app's `themes/templates/` file and the palettes, marked "(colours)" because `theme` rewrites those files in `~`. Pick an app to see its files (one-file apps open at once; Esc or "back" returns). Opens the repo file itself (resolved path, so an editor that saves by replacing can't break a stow link): Enter ox in kitty, Alt+Enter Kate. Look: `list.rasi` (shared with the Super+K cheat sheet): title + "shown / all" count in the search bar, scrollbar, section headers as nonselectable rofi "active" rows with an accent underline, `meta` so typing a section name finds its rows. David asked for the sections/icons/scrollbar on 2026-12-20 (first version was one flat list and got lost in it) |
@@ -502,7 +544,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
 | `swayosd` | `~/.config/swayosd/` | Volume / brightness pop-up: `config.toml` (limits), `style.css` |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
-| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `secrets-backup`, `mpd-discord-art` |
+| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `connect-panel`, `secrets-backup`, `mpd-discord-art` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
 | `fastfetch`, `btop`, `ox`, `lazygit`, `tealdeer` | `~/.config/...`, `~/.oxrc` | Terminal tools (lazygit's colours: `theme.yml` from `themes/templates/`) |
@@ -521,7 +563,7 @@ Not stowed:
 - `install.sh`, `packages/pacman.txt`, `packages/aur.txt`.
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`,
-  `config-menu-test.sh`.
+  `config-menu-test.sh`, `connect-panel-test.sh`.
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
   throwaway home folder. `dots-test.sh` needs `stow` and skips without it.
   2026-12-19 additions: dots with file names holding spaces/accents, a
@@ -590,6 +632,15 @@ Not stowed:
   on a real screen yet. The Super+K keybind
   cheat sheet (tested against the real `keybinds.conf` with a fake rofi;
   check the columns line up and the window is wide enough).
+  The Wi-Fi and Bluetooth panel (2026-12-21; needs `sudo pacman -S
+  gtk4-layer-shell`): only drawn in the cloud under X11 with `--demo`
+  (look matched the v3 mock-up) and its helpers unit-tested; never run
+  against real NetworkManager / BlueZ / budslink. Check: it sits under the
+  bar (layer shell) and clicking elsewhere closes it (Mango and on-demand
+  keyboard focus); connecting to a new network, a wrong password, the ⋯
+  options, Wi-Fi/Bluetooth switches, pairing a phone (code check),
+  connecting the JBL, the earbuds card values and controls; the bar's new
+  Wi-Fi icon. Then delete rofi-wifi.sh / rofi-bluetooth.sh.
 - **Games for a friend:** the installer was tested only in a container
   (fake pacman, files from the repo); not yet run on a real friend's PC.
   The NVIDIA offload path is untested on real hardware.
