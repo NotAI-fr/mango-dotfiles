@@ -129,8 +129,8 @@ Space launcher, Q kitty, E Luciole, R Helium, C close, F fullscreen,
 Shift+F floating, arrows focus, Shift+arrows move, minus hide/restore
 (scratchpad), N SwayNC panel, L lock, Esc wlogout, S area screenshot (copied
 only), Shift+S area screenshot (copied and saved to `~/Pictures/Screenshots`), P record (press again to stop), V
-clipboard, B Wi-Fi and Bluetooth panel, X calculator (rofi-calc), T theme menu, W wallpaper
-picker, Shift+T bar menu, Comma config file menu, Shift+W the same panel, Shift+N night light, Shift+C
+clipboard, B Bluetooth and earbuds panel, X calculator (rofi-calc), T theme menu, W wallpaper
+picker, Shift+T bar menu, Comma config file menu, Shift+W Wi-Fi panel, Shift+N night light, Shift+C
 caffeine, Shift+R reload Mango, Waybar and SwayNC. Media: Super+Alt+Left /
 Right / Space and the media keys (work while locked, `bindl`). Volume,
 mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
@@ -236,13 +236,16 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   restart).
 - **On the bar:** workspaces, music, clock, weather (his town, every 15 min;
   fine in the public repo), volume, Bluetooth and Wi-Fi (the notch
-  leaves those two out; both open `connect-panel`), tray, the SwayNC bell
+  leaves those two out; Wi-Fi opens the Wi-Fi panel, Bluetooth the
+  Bluetooth + earbuds panel, both `connect-panel`), tray, the SwayNC bell
   and power. **Not on the bar:** temperature (taken off 2026-12-21, David;
   still defined in `modules.jsonc` for later, the one unused module kept),
   night light, caffeine, power profile, updates, a recording dot (removed
   2026-12-19, David). Otherwise only modules a bar uses are kept in
   `modules.jsonc`. The Wi-Fi module is Waybar's own `network` (kernel
-  events, signal refreshed every 30 s).
+  events, signal refreshed every 30 s); it turns accent-coloured while connected,
+  like Bluetooth, and has extra right padding because the fan glyphs
+  spill right.
 
 ### SwayNC: notifications and quick settings
 
@@ -254,7 +257,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   Bluetooth, Screenshot, Mic off, Ambient. Then volume and night-light
   warmth sliders, the media player (left = previous, middle = play/pause,
   right = next) and notifications. The Wi-Fi and Bluetooth tiles open
-  `connect-panel` (below). SwayNC asks each script "on or off?" when the panel
+  the matching `connect-panel` panel (below). SwayNC asks each script "on or off?" when the panel
   opens, so tiles never drift and nothing polls.
 - **VPN:** one tile opening a rofi server menu (last server on top,
   Disconnect while connected). Proton's WireGuard files, saved by
@@ -279,10 +282,15 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   for the earbuds card (letters L / R / Case, filled switch).
 - One Python + GTK4 script, `home/bin/.local/bin/connect-panel`, with
   gtk4-layer-shell (re-runs itself with it preloaded) so it sits top-right
-  under the bar with SwayNC's 12px margins. Opened by Super+B,
-  Super+Shift+W, the SwayNC Wi-Fi/Bluetooth tiles and the bar's Bluetooth
-  and Wi-Fi modules; the same command closes it, as do Esc and clicking
-  elsewhere. First open starts it (~1 s); it then stays in the background
+  under the bar with SwayNC's 12px margins. Two panels (split on David's
+  first live try, 2026-12-21): `connect-panel wifi` (Super+Shift+W, the
+  bar's Wi-Fi icon, SwayNC Wi-Fi tile) and `connect-panel bluetooth`
+  (Super+B, the bar's Bluetooth icon, SwayNC Bluetooth tile; earbuds card
+  under it). The same command closes it, the other one swaps; Esc closes
+  too. It does NOT close when the mouse or focus moves away (David found
+  that annoying). Each section is one solid card (surface_container 96%,
+  one accent edge; no outer frame, which looked like two borders). The
+  earbud level moves in steps of 5 (scroll and drag). First open starts it (~1 s); it then stays in the background
   hidden (a GTK single-instance app), so later opens are instant.
 - Talks over D-Bus only: NetworkManager through libnm, BlueZ directly
   (plus its own pairing "agent" for the "does this code match?" step),

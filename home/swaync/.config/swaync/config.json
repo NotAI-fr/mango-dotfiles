@@ -65,11 +65,11 @@
         },
         {
           "label": "󰖩  Wi-Fi",
-          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/connect-panel"
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/connect-panel wifi"
         },
         {
           "label": "󰂯  Bluetooth",
-          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/connect-panel"
+          "command": "swaync-client --close-panel >/dev/null; $HOME/.local/bin/connect-panel bluetooth"
         },
         {
           "label": "󰄀  Screenshot",

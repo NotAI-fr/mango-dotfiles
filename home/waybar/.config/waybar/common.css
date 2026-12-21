@@ -52,6 +52,12 @@ window#waybar label {
     color: @fg;
 }
 
+/* The Wi-Fi fan icons are drawn wider than their space and spill to the
+ * right, so give that side a little more room to keep the icon centred. */
+#network {
+    padding-right: 17px;
+}
+
 /* No line before the first module of each group, and no extra room at
  * the outer ends of a group. */
 .modules-left > widget:first-child > *,
@@ -148,6 +154,7 @@ window#waybar label {
 
 /* States worth noticing. */
 #bluetooth.connected,
+#network.wifi,
 #custom-notification.notification,
 #custom-notification.inhibited-notification {
     color: @primary;
