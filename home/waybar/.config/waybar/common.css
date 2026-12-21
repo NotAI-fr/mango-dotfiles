@@ -155,6 +155,7 @@ window#waybar label {
 /* States worth noticing. */
 #bluetooth.connected,
 #network.wifi,
+#network.ethernet,
 #custom-notification.notification,
 #custom-notification.inhibited-notification {
     color: @primary;
