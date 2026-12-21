@@ -366,7 +366,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Screenshots | `mango/cli/screenshot`: grim + slurp, a dragged area only |
 | Screen recording | `rofi-record.sh`: wf-recorder, full screen under the mouse (no region), asks only for sound. Intel VA-API (h264_vaapi) first, x264 ultrafast crf 16 as fallback. The Radeon can't encode |
 | Night light | `mango/cli/night-light`: wlsunset at a fixed temperature |
-| Lock and idle | hyprlock via `hypr/scripts/lock.sh`; hypridle locks after 5 min; `caffeine` stops hypridle |
+| Lock and idle | hyprlock via `hypr/scripts/lock.sh`; hypridle locks after 5 min; `caffeine` stops hypridle, which also locks before sleep, so wlogout's Suspend and Hibernate lock by themselves first (then wait 2 s for hyprlock; 2026-12-21) |
 | Power menu | wlogout |
 | Launcher, calculator | rofi |
 | Wi-Fi, Bluetooth, earbuds | `connect-panel` (see above) |
