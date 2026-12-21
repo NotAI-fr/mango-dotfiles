@@ -107,13 +107,21 @@ managed_dirs() {
 }
 
 # New files to adopt: "home/relative/path<TAB>package", one per line.
+# First, repo files an app replaced in ~ with a real file of its own (some
+# programs save by writing a new file over the link, which cuts it off from
+# the repo). Then files the repo doesn't have yet.
 new_files() {
-    local dir pkg path rel
+    local dir pkg path rel file
+    while IFS= read -r file; do
+        path=$HOME/${file#*/}
+        [[ -f $path && ! -L $path ]] && printf '%s\t%s\n' "${file#*/}" "${file%%/*}"
+    done < <(find "$packages" -mindepth 2 -type f -printf '%P\n')
     while IFS=$'\t' read -r dir pkg; do
         [[ -d $HOME/$dir ]] || continue
         for path in "$HOME/$dir"/* "$HOME/$dir"/.[!.]*; do
             [[ -f $path && ! -L $path ]] || continue
             rel=${path#"$HOME"/}
+            [[ -e $packages/$pkg/$rel ]] && continue   # listed above
             skip "$rel" && continue
             [[ -e $templates/$rel ]] && continue     # a colour file `theme` writes
             printf '%s\t%s\n' "$rel" "$pkg"
@@ -194,7 +202,7 @@ cmd_status() {
     show_changes || say "  nothing"
     if [[ -n $adopt ]]; then
         say ""
-        say "New files \`dots save\` will add to the repo:"
+        say "New here, or replaced by an app; \`dots save\` puts them in the repo:"
         cut -f1 <<<"$adopt" | sed 's/^/  ~\//'
     fi
     if [[ -n $gone ]]; then

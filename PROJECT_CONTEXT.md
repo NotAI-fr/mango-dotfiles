@@ -43,8 +43,9 @@ These are agreed. Don't reopen them without new evidence.
   - `dots save`: adopts new files in folders that already hold a repo file
     (never from `~`, `~/.config` or `~/.local/share` themselves, never theme
     colour files, app state, backups, secret-looking names, compiled
-    programs or launchers in `~/.local/share/applications`), removes dead
-    links into the repo, asks (default no) before deleting repo files whose
+    programs or launchers in `~/.local/share/applications`), takes back
+    repo files an app replaced with its own copy (choosing a default app does
+    that to `~/.config/mimeapps.list`), removes dead links into the repo, asks (default no) before deleting repo files whose
     link you deleted, commits and pushes. A package folder deleted whole
     in the repo just loses its links (it used to stop the save). Names
     with spaces or accents work everywhere (`dots undo` failed on them
