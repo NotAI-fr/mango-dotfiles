@@ -16,13 +16,14 @@ MIX_FILE="${XDG_RUNTIME_DIR:-/tmp}/rofi-record-mix"
 # ==========================================
 #  SMART TOGGLE: Stop recording if running
 # ==========================================
+remove_mix() {
+    [[ -f "$MIX_FILE" ]] || return 0
+    while read -r module; do pactl unload-module "$module"; done < "$MIX_FILE"
+    rm -f "$MIX_FILE"
+}
 if pgrep -x "wf-recorder" > /dev/null; then
     pkill -INT -x "wf-recorder"
-    if [[ -f "$MIX_FILE" ]]; then
-        sleep 1
-        while read -r module; do pactl unload-module "$module"; done < "$MIX_FILE"
-        rm -f "$MIX_FILE"
-    fi
+    if [[ -f "$MIX_FILE" ]]; then sleep 1; remove_mix; fi
     notify-send "Recorder" "󰕧 Recording saved to Videos/Recordings!"
     exit 0
 fi
@@ -101,4 +102,13 @@ fi
 if ! $STARTED; then
     rm -f "$FILE"
     record -c libx264 -p preset=ultrafast -p crf=16 -x yuv420p
+    sleep 1
+    kill -0 $! 2>/dev/null && STARTED=true
+fi
+# Neither worked: say so, or you would think it is recording.
+if ! $STARTED; then
+    rm -f "$FILE"
+    remove_mix
+    notify-send -u critical "Recorder" "Recording did not start: nothing is being recorded."
+    exit 1
 fi

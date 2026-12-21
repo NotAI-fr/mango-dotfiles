@@ -76,6 +76,7 @@ case $name in
     cliphist) [[ $1 == list ]] && printf '1\thello\n2\tworld\n'; [[ $1 == decode ]] && cat ;;
     wl-copy) cat >/dev/null ;;
     paccache) echo "==> finished dry run: 3 candidates (disk space saved: 12.00 MiB)" ;;
+    wf-recorder) /usr/bin/sleep 0.6 ;;   # keeps recording for a moment
     mountpoint) [[ ${FAKE_MOUNTED:-0} == 1 ]]; exit ;;
     nmcli)
         case "$*" in
@@ -154,7 +155,7 @@ if [[ -n $intel_node ]]; then
     mkdir -p "$work/vaapi"; : >"$work/vaapi/i965_drv_video.so"
     export VAAPI_DRIVER_DIR="$work/vaapi"
     ANSWERS=("󰍭  Muted (No Audio)")
-    run "$rofi_dir/rofi-record.sh"
+    FAIL="wf-recorder" run "$rofi_dir/rofi-record.sh"
     check "recorder: tries the Intel chip first" logged "wf-recorder -o HDMI-A-2 -c h264_vaapi -d $intel_node"
     check "recorder: falls back to x264 when the chip refuses" logged "-c libx264 -p preset=ultrafast"
     export VAAPI_DRIVER_DIR="$work/no-vaapi"
@@ -169,7 +170,12 @@ check "recorder: mix loops the mic" logged "module-loopback source=mic0 sink=rec
 check "recorder: mix loops PC sound" logged "module-loopback source=speakers0.monitor sink=rec_mix"
 check "recorder: mix records rec_mix" logged "wf-recorder -o HDMI-A-2 --audio=rec_mix.monitor"
 check "recorder: mix ids saved" test "$(wc -l <"$home/rofi-record-mix")" -eq 3
+check "recorder: a working recording is not called failed" not logged "did not start"
 mixhome=$home
+
+FAIL="wf-recorder" run "$rofi_dir/rofi-record.sh"
+check "recorder: says so when it can't start" logged "Recording did not start"
+check "recorder: a failed start removes the mix" test "$(grep -c 'pactl unload-module' "$log")" -eq 3
 
 # Stop: second press while wf-recorder runs. Reuse the home with the mix file.
 home=$mixhome log="$home/calls.log"; : >"$log"
