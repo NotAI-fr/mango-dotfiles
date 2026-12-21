@@ -108,6 +108,9 @@ while IFS= read -r line; do
     esac
 done <<<"$out"
 
+check "a click outside closes it (backdrop layer)" grep -q 'click.connect("pressed", lambda \*_: self.hide())' "$panel"
+check "mouse leaving does not close it" not grep -q 'notify::is-active' "$panel"
+
 # -- 2. what opens it ----------------------------------------------------------
 keys="$repo/home/mango/.config/mango/config.d/keybinds.conf"
 check "Super+B opens the Bluetooth panel" grep -qx 'bind=SUPER,b,spawn,$HOME/.local/bin/connect-panel bluetooth' "$keys"

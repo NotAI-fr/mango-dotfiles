@@ -287,8 +287,9 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   bar's Wi-Fi icon, SwayNC Wi-Fi tile) and `connect-panel bluetooth`
   (Super+B, the bar's Bluetooth icon, SwayNC Bluetooth tile; earbuds card
   under it). The same command closes it, the other one swaps; Esc closes
-  too. It does NOT close when the mouse or focus moves away (David found
-  that annoying). Each section is one solid card (surface_container 96%,
+  too, and so does a click anywhere outside it (an invisible full-screen
+  layer just under the panel catches that click; David, 2026-12-21). It does
+  NOT close when the mouse or focus only moves away (he found that annoying). Each section is one solid card (surface_container 96%,
   one accent edge; no outer frame, which looked like two borders). The
   earbud level moves in steps of 5 (scroll and drag).
 - Wired (David, 2026-12-21): a "Wired" card above Wi-Fi in the Wi-Fi panel,

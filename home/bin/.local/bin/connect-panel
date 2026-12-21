@@ -14,7 +14,7 @@ password box opens under it; "Connecting…", "Wrong password" or
 "Connected" then shows in that same spot. Click a device to connect it, or
 Pair for a new one. The ⋯ button on anything saved opens its options
 (details, Auto-connect, Forget, Disconnect, ...). It stays open until you
-press Esc or click its bar icon (or key) again.
+press Esc, click anywhere outside it, or use its bar icon (or key) again.
 
 Where it gets things from (all over D-Bus, the desktop's message bus):
   NetworkManager (libnm)  Wi-Fi networks, connecting, saved passwords
@@ -1395,6 +1395,7 @@ class Panel:
             LayerShell.set_margin(self.window, LayerShell.Edge.TOP, MARGIN)
             LayerShell.set_margin(self.window, LayerShell.Edge.RIGHT, MARGIN)
             LayerShell.set_keyboard_mode(self.window, LayerShell.KeyboardMode.ON_DEMAND)
+        self.backdrop = self.make_backdrop(app)
         self.page = "wifi"      # or "bluetooth": which panel is showing
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.on_key)
@@ -1438,6 +1439,30 @@ class Panel:
         self.build_bt(panel)
         self.build_buds(panel)
 
+    def make_backdrop(self, app):
+        """An invisible sheet over the whole screen, just under the panel: a
+        click anywhere outside the panel lands on it and closes the panel
+        (that click does nothing else, like phone and KDE menus). Moving the
+        mouse away does not close it."""
+        if LayerShell is None or not LayerShell.is_supported():
+            return None
+        sheet = Gtk.Window(application=app, title="Connections backdrop")
+        sheet.add_css_class("connect-backdrop")
+        sheet.set_decorated(False)
+        LayerShell.init_for_window(sheet)
+        LayerShell.set_namespace(sheet, "connect-panel-backdrop")
+        LayerShell.set_layer(sheet, LayerShell.Layer.OVERLAY)
+        for edge in (LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM,
+                     LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
+            LayerShell.set_anchor(sheet, edge, True)
+        LayerShell.set_exclusive_zone(sheet, -1)      # cover the bar too
+        LayerShell.set_keyboard_mode(sheet, LayerShell.KeyboardMode.NONE)
+        sheet.set_child(Gtk.Box())
+        click = Gtk.GestureClick(button=0)
+        click.connect("pressed", lambda *_: self.hide())
+        sheet.add_controller(click)
+        return sheet
+
     def max_height(self):
         try:
             monitor = Gdk.Display.get_default().get_monitors().get_item(0)
@@ -1466,10 +1491,14 @@ class Panel:
             if self.bt.headset_connected():
                 self.buds.hold()
         self.refresh()
+        if self.backdrop is not None:
+            self.backdrop.present()     # first, so the panel sits on top of it
         self.window.present()
 
     def hide(self):
         self.window.set_visible(False)
+        if self.backdrop is not None:
+            self.backdrop.set_visible(False)
         self.bt.search(False)
         self.buds.release()
         self.open.clear()
@@ -2117,7 +2146,7 @@ DEFAULT_COLOURS = """
 # The look. Same glass as SwayNC: see-through panel, firmer cards, accent edges.
 # Colour names are the theme's (from the SwayNC colours file).
 STYLE = """
-window.connect-panel { background: transparent; }
+window.connect-panel, window.connect-backdrop { background: transparent; }
 .connect-panel * { font-family: "FiraMono Nerd Font", monospace; font-size: 12px; }
 .panel { background: transparent; color: @on_surface; }
 /* Each card is its own glass sheet with one edge, as solid as SwayNC's. */
