@@ -15,8 +15,8 @@
 
   // Everything sits in the middle group, which style.css draws as the pill:
   // the essentials plus the weather (David, 2026-12-06). Bluetooth and
-  // temperature are left out to keep it small (they are on the minimal,
-  // floating and islands bars).
+  // Wi-Fi are left out to keep it small (they are on the minimal, floating
+  // and islands bars).
   "modules-left": [],
   "modules-center": [
     "mango/workspaces",

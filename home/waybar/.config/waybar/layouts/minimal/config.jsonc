@@ -27,8 +27,8 @@
   ],
   "modules-right": [
     "bluetooth",
+    "network",
     "wireplumber",
-    "temperature",
     "clock",
     "custom/notification",
     "custom/power"

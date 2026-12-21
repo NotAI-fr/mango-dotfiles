@@ -93,6 +93,7 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `secrets-backup DIR` | Packs logins and keys that never go in git (Syncthing, Last.fm, VPN) into one archive. | |
 | `vpn` | Proton VPN on and off, and a server menu (the VPN tile in SwayNC). | Free WireGuard files from [account.protonvpn.com](https://account.protonvpn.com) (Downloads > WireGuard), added once with `vpn add FILE`. |
 | `buds` | Earbuds ambient sound on and off (the Ambient tile in SwayNC). | Sony earbuds paired, and budslink (AUR, in `aur.txt`). |
+| `connect-panel` | The Wi-Fi and Bluetooth panel (`Super+B`, the bar's Wi-Fi and Bluetooth icons): networks and devices live, passwords typed in place, earbud controls. `--demo` shows made-up ones. | Earbud controls need budslink (AUR, in `aur.txt`). |
 | `mic-mute` | Turns every microphone off and on (the Mic off tile in SwayNC). | |
 | `osd` | What the volume, brightness and mic keys run: changes it and shows a small themed pop-up (SwayOSD). | |
 | `gpu PROGRAM` | Runs a program on the Radeon instead of the Intel chip. | A laptop with two graphics chips. |

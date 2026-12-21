@@ -28,8 +28,8 @@
   "modules-right": [
     "tray",
     "bluetooth",
+    "network",
     "wireplumber",
-    "temperature",
     "custom/notification",
     "custom/power"
   ]

@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Checks connect-panel (the Wi-Fi and Bluetooth panel) and the places that
+# open it. Run from anywhere:  bash tests/connect-panel-test.sh
+#
+# 1. The plain helpers inside the script (signal fan, Wi-Fi channels,
+#    security names, wrong-password detection, earbud card from budslink's
+#    data), run with Python but without GTK or any real service.
+# 2. Super+B, Super+Shift+W, the SwayNC Wi-Fi and Bluetooth tiles and the
+#    bar's Bluetooth and Wi-Fi modules all open it, and the bars no longer
+#    show the temperature (still defined in modules.jsonc).
+# Passing here does NOT prove the panel works on the live desktop: that
+# needs NetworkManager, BlueZ, budslink and gtk4-layer-shell for real.
+
+set -uo pipefail
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+panel="$repo/home/bin/.local/bin/connect-panel"
+waybar="$repo/home/waybar/.config/waybar"
+
+passes=0
+failures=0
+check() {
+    local message=$1
+    shift
+    if "$@"; then passes=$((passes + 1)); else failures=$((failures + 1)); echo "FAIL: $message"; fi
+}
+not() { ! "$@"; }
+
+check "script is executable" test -x "$panel"
+check "script compiles" python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$panel"
+
+# -- 1. helpers ------------------------------------------------------------
+out=$(python3 - "$panel" <<'EOF' 2>&1
+import importlib.machinery, importlib.util, json, sys
+loader = importlib.machinery.SourceFileLoader("panel", sys.argv[1])
+spec = importlib.util.spec_from_loader("panel", loader)
+p = importlib.util.module_from_spec(spec)
+loader.exec_module(p)          # main() only runs when started as a program
+
+def ok(name, cond):
+    print(("ok " if cond else "FAIL ") + name)
+
+ok("fan: strong = 4 parts", p.signal_level(90) == 4)
+ok("fan: weak = 1 part", p.signal_level(10) == 1)
+ok("fan: middle", p.signal_level(50) == 3 and p.signal_level(30) == 2)
+ok("channel 2.4 GHz", p.channel(2437) == ("2.4 GHz", 6))
+ok("channel 5 GHz", p.channel(5220) == ("5 GHz", 44))
+ok("channel 6 GHz", p.channel(5975) == ("6 GHz", 5))
+ok("channel unknown", p.channel(900) == ("", 0))
+ok("security open", p.security_name(False, 0, 0) == "")
+ok("security WPA2", p.security_name(True, 0, 0x100) == "WPA2")
+ok("security WPA3", p.security_name(True, 0, 0x400) == "WPA3")
+ok("security WPA2/3 mixed shows WPA3", p.security_name(True, 0, 0x500) == "WPA3")
+ok("security enterprise", p.security_name(True, 0x200, 0x200) == "Enterprise")
+ok("security WEP", p.security_name(True, 0, 0) == "WEP")
+aps = [{"ssid": "Home", "strength": 40}, {"ssid": "Home", "strength": 80},
+       {"ssid": "", "strength": 99}, {"ssid": "cafe", "strength": 60}]
+best = p.strongest_per_name(aps)
+ok("one entry per name, strongest first, nameless dropped",
+   [(a["ssid"], a["strength"]) for a in best] == [("Home", 80), ("cafe", 60)])
+ok("wrong password from no secrets", p.failure_text(7, True) == "Wrong password")
+ok("wrong password from handshake", p.failure_text(8, True) == "Wrong password")
+ok("open network never 'wrong password'", p.failure_text(7, False) != "Wrong password")
+ok("not found", p.failure_text(53, True) == "Network not found")
+ok("bluez: out of reach", p.bluez_error_text("org.bluez.Error.Failed", "br-connection-page-timeout").startswith("Not reachable"))
+ok("bluez: pairing failed", p.bluez_error_text("org.bluez.Error.AuthenticationFailed", "") == "Pairing failed")
+ok("bluez: already connected is no error", p.bluez_error_text("org.bluez.Error.AlreadyConnected", "") == "")
+ok("icon headphones", p.device_icon("audio-headset") == p.ICON["headphones"])
+ok("icon mouse", p.device_icon("input-mouse") == p.ICON["mouse"])
+ok("icon unknown", p.device_icon(None) == p.ICON["device"])
+ok("kind phone", p.device_kind("phone") == "Phone")
+ok("budslink path to BlueZ path",
+   p.budslink_bluez_path("/io/github/maniacx/BudsLink/Devices/hci0/dev_AA_BB") == "/org/bluez/hci0/dev_AA_BB")
+
+config = {"battery1Icon": "bbm-earbuds-left", "battery2Icon": "bbm-earbuds-right",
+          "battery3Icon": "bbm-case", "toggle1Button1Name": "Off", "toggle1Button2Name": "Ambient",
+          "optionsBox1": ["slider", "check-button"], "box1SliderTitle": "Ambient Level",
+          "box1CheckButton": ["Focus on Voice"]}
+state = {"battery1Level": 80, "battery2Level": 75, "battery3Level": 50,
+         "battery1Status": "discharging", "battery2Status": "discharging",
+         "battery3Status": "not-reported", "toggle1State": 2, "toggle1Visible": True,
+         "optionsBoxVisible": 1, "box1SliderValue": 70, "box1CheckButton1State": 1}
+card = p.parse_buds(json.dumps(config), json.dumps(state))
+ok("buds: L and R shown, unreported case hidden",
+   [(b["short"], b["level"]) for b in card["batteries"]] == [("L", 80), ("R", 75)])
+ok("buds: modes from budslink", card["modes"] == ["Off", "Ambient"] and card["mode"] == 2)
+ok("buds: level slider", card["slider"] == {"key": "box1SliderValue", "title": "Ambient Level", "value": 70})
+ok("buds: Focus on Voice", card["checks"] == [{"key": "box1CheckButton1State", "title": "Focus on Voice", "on": True}])
+state.update(battery3Status="charging", optionsBoxVisible=0)
+card = p.parse_buds(json.dumps(config), json.dumps(state))
+ok("buds: case shown while it reports", [b["short"] for b in card["batteries"]] == ["L", "R", "Case"])
+ok("buds: no slider while ambient is off", card["slider"] is None and card["checks"] == [])
+ok("buds: broken data is ignored", p.parse_buds("{", "{}") is None)
+EOF
+)
+while IFS= read -r line; do
+    case $line in
+        "ok "*) passes=$((passes + 1)) ;;
+        *) failures=$((failures + 1)); echo "FAIL: ${line#FAIL }" ;;
+    esac
+done <<<"$out"
+
+# -- 2. what opens it ----------------------------------------------------------
+keys="$repo/home/mango/.config/mango/config.d/keybinds.conf"
+check "Super+B opens it" grep -qx 'bind=SUPER,b,spawn,$HOME/.local/bin/connect-panel' "$keys"
+check "Super+Shift+W opens it" grep -qx 'bind=SUPER+SHIFT,w,spawn,$HOME/.local/bin/connect-panel' "$keys"
+check "cheat sheet names it" grep -qF '*/connect-panel) echo "Menus|Wi-Fi and Bluetooth panel"' \
+    "$repo/home/rofi/.config/rofi/rofi-keys.sh"
+check "SwayNC Wi-Fi and Bluetooth tiles open it" test "$(grep -c 'close-panel >/dev/null; $HOME/.local/bin/connect-panel' \
+    "$repo/home/swaync/.config/swaync/config.json")" = 2
+check "SwayNC config is still valid JSON" python3 -c "import json,sys; json.load(open(sys.argv[1]))" \
+    "$repo/home/swaync/.config/swaync/config.json"
+check "bar Bluetooth click opens it" python3 - "$waybar/modules.jsonc" <<'EOF'
+import json, re, sys
+text = re.sub(r"^\s*//.*$", "", open(sys.argv[1]).read(), flags=re.M)
+m = json.loads(text)
+assert m["bluetooth"]["on-click"].endswith("/connect-panel")
+assert m["network"]["on-click"].endswith("/connect-panel")
+assert "temperature" in m          # kept for later
+EOF
+for layout in minimal floating islands; do
+    conf="$waybar/layouts/$layout/config.jsonc"
+    check "$layout bar: Wi-Fi right after Bluetooth" \
+        grep -Pzq '"bluetooth",\n\s*"network",' "$conf"
+    check "$layout bar: no temperature" not grep -q '"temperature"' "$conf"
+done
+check "notch bar: no temperature" not grep -q '"temperature"' "$waybar/layouts/notch/config.jsonc"
+check "Wi-Fi module styled like the others" grep -qx '#network,' "$waybar/common.css"
+check "gtk4-layer-shell in the package list" grep -q '^gtk4-layer-shell ' "$repo/packages/pacman.txt"
+
+echo "connect-panel: $passes passed, $failures failed"
+((failures == 0))
