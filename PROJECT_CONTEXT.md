@@ -290,7 +290,11 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   too. It does NOT close when the mouse or focus moves away (David found
   that annoying). Each section is one solid card (surface_container 96%,
   one accent edge; no outer frame, which looked like two borders). The
-  earbud level moves in steps of 5 (scroll and drag). First open starts it (~1 s); it then stays in the background
+  earbud level moves in steps of 5 (scroll and drag).
+- Wired (David, 2026-12-21): a "Wired" card above Wi-Fi in the Wi-Fi panel,
+  only while a cable is plugged in or it's connected; click connects, ⋯
+  shows port / IP / speed and Connect/Disconnect. The bar's network module
+  has no interface filter, so it shows 󰈀 (accent) when wired is in use. First open starts it (~1 s); it then stays in the background
   hidden (a GTK single-instance app), so later opens are instant.
 - Talks over D-Bus only: NetworkManager through libnm, BlueZ directly
   (plus its own pairing "agent" for the "does this code match?" step),

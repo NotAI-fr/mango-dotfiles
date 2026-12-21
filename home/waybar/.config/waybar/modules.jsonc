@@ -39,11 +39,11 @@
     "tooltip-format-no-controller": "",
     "on-click": "$HOME/.local/bin/connect-panel bluetooth"
   },
-  // Wi-Fi: a fan that fills with the signal, crossed out when off. Waybar
+  // Wi-Fi or wired, whichever is in use (wired when both are): a fan that
+  // fills with the signal, 󰈀 for a cable, crossed out when off. Waybar
   // hears about changes from the kernel straight away; the interval only
   // refreshes the signal strength. Click: the Wi-Fi panel.
   "network": {
-    "interface": "wl*",
     "interval": 30,
     "format-wifi": "{icon}",
     "format-icons": ["󰤟", "󰤢", "󰤥", "󰤨"],
@@ -52,7 +52,7 @@
     "format-disconnected": "󰤮",
     "format-disabled": "󰤭",
     "tooltip-format-wifi": "{essid} ({signalStrength}%)",
-    "tooltip-format-ethernet": "{ifname}",
+    "tooltip-format-ethernet": "Wired ({ipaddr})",
     "tooltip-format-disconnected": "Not connected",
     "tooltip-format-disabled": "Wi-Fi off",
     "on-click": "$HOME/.local/bin/connect-panel wifi"

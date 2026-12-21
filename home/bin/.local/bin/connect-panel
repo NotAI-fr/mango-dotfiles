@@ -55,7 +55,7 @@ ICON = {
     "plus": "\U000F0415", "check": "\U000F012C", "warn": "\U000F0026",
     "headphones": "\U000F02CB", "mouse": "\U000F037D", "keyboard": "\U000F030C",
     "speaker": "\U000F04C3", "phone": "\U000F03F2", "computer": "\U000F0322",
-    "gamepad": "\U000F0EB5", "watch": "\U000F0598", "device": "\U000F00AF",
+    "wired": "\U000F0200", "gamepad": "\U000F0EB5", "watch": "\U000F0598", "device": "\U000F00AF",
 }
 FAN = ["\U000F0928", "\U000F091F", "\U000F0922", "\U000F0925", "\U000F0928"]
 
@@ -185,6 +185,21 @@ def budslink_bluez_path(budslink_path):
     """/io/github/maniacx/BudsLink/Devices/hci0/dev_X -> /org/bluez/hci0/dev_X"""
     parts = budslink_path.rstrip("/").split("/")
     return "/org/bluez/" + "/".join(parts[-2:])
+
+
+def wired_status(state, carrier):
+    """What a wired (Ethernet) port shows, from NetworkManager's device state
+    (100 = connected, 40-90 = on the way, 120 = failed) and whether a cable
+    with something live on the other end is plugged in."""
+    if state == 100:
+        return "Connected"
+    if 40 <= state < 100:
+        return "Connecting…"
+    if not carrier:
+        return "Cable unplugged"
+    if state == 120:
+        return "Couldn't connect"
+    return "Not connected"
 
 
 def snap5(value):
@@ -606,6 +621,84 @@ class Wifi:
     def clear_status(self, ssid):
         if self.status.get(ssid) != "connecting":
             self.status.pop(ssid, None)
+
+
+# ---------------------------------------------------------------------------
+# Wired (Ethernet): NetworkManager through libnm, shown above Wi-Fi only while
+# a cable is plugged in or it is connected
+# ---------------------------------------------------------------------------
+
+class Wired:
+    def __init__(self, changed, client):
+        self.changed = changed
+        self.client = client
+        self.watched = set()
+        if client is None:
+            return
+        client.connect("device-added", lambda *_: self.watch())
+        client.connect("device-removed", lambda *_: self.changed())
+        self.watch()
+
+    def devices(self):
+        if self.client is None:
+            return []
+        return [d for d in self.client.get_devices() if isinstance(d, NM.DeviceEthernet)]
+
+    def watch(self):
+        for d in self.devices():
+            if d.get_iface() not in self.watched:
+                self.watched.add(d.get_iface())
+                d.connect("state-changed", lambda *_: self.changed())
+                d.connect("notify::carrier", lambda *_: self.changed())
+        self.changed()
+
+    def device(self, key):
+        return next((d for d in self.devices() if d.get_iface() == key), None)
+
+    def items(self):
+        out = []
+        for d in self.devices():
+            state, carrier = int(d.get_state()), bool(d.get_carrier())
+            if not carrier and state != 100:
+                continue            # no cable: nothing to show
+            active = d.get_active_connection()
+            out.append({"key": d.get_iface(),
+                        "name": active.get_id() if active else "Ethernet",
+                        "connected": state == 100,
+                        "busy": 40 <= state < 100,
+                        "status": wired_status(state, carrier)})
+        return out
+
+    def details(self, key):
+        d = self.device(key)
+        if d is None:
+            return []
+        rows = [("Port", d.get_iface())]
+        ip = d.get_ip4_config()
+        if ip is not None and ip.get_addresses():
+            rows.append(("IP address", ip.get_addresses()[0].get_address()))
+        if d.get_speed():
+            rows.append(("Speed", f"{d.get_speed()} Mb/s"))
+        return rows
+
+    def connect_to(self, key):
+        d = self.device(key)
+        if d is not None:
+            # No connection named: NetworkManager picks the saved wired one
+            # (it makes "Wired connection 1" by itself the first time).
+            self.client.activate_connection_async(None, d, None, None, self.done, None)
+
+    def done(self, client, result, _data):
+        try:
+            client.activate_connection_finish(result)
+        except Exception:
+            pass                    # the state change shows "Couldn't connect"
+        self.changed()
+
+    def disconnect(self, key):
+        d = self.device(key)
+        if d is not None:
+            d.disconnect_async(None, None, None)
 
 
 # ---------------------------------------------------------------------------
@@ -1058,6 +1151,28 @@ class DemoWifi:
             self.status.pop(ssid, None)
 
 
+class DemoWired:
+    def __init__(self, changed):
+        self.changed = changed
+        self.on = True
+
+    def items(self):
+        return [{"key": "enp3s0", "name": "Wired connection 1", "connected": self.on,
+                 "busy": False, "status": "Connected" if self.on else "Not connected"}]
+
+    def details(self, key):
+        return [("Port", key)] + ([("IP address", "192.168.0.23"), ("Speed", "1000 Mb/s")]
+                                  if self.on else [])
+
+    def connect_to(self, key):
+        self.on = True
+        self.changed()
+
+    def disconnect(self, key):
+        self.on = False
+        self.changed()
+
+
 class DemoBluetooth:
     available, powered, searching = True, True, True
 
@@ -1294,6 +1409,10 @@ class Panel:
         Backends = (DemoWifi, DemoBluetooth, DemoBuds) if demo else (Wifi, Bluetooth, Buds)
         changed = self.refresh_soon
         self.wifi = Backends[0](changed) if demo or NM else None
+        if demo:
+            self.wired = DemoWired(changed)
+        else:
+            self.wired = Wired(changed, self.wifi.client if self.wifi else None)
         self.bt = Backends[1](changed)
         self.buds = Backends[2](changed)
 
@@ -1314,6 +1433,7 @@ class Panel:
         scroller.set_child(panel)
         self.window.set_child(scroller)
 
+        self.build_wired(panel)
         self.build_wifi(panel)
         self.build_bt(panel)
         self.build_buds(panel)
@@ -1383,6 +1503,7 @@ class Panel:
         return False
 
     def refresh(self):
+        self.refresh_wired()
         self.refresh_wifi()
         self.refresh_bt()
         self.refresh_buds()
@@ -1394,7 +1515,7 @@ class Panel:
             self.open[section] = (key, kind)
         self.refresh()
 
-    # -- Wi-Fi ----------------------------------------------------------------
+    # -- Section cards --------------------------------------------------------
 
     def section_head(self, parent, icon, title):
         card = vbox(css=("card",))
@@ -1410,6 +1531,59 @@ class Panel:
         card.append(head)
         parent.append(card)
         return card, spinner, status, switch
+
+    # -- Wired ----------------------------------------------------------------
+
+    def build_wired(self, parent):
+        self.wired_card, _spin, _status, switch = self.section_head(parent, ICON["wired"], "Wired")
+        switch.set_visible(False)
+        box = vbox(4, ("list",))
+        self.wired_card.append(box)
+        make = lambda key: Tile(lambda: self.click_wired(key),
+                                lambda: self.toggle_open("wired", key, "options"))
+        self.wired_list = ListOf(box, make)
+
+    def click_wired(self, key):
+        item = next((i for i in self.wired.items() if i["key"] == key), None)
+        if item is None or item["busy"]:
+            return
+        if item["connected"]:
+            self.toggle_open("wired", key, "options")
+        else:
+            self.wired.connect_to(key)
+
+    def refresh_wired(self):
+        items = self.wired.items() if self.page == "wifi" else []
+        self.wired_card.set_visible(bool(items))
+        self.wired_list.update(items, self.fill_wired)
+
+    def fill_wired(self, tile, item):
+        key = item["key"]
+        kind = self.open.get("wired", (None, None))
+        kind = kind[1] if kind[0] == key else None
+        bad = item["status"] == "Couldn't connect"
+        tile.update(ICON["wired"], item["name"], item["status"], sub_bad=bad,
+                    busy=item["busy"], more=True, active=item["connected"], open_=bool(kind))
+        if kind != "options":
+            tile.show_body(None, None)
+            return
+        def build(box, parts):
+            parts["grid"] = Gtk.Grid(column_spacing=12, row_spacing=5)
+            parts["grid"].add_css_class("kv")
+            box.append(parts["grid"])
+            parts["conn"] = button("", lambda: (self.wired.disconnect(key) if parts["connected"]
+                                                else self.wired.connect_to(key)))
+            box.append(parts["conn"])
+        tile.show_body("options", build)
+        parts = tile.body_parts
+        clear(parts["grid"])
+        for row, (k, v) in enumerate(self.wired.details(key)):
+            parts["grid"].attach(label(k, ("k",)), 0, row, 1, 1)
+            parts["grid"].attach(label(v, ("v",)), 1, row, 1, 1)
+        parts["connected"] = item["connected"]
+        parts["conn"].set_label("Disconnect" if item["connected"] else "Connect")
+
+    # -- Wi-Fi ----------------------------------------------------------------
 
     def build_wifi(self, parent):
         (self.wifi_card, self.wifi_spin, self.wifi_status,
