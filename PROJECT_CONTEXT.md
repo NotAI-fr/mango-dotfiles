@@ -296,7 +296,12 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   first sends the page over `$XDG_RUNTIME_DIR/connect-panel.sock` without
   loading GTK (~45 ms vs ~130 ms in the cloud; more on his laptop). The
   running copy restarts itself when the script file changed (after
-  `dots pull`), so no `pkill` is needed from now on. CSS transitions off. Each section is one solid card (surface_container 96%,
+  `dots pull`), so no `pkill` is needed from now on. CSS transitions off.
+- Earbuds card steadiness (2026-12-21, David: a cased earbud showed 0%,
+  card vanished and came back): every battery keeps its tile ("–" when
+  not reporting or reading 0); earbuds stay known when budslink briefly
+  drops them; the card stays through Bluetooth blips of up to 8 s
+  (BUDS_GRACE). Each section is one solid card (surface_container 96%,
   one accent edge; no outer frame, which looked like two borders). The
   earbud level moves in steps of 5 (scroll and drag).
 - Wired (David, 2026-12-21): a "Wired" card above Wi-Fi in the Wi-Fi panel,
