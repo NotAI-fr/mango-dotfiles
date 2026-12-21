@@ -435,6 +435,27 @@ sed -i 's/tryme/other/' "$work/pac/pacman"
 echo n | pdots save >/dev/null 2>&1
 check "answering no left my-pc.txt changed (dots pull would refuse)" test -z "$(git -C "$repo" status --porcelain)"
 
+# An app replaces the link of a file that sits right in ~/.config (choosing a
+# default app does this to mimeapps.list) or of a launcher with its own file.
+mkdir -p "$repo/home/xdg/.config"
+echo "image/png=qimgv.desktop" >"$repo/home/xdg/.config/mimeapps.list"
+rm -f "$home/.config/mimeapps.list"
+stow --no-folding -d "$repo/home" -t "$home" xdg
+echo y | dots save >/dev/null 2>&1
+check "linked mimeapps.list listed as replaced" not grep -q mimeapps <(dots status)
+rm "$home/.config/mimeapps.list"
+echo "image/png=other.desktop" >"$home/.config/mimeapps.list"
+rm "$home/.local/share/applications/proton-pass.desktop"
+echo "[Desktop Entry] mine" >"$home/.local/share/applications/proton-pass.desktop"
+check "status misses a replaced ~/.config file" test "$(dots status | grep -c mimeapps)" -eq 1
+check "status misses a replaced launcher" grep -q proton-pass <(dots status)
+check "pull does not stop for a replaced file" grep -q "Nothing was changed" <(dots pull)
+echo y | dots save >/dev/null 2>&1
+check "save did not link the replaced file again" test -L "$home/.config/mimeapps.list"
+check "save lost the app's version" grep -q other.desktop "$repo/home/xdg/.config/mimeapps.list"
+check "save left something unsaved" test -z "$(git -C "$repo" status --porcelain)"
+check "a file the repo never had is adopted" not grep -q webapp <(git -C "$repo" ls-files)
+
 if command -v shellcheck >/dev/null; then
     check "shellcheck found problems" shellcheck "$real_repo/home/bin/.local/bin/dots"
 else
