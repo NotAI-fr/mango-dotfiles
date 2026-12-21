@@ -37,6 +37,7 @@ Missing pieces just hide their section.
 
 import json
 import os
+import socket
 import sys
 
 APP_ID = "dev.mango.ConnectPanel"
@@ -1394,7 +1395,9 @@ class Panel:
             LayerShell.set_anchor(self.window, LayerShell.Edge.RIGHT, True)
             LayerShell.set_margin(self.window, LayerShell.Edge.TOP, MARGIN)
             LayerShell.set_margin(self.window, LayerShell.Edge.RIGHT, MARGIN)
-            LayerShell.set_keyboard_mode(self.window, LayerShell.KeyboardMode.ON_DEMAND)
+            # Take the keyboard while open (like rofi), so Esc and typing a
+            # password always work. ON_DEMAND left Mango never focusing it.
+            LayerShell.set_keyboard_mode(self.window, LayerShell.KeyboardMode.EXCLUSIVE)
         self.backdrop = self.make_backdrop(app)
         self.page = "wifi"      # or "bluetooth": which panel is showing
         keys = Gtk.EventControllerKey()
@@ -2147,7 +2150,8 @@ DEFAULT_COLOURS = """
 # Colour names are the theme's (from the SwayNC colours file).
 STYLE = """
 window.connect-panel, window.connect-backdrop { background: transparent; }
-.connect-panel * { font-family: "FiraMono Nerd Font", monospace; font-size: 12px; }
+.connect-panel * { font-family: "FiraMono Nerd Font", monospace; font-size: 12px;
+  transition: none; }   /* no fades: everything changes at once, feels snappier */
 .panel { background: transparent; color: @on_surface; }
 /* Each card is its own glass sheet with one edge, as solid as SwayNC's. */
 .card { padding: 10px; border-radius: 10px;
@@ -2238,8 +2242,72 @@ scale slider { min-width: 14px; min-height: 14px; margin: -5px; border-radius: 9
 """
 
 
+def socket_path(demo):
+    run = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    return os.path.join(run, "connect-panel-demo.sock" if demo else "connect-panel.sock")
+
+
+def send_to_running(page, demo):
+    """The fast path: if the panel is already running in the background,
+    hand it the page over a tiny local socket and stop. This skips loading
+    GTK (most of a second on this laptop) on every open after the first."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.5)
+            s.connect(socket_path(demo))
+            s.sendall(page.encode())
+        return True
+    except OSError:
+        return False                 # not running (or a leftover socket)
+
+
+def listen(panel, demo):
+    """The running panel's side of send_to_running(). If this script was
+    updated since it started (dots pull), it restarts itself first, so new
+    versions apply without killing it by hand."""
+    path = socket_path(demo)
+    script = os.path.realpath(sys.argv[0])
+    started = os.path.getmtime(script)
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    server.bind(path)
+    server.listen(4)
+    server.setblocking(False)
+
+    def incoming(*_):
+        try:
+            conn, _addr = server.accept()
+        except OSError:
+            return True
+        with conn:
+            conn.settimeout(0.5)
+            try:
+                page = page_from_args(conn.recv(64).decode(errors="ignore").split())
+            except OSError:
+                return True
+        try:
+            updated = os.path.getmtime(script) != started
+        except OSError:
+            updated = False
+        if updated:
+            server.close()
+            os.unlink(path)
+            args = [sys.executable, script, page] + (["--demo"] if demo else [])
+            os.execv(sys.executable, args)
+        panel.toggle(page)
+        return True
+
+    GLib.unix_fd_add_full(GLib.PRIORITY_DEFAULT, server.fileno(), GLib.IOCondition.IN, incoming)
+    return server
+
+
 def main():
     demo = "--demo" in sys.argv
+    if send_to_running(page_from_args(sys.argv[1:]), demo):
+        return 0
     if not demo:
         preload_layer_shell()
     import_gtk()
@@ -2255,6 +2323,7 @@ def main():
         if "panel" not in state:
             app.hold()          # stay running while hidden: next open is instant
             state["panel"] = Panel(app, demo)
+            state["server"] = listen(state["panel"], demo)
             state["panel"].show(page)
         else:
             state["panel"].toggle(page)
