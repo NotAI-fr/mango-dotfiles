@@ -12,13 +12,13 @@
 }
 {
     "label" : "suspend",
-    "action" : "systemctl suspend",
+    "action" : "sh -c '$HOME/.config/hypr/scripts/lock.sh & sleep 2; systemctl suspend'",
     "text" : "Suspend",
     "keybind" : "u"
 }
 {
     "label" : "hibernate",
-    "action" : "systemctl hibernate",
+    "action" : "sh -c '$HOME/.config/hypr/scripts/lock.sh & sleep 2; systemctl hibernate'",
     "text" : "Hibernate",
     "keybind" : "h"
 }

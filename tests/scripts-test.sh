@@ -731,6 +731,23 @@ if command -v jq >/dev/null; then
 else
     echo "skip: jq not installed"
 fi
+# Suspend and Hibernate lock first themselves: with caffeine on, hypridle (which
+# normally locks before sleep) is not running. Runs the real button commands.
+sleep_home=$(mktemp -d)
+mkdir -p "$sleep_home/bin" "$sleep_home/.config/hypr/scripts"
+# shellcheck disable=SC2016  # $HOME and $1 are for the fake programs
+{
+    printf '#!/bin/sh\necho lock >>"$HOME/order"\n' >"$sleep_home/.config/hypr/scripts/lock.sh"
+    printf '#!/bin/sh\necho "$1" >>"$HOME/order"\n' >"$sleep_home/bin/systemctl"
+}
+chmod +x "$sleep_home/.config/hypr/scripts/lock.sh" "$sleep_home/bin/systemctl"
+for what in suspend hibernate; do
+    rm -f "$sleep_home/order"
+    action=$(sed -n 's/.*"action" : "\(.*systemctl '"$what"'.*\)",$/\1/p' "$repo/home/wlogout/.config/wlogout/layout")
+    HOME="$sleep_home" PATH="$sleep_home/bin:$PATH" sh -c "$action"
+    check "wlogout $what locks first" test "$(tr '\n' ' ' <"$sleep_home/order")" = "lock $what "
+done
+rm -rf "$sleep_home"
 check "wlogout logout uses Mango's quit" grep -q '"mmsg dispatch quit"' "$repo/home/wlogout/.config/wlogout/layout"
 launch="$repo/home/mango/.config/mango/config.d/launch.conf"
 check "Mango starts the clipboard watcher" grep -qx 'exec_once=wl-paste --watch cliphist store' "$launch"
