@@ -412,6 +412,29 @@ check "pull broke kitty's other links" test -L "$home/.config/kitty/kitty.conf"
 rm "$home/.config/kitty/session.log"
 stow --no-folding -d "$repo/home" -t "$home" --restow kitty
 
+# 12. Save records the installed apps in packages/my-pc.txt; the installer's
+# own lists stay as they are. pacman is a fake here.
+echo y | dots save >/dev/null 2>&1
+mkdir -p "$work/pac"
+cat >"$work/pac/pacman" <<'EOF'
+#!/bin/sh
+[ "$PACFAIL" = 1 ] && exit 1
+case "$1" in -Qqen) printf 'kitty\ntryme\n' ;; -Qqem) echo ox-bin ;; esac
+EOF
+chmod +x "$work/pac/pacman"
+pdots() { PATH="$work/pac:$PATH" dots "$@"; }
+mine="$repo/packages/my-pc.txt"
+installer=$(cat "$repo/packages/pacman.txt")
+echo y | pdots save >/dev/null 2>&1
+check "save did not record the installed apps" test "$(grep -v '^#' "$mine" | xargs)" = "kitty tryme ox-bin"
+check "my-pc.txt was not committed" git -C "$repo" ls-files --error-unmatch packages/my-pc.txt >/dev/null
+check "save changed the installer's list" test "$(cat "$repo/packages/pacman.txt")" = "$installer"
+check "same apps: save found something to do" eval 'pdots save </dev/null | grep -q "Nothing to save"'
+check "pacman failing emptied the list" eval 'PACFAIL=1 pdots save </dev/null | grep -q "Nothing to save"'
+sed -i 's/tryme/other/' "$work/pac/pacman"
+echo n | pdots save >/dev/null 2>&1
+check "answering no left my-pc.txt changed (dots pull would refuse)" test -z "$(git -C "$repo" status --porcelain)"
+
 if command -v shellcheck >/dev/null; then
     check "shellcheck found problems" shellcheck "$real_repo/home/bin/.local/bin/dots"
 else

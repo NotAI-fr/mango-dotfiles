@@ -54,7 +54,7 @@ They all share `modules.jsonc`. A bar's own folder only sets where modules go an
 ```
 home/       one folder per app, symlinked into ~ with GNU Stow
 themes/     palettes, one colour template per app, matugen config
-packages/   pacman.txt and aur.txt
+packages/   pacman.txt and aur.txt (what install.sh installs), my-pc.txt (what is on my PC)
 tests/      bash tests for the scripts
 install.sh
 ```
@@ -72,7 +72,9 @@ dots undo     put files back to the last save
 dots pull     get changes from GitHub, relink, reload
 ```
 
-It doesn't track installed packages (those go in `packages/` by hand), and a new app needs its own folder in `home/` first.
+`dots save` also writes every app I have installed to `packages/my-pc.txt`. That is only a record. `install.sh` reads `pacman.txt` and `aur.txt`, which are edited by hand, so trying an app never adds it to the installer.
+
+A new app needs its own folder in `home/` first.
 
 The reasoning behind most of this is in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
@@ -108,8 +110,8 @@ Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-
 
 | | |
 | --- | --- |
-| `s NAME` | install a package and add it to the package lists |
-| `r NAME` | remove a package, what came with it, and its line in the lists |
+| `s NAME` | install a package |
+| `r NAME` | remove a package and what came with it |
 | `sf` | search every package (repos and AUR) and install the picked ones; Ctrl-R shows one repo at a time |
 | `rf` | search what I installed and remove the picked ones; Ctrl-R as in `sf` |
 | `syu` | update everything |

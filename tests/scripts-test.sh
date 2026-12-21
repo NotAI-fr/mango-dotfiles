@@ -232,25 +232,20 @@ check "music: stopping it stops its playerctl" not pkill -0 -f "follow-$work"
 check "gpu: sets DRI_PRIME=1" test "$("$repo/home/bin/.local/bin/gpu" sh -c 'echo $DRI_PRIME')" = 1
 check "gpu: no program is an error" not "$repo/home/bin/.local/bin/gpu"
 
-# fish's r: paru -Rns, then the names leave the package lists (exact names
-# only); a failed removal leaves the lists alone.
+# fish's s and r: plain paru; the installer's lists are never edited.
 if command -v fish >/dev/null; then
     rhome="$work/r-home"; mkdir -p "$rhome/mango-dotfiles/packages" "$work/rbin"
     printf '# c\nfoo\nfoobar   # keep\n' >"$rhome/mango-dotfiles/packages/pacman.txt"
     printf 'baz\n' >"$rhome/mango-dotfiles/packages/aur.txt"
-    printf '#!/bin/sh\necho "paru $*" >>"%s"\n[ "${RFAIL:-}" = 1 ] && exit 1\nexit 0\n' "$work/r.log" >"$work/rbin/paru"
+    printf '#!/bin/sh\necho "paru $*" >>"%s"\nexit 0\n' "$work/r.log" >"$work/rbin/paru"
     chmod +x "$work/rbin/paru"
     rfish() { HOME="$rhome" PATH="$work/rbin:$PATH" fish --no-config -c "source '$repo/home/fish/.config/fish/conf.d/mango-shortcuts.fish'; $1" >/dev/null 2>&1; }
     rfish "r foo baz"
     check "r: removes with paru -Rns" grep -qx "paru -Rns foo baz" "$work/r.log"
-    check "r: foo still in pacman.txt" not grep -qx "foo" "$rhome/mango-dotfiles/packages/pacman.txt"
-    check "r: baz still in aur.txt" not grep -qx "baz" "$rhome/mango-dotfiles/packages/aur.txt"
-    check "r: took out foobar too (not an exact name)" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
-    RFAIL=1 rfish "r foobar"
-    check "r: a failed removal changed the list" grep -q "^foobar" "$rhome/mango-dotfiles/packages/pacman.txt"
+    check "r: leaves the installer's pacman.txt alone" grep -qx "foo" "$rhome/mango-dotfiles/packages/pacman.txt"
+    check "r: leaves the installer's aur.txt alone" grep -qx "baz" "$rhome/mango-dotfiles/packages/aur.txt"
 
-    # Fakes for s / rf / sf. pacman: -Qe lists qux (extra) and quux (AUR); -Qq NAME
-    # succeeds for names in $PAC_HAVE, -Qqm NAME for names in $PAC_AUR.
+    # Fakes for s / rf / sf. pacman: -Qe lists qux (extra) and quux (AUR).
     # paru: logs, -Sl prints two repo lines. fzf: logs its options, saves
     # what it was given, "picks" $FZF_PICK on its first run only, then
     # nothing (as Esc would).
@@ -260,14 +255,11 @@ echo "pacman \$*" >>"$work/r.log"
 case "\$1" in
     -Qe) printf 'qux 1-1\nquux 2-1\n' ;;
     -Sl) printf 'core linux 6-1 [installed]\nextra qux 1-1 [installed]\n' ;;
-    -Qq) case " \$PAC_HAVE " in *" \$3 "*) exit 0 ;; esac; exit 1 ;;
-    -Qqm) case " \$PAC_AUR " in *" \$3 "*) exit 0 ;; esac; exit 1 ;;
 esac
 EOF
     cat >"$work/rbin/paru" <<EOF
 #!/bin/sh
 echo "paru \$*" >>"$work/r.log"
-[ "\${RFAIL:-}" = 1 ] && exit 1
 [ "\$1" = -Sl ] && printf 'extra steam 1.0-1\naur vesktop unknown-version [installed]\naur newborn unknown-version\n'
 exit 0
 EOF
@@ -293,7 +285,6 @@ EOF
     fresh() { : >"$work/r.log"; rm -f "$work/fzf.n"; }
 
     # rf: pacman -Qe, with each one's repo, into fzf; the picks go to r; Enter brings the list back.
-    printf 'qux\nquux\n' >>"$rhome/mango-dotfiles/packages/pacman.txt"
     fresh
     printf '\n' | FZF_PICK="extra qux 1-1|aur quux 2-1" rfish "rf"
     check "rf: lists explicitly installed packages" grep -qx "pacman -Qe" "$work/r.log"
@@ -303,36 +294,25 @@ EOF
     check "rf: fzf lets you pick several" grep -q "^fzf.*--multi" "$work/r.log"
     check "rf: preview shows pacman -Qi" grep -qF "pacman -Qi {2}" "$work/r.log"
     check "rf: removes the picked ones with paru -Rns" grep -qx "paru -Rns qux quux" "$work/r.log"
-    check "rf: picked ones leave pacman.txt (r's cleanup)" not grep -qE "^(qux|quux)$" "$rhome/mango-dotfiles/packages/pacman.txt"
     check "rf: goes back to the list after removing" test "$(grep -c '^fzf' "$work/r.log")" = 2
     fresh
     rfish "rf disc" </dev/null
     check "rf: typed word starts the search" grep -q "^fzf.*--query disc" "$work/r.log"
     check "rf: Esc / nothing picked removes nothing" not grep -q "^paru" "$work/r.log"
 
-    # s: installs, then adds new names to the right list.
-    plist="$rhome/mango-dotfiles/packages/pacman.txt" alist="$rhome/mango-dotfiles/packages/aur.txt"
+    # s: installs, and leaves the installer's list alone.
     fresh
-    PAC_HAVE="newapp aurapp foobar" PAC_AUR="aurapp" rfish "s --needed newapp aurapp foobar plasma"
-    check "s: installs with paru -S" grep -qx "paru -S --needed newapp aurapp foobar plasma" "$work/r.log"
-    check "s: official package added to pacman.txt" grep -qx "newapp" "$plist"
-    check "s: AUR package added to aur.txt" grep -qx "aurapp" "$alist"
-    check "s: AUR package not in pacman.txt" not grep -qx "aurapp" "$plist"
-    check "s: already listed name not added twice" test "$(grep -c '^foobar' "$plist")" = 1
-    check "s: a group (not an installed package) not added" not grep -qx "plasma" "$plist"
-    check "s: flags not added" not grep -q -- "--needed" "$plist"
-    fresh
-    RFAIL=1 PAC_HAVE="failapp" rfish "s failapp"
-    check "s: failed install adds nothing" not grep -qx "failapp" "$plist"
+    rfish "s --needed newapp"
+    check "s: installs with paru -S" grep -qx "paru -S --needed newapp" "$work/r.log"
+    check "s: adds nothing to the installer's lists" not grep -rq "newapp" "$rhome/mango-dotfiles/packages"
 
     # sf: paru -Sl into fzf; the picked names (2nd column) go to s.
     fresh
-    printf '\n' | FZF_PICK="extra steam 1.0-1|aur vesktop 1.2-1 [installed]" PAC_HAVE="steam" rfish "sf"
+    printf '\n' | FZF_PICK="extra steam 1.0-1|aur vesktop 1.2-1 [installed]" rfish "sf"
     check "sf: lists official and AUR packages (paru -Sl)" grep -qx "paru -Sl" "$work/r.log"
     check "sf: fzf got the repo list" grep -q "^aur vesktop" "$work/fzf.in"
     check "sf: preview shows paru -Si for the name" grep -qF "paru -Si {2}" "$work/r.log"
     check "sf: installs the picked names with paru -S" grep -qx "paru -S steam vesktop" "$work/r.log"
-    check "sf: new install added to pacman.txt (s's list step)" grep -qx "steam" "$plist"
     check "sf: goes back to the list after installing" test "$(grep -c '^fzf' "$work/r.log")" = 2
     fresh
     rfish "sf" </dev/null

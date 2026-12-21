@@ -79,8 +79,12 @@ These are agreed. Don't reopen them without new evidence.
   (pipx) and builds the patched mpd-discord-rpc (album art). `--dry-run`
   changes nothing; `--secrets FILE` restores the `secrets-backup` archive
   (Syncthing identity, mpdscribble login, VPN files). Safe to run again.
-- **New apps go into the package lists.** fish `s` adds what it installs,
-  `r` removes what it uninstalls. A brand-new app's config needs its own
+- **Two kinds of package list** (David, 2026-12-21, so trying apps doesn't
+  bloat the installer). `packages/pacman.txt` and `aur.txt` are what
+  `install.sh` installs; they change only when David and Claude decide.
+  `packages/my-pc.txt` is a record of what is installed on his PC
+  (`pacman -Qqe`), rewritten by every `dots save`; the installer never reads
+  it. fish `s` / `r` no longer edit any list. A brand-new app's config needs its own
   folder in `home/`.
 - **AUR helper: paru** (`paru-bin`, no Rust compile). PKGBUILD review is off
   (`SkipReview` in `home/paru/`, David 2026-12-06).
@@ -370,7 +374,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Repo upkeep | `dots` (see above) |
 | Editing configs | `rofi-configs.sh` (Super+Comma): apps grouped in sections (Desktop, Terminal, Music & video, Apps, Colours, My commands, Other) with Nerd Font icons from a small table at the top of the script; an app missing from the table lands in Other. Built each time from `home/` (skips wallpapers, svg icons; home/bin scripts are their own apps) plus each app's `themes/templates/` file and the palettes, marked "(colours)" because `theme` rewrites those files in `~`. Pick an app to see its files (one-file apps open at once; Esc or "back" returns). Opens the repo file itself (resolved path, so an editor that saves by replacing can't break a stow link): Enter ox in kitty, Alt+Enter Kate. Look: `list.rasi` (shared with the Super+K cheat sheet): title + "shown / all" count in the search bar, scrollbar, section headers as nonselectable rofi "active" rows with an accent underline, `meta` so typing a section name finds its rows. David asked for the sections/icons/scrollbar on 2026-12-20 (first version was one flat list and got lost in it) |
 | Walls | `walls` (see above) |
-| Installing and removing apps | fish `s` / `r` (also edit the package lists); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open. Ctrl-R steps through the repos by putting `^core ` / `^extra ` / `^aur ` in front of the search. `paru -Sl` has no AUR versions, so `sf` takes them from the AUR's one-file package list, downloaded at most once a day to `~/.cache/sf/aur-versions` |
+| Installing and removing apps | fish `s` / `r` (plain paru; the lists are separate, see section 2); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open. Ctrl-R steps through the repos by putting `^core ` / `^extra ` / `^aur ` in front of the search. `paru -Sl` has no AUR versions, so `sf` takes them from the AUR's one-file package list, downloaded at most once a day to `~/.cache/sf/aur-versions` |
 | Other fish shortcuts | `f` fastfetch, `syu` upgrade, `c` clear, `cc` cache-clean |
 | Package caches | `cache-clean` (`cc`): paccache keeps 2 versions and drops uninstalled ones, cleans paru/yay build leftovers, empties thumbnails; asks once, `-n` dry run, no timer |
 | Folder sync (music to USB) | `folder-sync`: rsync mirror with presets (`~/.config/folder-sync/presets`, `name \| from \| to`); asks before deleting. His stick: `/run/media/nobloat/FFFF-F0F9` |
@@ -586,7 +590,8 @@ Not stowed:
 - `themes/palettes/` (fixed palettes and `gruvbox.accents`),
   `themes/templates/` (one colour template per app, path = output path),
   `themes/matugen/config.toml` (Matugen's fixed settings).
-- `install.sh`, `packages/pacman.txt`, `packages/aur.txt`.
+- `install.sh`, `packages/pacman.txt`, `packages/aur.txt`,
+  `packages/my-pc.txt` (written by `dots save`).
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`,
   `config-menu-test.sh`, `connect-panel-test.sh`.

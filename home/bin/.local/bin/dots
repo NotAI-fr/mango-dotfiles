@@ -25,6 +25,9 @@
 # looks in ~, ~/.config or ~/.local/share themselves, skips the colour files
 # `theme` writes, and skips files apps write for themselves (see `skip`).
 #
+# Your apps: `dots save` also writes the names of every app you installed to
+# packages/my-pc.txt. That is only a record; install.sh doesn't read it.
+#
 # Deleted files: delete a file in ~ (its link) and `dots save` deletes it from
 # the repo too; delete it in the repo and `dots save` removes its link, which
 # would otherwise be left pointing at nothing. Only links into the repo are
@@ -207,8 +210,32 @@ cmd_status() {
     fi
 }
 
+# Write what is installed now to packages/my-pc.txt: -Qqe is what you installed
+# yourself (not what came along with it), n from Arch's repos, m from the AUR.
+# If pacman is missing or fails, the old list stays.
+my_pc="$repo/packages/my-pc.txt"
+write_my_pc() {
+    local official aur
+    official=$(pacman -Qqen 2>/dev/null) && [[ -n $official ]] || return 0
+    aur=$(pacman -Qqem 2>/dev/null)
+    mkdir -p "$repo/packages"
+    cat >"$my_pc" <<EOF
+# Every app installed on this PC. \`dots save\` rewrites this file, so don't
+# edit it. install.sh does not use it: that reads pacman.txt and aur.txt.
+# To install all of these on a new PC, after install.sh:
+#   paru -S --needed \$(grep -v '^#' ~/mango-dotfiles/packages/my-pc.txt)
+
+# From Arch's repos
+$official
+
+# From the AUR
+$aur
+EOF
+}
+
 cmd_save() {
     local message=${1:-} adopt gone dead rel pkg link
+    write_my_pc
     adopt=$(new_files)
     gone=$(deleted_here)
     dead=$(dead_links)
@@ -218,7 +245,12 @@ cmd_save() {
     fi
     cmd_status
     say ""
-    ask "Save all of this and upload it to GitHub?" || { say "Nothing was saved."; return 1; }
+    ask "Save all of this and upload it to GitHub?" || {
+        # Put the app list back, or `dots pull` would call it unsaved work.
+        git_ checkout -q -- "$my_pc" 2>/dev/null
+        say "Nothing was saved."
+        return 1
+    }
 
     # Adopt: move each new file into its package, then let stow link it back.
     if [[ -n $adopt ]]; then
@@ -383,7 +415,7 @@ cmd_pull() {
         sed -n 's/^+\([^+#[:space:]][^[:space:]]*\).*/\1/p')
     if [[ -n $added_pkgs ]]; then
         say ""
-        say "New apps in the package lists (not installed yet). Install them with:"
+        say "New apps in the installer's lists (not installed yet). Install them with:"
         say "  paru -S --needed $(tr '\n' ' ' <<<"$added_pkgs")"
     fi
 }
@@ -538,14 +570,14 @@ cmd_doctor() {
 
     local before=$problems
     say ""
-    say "Apps in packages/pacman.txt and aur.txt:"
+    say "Apps the installer sets up (packages/pacman.txt and aur.txt):"
     if command -v pacman >/dev/null; then
         # pacman -T prints every name that nothing installed provides.
         missing=$(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/pacman.txt" "$repo/packages/aur.txt" |
             xargs -r pacman -T 2>/dev/null)
         if [[ -n $missing ]]; then
             missing=$(paste -sd' ' <<<"$missing")
-            problem "not installed: $missing" "paru -S --needed $missing"
+            problem "not installed: $missing" "paru -S --needed $missing (or, if you don't want it any more, take it off that list)"
         fi
     else
         problem "pacman was not found, so the apps could not be checked" "run this on the Arch PC"
