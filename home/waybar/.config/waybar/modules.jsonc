@@ -37,11 +37,11 @@
     "tooltip-format-off": "",
     "tooltip-format-on": "",
     "tooltip-format-no-controller": "",
-    "on-click": "$HOME/.local/bin/connect-panel"
+    "on-click": "$HOME/.local/bin/connect-panel bluetooth"
   },
   // Wi-Fi: a fan that fills with the signal, crossed out when off. Waybar
   // hears about changes from the kernel straight away; the interval only
-  // refreshes the signal strength. Click: the Wi-Fi and Bluetooth panel.
+  // refreshes the signal strength. Click: the Wi-Fi panel.
   "network": {
     "interface": "wl*",
     "interval": 30,
@@ -55,7 +55,7 @@
     "tooltip-format-ethernet": "{ifname}",
     "tooltip-format-disconnected": "Not connected",
     "tooltip-format-disabled": "Wi-Fi off",
-    "on-click": "$HOME/.local/bin/connect-panel"
+    "on-click": "$HOME/.local/bin/connect-panel wifi"
   },
   "wireplumber": {
     "max-volume": 100,

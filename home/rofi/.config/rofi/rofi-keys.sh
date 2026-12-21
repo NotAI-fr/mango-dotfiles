@@ -81,7 +81,8 @@ describe() {
         */rofi-wallpaper.sh) echo "Menus|Wallpaper" ;;
         */rofi-bar-layout.sh) echo "Menus|Bar layout" ;;
         */rofi-clipboard.sh) echo "Menus|Clipboard history" ;;
-        */connect-panel) echo "Menus|Wi-Fi and Bluetooth panel" ;;
+        *"/connect-panel wifi") echo "Menus|Wi-Fi panel" ;;
+        *"/connect-panel bluetooth") echo "Menus|Bluetooth and earbuds panel" ;;
         */rofi-bluetooth.sh) echo "Menus|Bluetooth" ;;
         */rofi-wifi.sh) echo "Menus|Wi-Fi" ;;
         *"/cli/screenshot save") echo "Screenshots and recording|Screenshot an area (copy and save)" ;;

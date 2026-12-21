@@ -91,6 +91,9 @@ card = p.parse_buds(json.dumps(config), json.dumps(state))
 ok("buds: case shown while it reports", [b["short"] for b in card["batteries"]] == ["L", "R", "Case"])
 ok("buds: no slider while ambient is off", card["slider"] is None and card["checks"] == [])
 ok("buds: broken data is ignored", p.parse_buds("{", "{}") is None)
+ok("level snaps to steps of 5", [p.snap5(v) for v in (0, 2, 3, 47, 52.4, 99, 120, -4)] == [0, 0, 5, 45, 50, 100, 100, 0])
+ok("page: bluetooth", p.page_from_args(["bluetooth"]) == "bluetooth" and p.page_from_args(["--demo", "bt"]) == "bluetooth")
+ok("page: Wi-Fi is the default", p.page_from_args([]) == "wifi" and p.page_from_args(["wifi", "--demo"]) == "wifi")
 EOF
 )
 while IFS= read -r line; do
@@ -102,20 +105,24 @@ done <<<"$out"
 
 # -- 2. what opens it ----------------------------------------------------------
 keys="$repo/home/mango/.config/mango/config.d/keybinds.conf"
-check "Super+B opens it" grep -qx 'bind=SUPER,b,spawn,$HOME/.local/bin/connect-panel' "$keys"
-check "Super+Shift+W opens it" grep -qx 'bind=SUPER+SHIFT,w,spawn,$HOME/.local/bin/connect-panel' "$keys"
-check "cheat sheet names it" grep -qF '*/connect-panel) echo "Menus|Wi-Fi and Bluetooth panel"' \
+check "Super+B opens the Bluetooth panel" grep -qx 'bind=SUPER,b,spawn,$HOME/.local/bin/connect-panel bluetooth' "$keys"
+check "Super+Shift+W opens the Wi-Fi panel" grep -qx 'bind=SUPER+SHIFT,w,spawn,$HOME/.local/bin/connect-panel wifi' "$keys"
+check "cheat sheet names the Wi-Fi panel" grep -qF '*"/connect-panel wifi") echo "Menus|Wi-Fi panel"' \
     "$repo/home/rofi/.config/rofi/rofi-keys.sh"
-check "SwayNC Wi-Fi and Bluetooth tiles open it" test "$(grep -c 'close-panel >/dev/null; $HOME/.local/bin/connect-panel' \
-    "$repo/home/swaync/.config/swaync/config.json")" = 2
+check "cheat sheet names the Bluetooth panel" grep -qF '*"/connect-panel bluetooth") echo "Menus|Bluetooth and earbuds panel"' \
+    "$repo/home/rofi/.config/rofi/rofi-keys.sh"
+check "SwayNC Wi-Fi tile opens the Wi-Fi panel" grep -qF 'close-panel >/dev/null; $HOME/.local/bin/connect-panel wifi"' \
+    "$repo/home/swaync/.config/swaync/config.json"
+check "SwayNC Bluetooth tile opens the Bluetooth panel" grep -qF 'close-panel >/dev/null; $HOME/.local/bin/connect-panel bluetooth"' \
+    "$repo/home/swaync/.config/swaync/config.json"
 check "SwayNC config is still valid JSON" python3 -c "import json,sys; json.load(open(sys.argv[1]))" \
     "$repo/home/swaync/.config/swaync/config.json"
 check "bar Bluetooth click opens it" python3 - "$waybar/modules.jsonc" <<'EOF'
 import json, re, sys
 text = re.sub(r"^\s*//.*$", "", open(sys.argv[1]).read(), flags=re.M)
 m = json.loads(text)
-assert m["bluetooth"]["on-click"].endswith("/connect-panel")
-assert m["network"]["on-click"].endswith("/connect-panel")
+assert m["bluetooth"]["on-click"].endswith("/connect-panel bluetooth")
+assert m["network"]["on-click"].endswith("/connect-panel wifi")
 assert "temperature" in m          # kept for later
 EOF
 for layout in minimal floating islands; do
