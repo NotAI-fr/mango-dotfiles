@@ -370,7 +370,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Repo upkeep | `dots` (see above) |
 | Editing configs | `rofi-configs.sh` (Super+Comma): apps grouped in sections (Desktop, Terminal, Music & video, Apps, Colours, My commands, Other) with Nerd Font icons from a small table at the top of the script; an app missing from the table lands in Other. Built each time from `home/` (skips wallpapers, svg icons; home/bin scripts are their own apps) plus each app's `themes/templates/` file and the palettes, marked "(colours)" because `theme` rewrites those files in `~`. Pick an app to see its files (one-file apps open at once; Esc or "back" returns). Opens the repo file itself (resolved path, so an editor that saves by replacing can't break a stow link): Enter ox in kitty, Alt+Enter Kate. Look: `list.rasi` (shared with the Super+K cheat sheet): title + "shown / all" count in the search bar, scrollbar, section headers as nonselectable rofi "active" rows with an accent underline, `meta` so typing a section name finds its rows. David asked for the sections/icons/scrollbar on 2026-12-20 (first version was one flat list and got lost in it) |
 | Walls | `walls` (see above) |
-| Installing and removing apps | fish `s` / `r` (also edit the package lists); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open |
+| Installing and removing apps | fish `s` / `r` (also edit the package lists); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open. Ctrl-R steps through the repos by putting `^core ` / `^extra ` / `^aur ` in front of the search. `paru -Sl` has no AUR versions, so `sf` takes them from the AUR's one-file package list, downloaded at most once a day to `~/.cache/sf/aur-versions` |
 | Other fish shortcuts | `f` fastfetch, `syu` upgrade, `c` clear, `cc` cache-clean |
 | Package caches | `cache-clean` (`cc`): paccache keeps 2 versions and drops uninstalled ones, cleans paru/yay build leftovers, empties thumbnails; asks once, `-n` dry run, no timer |
 | Folder sync (music to USB) | `folder-sync`: rsync mirror with presets (`~/.config/folder-sync/presets`, `name \| from \| to`); asks before deleting. His stick: `/run/media/nobloat/FFFF-F0F9` |
@@ -633,7 +633,7 @@ Not stowed:
   failed"); the Claude app keeping
   its login after a reboot; the 2026-12-19 speed fixes (Vesktop appearing
   ~15 s after login, Discord covers still showing, `mpd-discord-art
-  status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` in a real fish; recordings through
+  status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` on his PC with the Ctrl-R repo filter and AUR versions (2026-12-21: tried in a real fish + fzf with made-up packages); recordings through
   the Intel encoder; `dots doctor` on his real home folder (it may list
   things the tests didn't foresee); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
