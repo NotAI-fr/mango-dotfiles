@@ -47,6 +47,7 @@ MARGIN = 12            # gap to the bar and the screen edge (SwayNC uses 12)
 WIDTH = 380
 SHOWN_NETWORKS = 5     # "Show N more" hides the rest
 SHOWN_NEARBY = 6
+BUDS_GRACE = 8         # seconds the earbuds card stays through a connection blip
 STATE_DIR = os.path.expanduser("~/.local/state")   # shared with `buds`
 
 # Nerd Font icons (FiraMono Nerd Font).
@@ -220,9 +221,18 @@ def parse_buds(config_json, state_json):
     batteries = []
     for n in (1, 2, 3):
         icon = config.get(f"battery{n}Icon")
-        status = state.get(f"battery{n}Status", "")
-        if not icon or status in ("disconnected", "not-reported"):
+        if not icon:
             continue
+        status = state.get(f"battery{n}Status", "")
+        try:
+            level = int(state.get(f"battery{n}Level", 0))
+        except (TypeError, ValueError):
+            level = 0
+        # Every battery the earbuds have keeps its tile, so the card never
+        # jumps; one that isn't reporting (an earbud in the case often says
+        # 0 for a moment) shows "-" instead of a made-up 0%.
+        if status in ("disconnected", "not-reported") or level <= 0:
+            level = None
         icon = str(icon).lower()
         if "left" in icon:
             short, name = "L", "Left earbud"
@@ -232,8 +242,7 @@ def parse_buds(config_json, state_json):
             short, name = "Case", "Charging case"
         else:
             short, name = "", "Battery"
-        batteries.append({"short": short, "name": name,
-                          "level": int(state.get(f"battery{n}Level", 0)),
+        batteries.append({"short": short, "name": name, "level": level,
                           "charging": status == "charging"})
     modes = []
     if state.get("toggle1Visible", True):
@@ -1021,8 +1030,9 @@ class Buds:
     def list_devices(self):
         def got(value):
             paths = value.unpack()[0] if value is not None else []
-            for gone in set(self.devices) - set(paths):
-                del self.devices[gone]
+            # Earbuds missing from a list are kept: budslink drops and re-adds
+            # them for a moment when an earbud goes in or out of the case.
+            # The card still only shows while BlueZ says they're connected.
             for path in paths:
                 self.read(path)
             self.changed()
@@ -1901,7 +1911,7 @@ class Panel:
         trail = ""
         if item.get("buds") and item["connected"]:
             trail = "  ".join(f"{b['short']} {b['level']}%" for b in item["buds"]["batteries"]
-                              if b["short"] in ("L", "R"))
+                              if b["short"] in ("L", "R") and b["level"] is not None)
         elif item["battery"] is not None and item["connected"]:
             trail = f"{item['battery']}%"
         open_key, kind = self.open.get("bt", (None, None))
@@ -2005,11 +2015,30 @@ class Panel:
         self.buds_box = vbox()
         parent.append(self.buds_box)
         self.buds_cards = {}
+        self.buds_seen = {}          # card -> when BlueZ last said connected
+        self.buds_grace_timer = 0
+
+    def _grace_over(self):
+        self.buds_grace_timer = 0
+        self.refresh()
+        return False
 
     def refresh_buds(self):
         self.buds_box.set_visible(self.page == "bluetooth")
         connected = {i["key"] for i in self.bt.items() if i["connected"]} if self.bt.available else set()
-        cards = [c for c in self.buds.items() if c["bluez"] in connected]
+        now = GLib.get_monotonic_time()
+        cards = []
+        for c in self.buds.items():
+            # The earbuds' Bluetooth link blips when one goes in or out of the
+            # case; keep the card through a short gap instead of flashing.
+            if c["bluez"] in connected:
+                self.buds_seen[c["key"]] = now
+            elif now - self.buds_seen.get(c["key"], 0) < BUDS_GRACE * 1000000:
+                if not self.buds_grace_timer:
+                    self.buds_grace_timer = GLib.timeout_add_seconds(BUDS_GRACE + 1, self._grace_over)
+            else:
+                continue
+            cards.append(c)
         if (self.page == "bluetooth" and self.bt.available and self.bt.headset_connected()
                 and self.window.get_visible()):
             if not getattr(self.buds, "holding", True):
@@ -2126,8 +2155,8 @@ class Panel:
         parts["syncing"] = True
         parts["title"].set_label(card["name"])
         for (pct, meter), b in zip(parts["bats"], card["batteries"]):
-            pct.set_label(f"{b['level']}%")
-            meter.set_value(b["level"])
+            pct.set_label("–" if b["level"] is None else f"{b['level']}%")
+            meter.set_value(b["level"] or 0)
         for n, b in enumerate(parts.get("modes", []), 1):
             b.set_active(card["mode"] == n)
         # Don't pull the slider out from under a finger that just moved it.

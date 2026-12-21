@@ -81,14 +81,17 @@ state = {"battery1Level": 80, "battery2Level": 75, "battery3Level": 50,
          "battery3Status": "not-reported", "toggle1State": 2, "toggle1Visible": True,
          "optionsBoxVisible": 1, "box1SliderValue": 70, "box1CheckButton1State": 1}
 card = p.parse_buds(json.dumps(config), json.dumps(state))
-ok("buds: L and R shown, unreported case hidden",
-   [(b["short"], b["level"]) for b in card["batteries"]] == [("L", 80), ("R", 75)])
+ok("buds: every battery keeps its tile, unreported case has no level",
+   [(b["short"], b["level"]) for b in card["batteries"]] == [("L", 80), ("R", 75), ("Case", None)])
 ok("buds: modes from budslink", card["modes"] == ["Off", "Ambient"] and card["mode"] == 2)
 ok("buds: level slider", card["slider"] == {"key": "box1SliderValue", "title": "Ambient Level", "value": 70})
 ok("buds: Focus on Voice", card["checks"] == [{"key": "box1CheckButton1State", "title": "Focus on Voice", "on": True}])
 state.update(battery3Status="charging", optionsBoxVisible=0)
 card = p.parse_buds(json.dumps(config), json.dumps(state))
-ok("buds: case shown while it reports", [b["short"] for b in card["batteries"]] == ["L", "R", "Case"])
+ok("buds: case level while it reports", [b["level"] for b in card["batteries"]] == [80, 75, 50])
+state.update(battery1Level=0, battery1Status="charging")
+card = p.parse_buds(json.dumps(config), json.dumps(state))
+ok("buds: an earbud reading 0 (in the case) shows no level", card["batteries"][0]["level"] is None)
 ok("buds: no slider while ambient is off", card["slider"] is None and card["checks"] == [])
 ok("buds: broken data is ignored", p.parse_buds("{", "{}") is None)
 ok("wired: connected", p.wired_status(100, True) == "Connected")
