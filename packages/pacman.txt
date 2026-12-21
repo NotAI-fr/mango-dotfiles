@@ -109,6 +109,7 @@ btop
 
 # Apps
 luciole                 # file manager
+papers                  # PDF viewer (opens PDFs by default)
 kate
 syncthing
 fragments
