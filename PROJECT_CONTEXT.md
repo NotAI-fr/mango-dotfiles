@@ -487,7 +487,8 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 
 kitty + fish (starship, zoxide; kitty background 95% solid since text
 was hard to read over busy walls at 85%; Ctrl+Shift+A then M/L/1/D
-changes it per window), fastfetch, btop, lazygit (git in a window), tealdeer
+changes it per window; its remote control stays off, because with it on any
+text shown in the terminal could start programs, 2026-12-21), fastfetch, btop, lazygit (git in a window), tealdeer
 (`tldr`), ox (uses kitty's 16 colours by
 name; status bar and tabs are light text on a dark strip and selections
 dark text on the accent, since light-on-accent measured 1.3-2.4:1; in
