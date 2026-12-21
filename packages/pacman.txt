@@ -1,4 +1,6 @@
 # Official Arch packages, installed by install.sh with pacman.
+# This is the desktop's own list: a name only goes on or off it on purpose.
+# What happens to be installed on David's PC is in my-pc.txt instead.
 # One name per line. Anything after a # is a comment.
 # A name pacman can't find is not fatal: install.sh hands it to paru, which
 # also searches the AUR, and lists any name nobody can find at the end.
@@ -106,6 +108,7 @@ fastfetch
 btop
 
 # Apps
+luciole                 # file manager
 kate
 syncthing
 fragments
@@ -129,5 +132,3 @@ apostrophe              # Markdown editor
 
 # Short example-first help pages: tldr tar
 tealdeer
-luciole
-gtk4-layer-shell

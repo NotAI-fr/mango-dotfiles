@@ -11,7 +11,6 @@ mangowm                 # the compositor (Mango); the name installed on the old 
 wlogout                 # power menu
 bibata-cursor-theme-bin # cursor (ready-made, no build tools needed)
 mpd-mpris               # lets the Waybar music module see mpd
-luciole-git             # file manager (name from the portal config)
 ox-bin                  # Ox text editor
 helium-browser-bin      # Helium browser
 proton-pass-bin         # Proton Pass
