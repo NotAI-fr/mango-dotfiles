@@ -79,7 +79,7 @@ These are agreed. Don't reopen them without new evidence.
   power-profiles-daemon and ly, makes fish the shell, installs juice-lyrics
   (pipx) and builds the patched mpd-discord-rpc (album art). `--dry-run`
   changes nothing; `--secrets FILE` restores the `secrets-backup` archive
-  (Syncthing identity, mpdscribble login, VPN files). Safe to run again.
+  (Syncthing identity, mpdscribble login, VPN files, games list and saves). Safe to run again.
 - **Two kinds of package list** (David, 2026-12-21, so trying apps doesn't
   bloat the installer). `packages/pacman.txt` and `aur.txt` are what
   `install.sh` installs; they change only when David and Claude decide.
@@ -98,6 +98,11 @@ These are agreed. Don't reopen them without new evidence.
   `home/keyring/` (flags files their AUR launchers read; a launcher copy for
   Proton Pass). Without it they forget their logins after a reboot.
 - **Secrets are never in git.** `secrets-backup` packs them for a USB stick.
+  Since 2026-12-21 also the games list and save files (never the games).
+  `games saves` finds saves: the prefix's `C:/users`, and folders named like
+  `Saves` next to the exe (ULTRAKILL). Registry saves are not found.
+  `install.sh --secrets` puts them back; then installing or adding a game
+  under the same name keeps its old settings, prefix and saves.
 - **Mango only.** No i3 coexistence.
 
 ### Mango config
@@ -646,7 +651,9 @@ Not stowed:
   its login after a reboot; the 2026-12-19 speed fixes (Vesktop appearing
   ~15 s after login, Discord covers still showing, `mpd-discord-art
   status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` on his PC with the Ctrl-R repo filter and AUR versions (2026-12-21: tried in a real fish + fzf with made-up packages); recordings through
-  the Intel encoder; `dots doctor` on his real home folder (it may list
+  the Intel encoder; `secrets-backup` onto his USB stick with the games list
+  and saves (2026-12-22: save places read off his PC, never run there;
+  restoring under real Proton untried); `dots doctor` on his real home folder (it may list
   things the tests didn't foresee); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
   the live Discord page); kitty at 95% opacity over busy walls; ox's
