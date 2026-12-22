@@ -117,10 +117,24 @@
     "tooltip": false,
     "on-click": "wlogout"
   },
+  // Hover: this month's calendar, today bold and underlined. Scroll over the
+  // clock for other months, right click to come back to this one.
   "clock": {
     "format": "󰃭 {:%a %d %b %H:%M}",
     "interval": 60,
-    "tooltip": false
+    "tooltip-format": "{calendar}",
+    "calendar": {
+      "iso8601": true,
+      "format": {
+        "months": "<b>{}</b>",
+        "today": "<b><u>{}</u></b>"
+      }
+    },
+    "actions": {
+      "on-scroll-up": "shift_up",
+      "on-scroll-down": "shift_down",
+      "on-click-right": "shift_reset"
+    }
   },
   "tray": {
     "icon-size": 20,

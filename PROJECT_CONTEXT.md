@@ -246,7 +246,8 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   mpd-mpris. Left = previous, middle = play/pause, right = next; a stop
   square when idle. It stops its playerctl on exit (it used to leak one per
   restart).
-- **On the bar:** workspaces, music, clock, weather (his town, every 15 min;
+- **On the bar:** workspaces, music, clock (hover: month calendar, Waybar's
+  own; scroll changes month, right click resets; 2026-12-22), weather (his town, every 15 min;
   fine in the public repo), volume, Bluetooth and Wi-Fi (the notch
   leaves those two out; Wi-Fi opens the Wi-Fi panel, Bluetooth the
   Bluetooth + earbuds panel, both `connect-panel`), tray, the SwayNC bell
