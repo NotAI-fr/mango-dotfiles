@@ -99,6 +99,10 @@ mpd
 rmpc
 mpv
 mpdscribble             # sends what you play to Last.fm (login: install.sh --secrets)
+yt-dlp                  # ytm: downloads the songs (brings deno, which YouTube needs)
+ffmpeg                  # ytm: puts them in an .opus file
+python-ytmusicapi       # ytm: searches YouTube Music, no login
+python-mutagen          # ytm: writes title, artist, album and cover
 cava                    # music visualiser in the terminal
 
 # Shell and terminal tools

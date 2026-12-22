@@ -100,6 +100,7 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `osd` | What the volume, brightness and mic keys run: changes it and shows a small themed pop-up (SwayOSD). | |
 | `gpu PROGRAM` | Runs a program on the Radeon instead of the Intel chip. | A laptop with two graphics chips. |
 | `pick-file` | Opens the normal "Open file" window from a script (used by `games`). | |
+| `ytm` | Searches YouTube Music; Enter downloads the song with clean tags, cover and synced lyrics and adds it to the rmpc queue (`Y` in rmpc). Songs stay in `~/Music/YouTube`. | |
 | `mpd-discord-art` | Start, stop or check the Discord "listening to" status with album art. | Built from source by `install.sh` (needs `rust`). |
 | `study` | My flashcard app. | My private [Study](https://github.com/NotAI-fr/Study) repo in `~/Study`; `install.sh` clones it after `gh auth login`. |
 | `999` | Juice WRLD lyrics. | [juice-lyrics](https://github.com/NotAI-fr/juice-lyrics), installed by `install.sh` with pipx. |

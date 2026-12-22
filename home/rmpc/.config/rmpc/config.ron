@@ -52,6 +52,12 @@
             "z":       ToggleRepeat,
             "X":       ToggleRandom,
 
+            // Search YouTube Music in a small window (~/.local/bin/ytm).
+            "Y":       ExternalCommand(
+                command: ["sh", "-c", "exec kitty --title ytm -e \"$HOME/.local/bin/ytm\""],
+                description: "Search YouTube Music",
+            ),
+
         },
 
         navigation: {
