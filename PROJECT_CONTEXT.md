@@ -645,51 +645,37 @@ Not stowed:
 
 ## 5. Open items
 
-- **Live checks David hasn't confirmed yet** (tests pass, but passing
-  tests are not proof): `walls` (menu, kitty previews, file window,
-  tidy after deleting walls in Luciole, `walls shrink` on his PC);
-  `games` with MangoHud and gamemode in Balatro, and whether it really
-  draws on the Radeon (after the runpm=0 reboot: `gpu glxinfo -B` should
-  name the AMD chip, and `journalctl -k -b` show no "ring gfx test
-  failed"); the Claude app keeping
-  its login after a reboot; the 2026-12-19 speed fixes (Vesktop appearing
-  ~15 s after login, Discord covers still showing, `mpd-discord-art
-  status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` on his PC with the Ctrl-R repo filter and AUR versions (2026-12-21: tried in a real fish + fzf with made-up packages); recordings through
-  the Intel encoder; the monitor turning off after 8 idle minutes and back
-  on at a key press (2026-12-22, needs `wlopm`); `secrets-backup` onto his USB stick with the games list
-  and saves (2026-12-22: save places read off his PC, never run there;
-  restoring under real Proton untried); `dots doctor` on his real home folder (it may list
-  things the tests didn't foresee); GIFs staying
-  visible on hover in Vesktop's GIF picker (selector not checked against
-  the live Discord page); kitty at 95% opacity over busy walls; ox's
-  note colours in all 4 themes (readability step 2 of 4; step 1, bars and
-  selection, confirmed good by David 2026-12-13); the Obsidian snippet
-  (step 3: copied into his vaults, switched on once per vault, live
-  recolour without a restart per Obsidian's docs, none of it seen in a real
-  Obsidian yet). Step 4, a brighter Monochrome accent, is optional.
-  `dots pull` updating `~/Study` (tested only with fake repos). lazygit
-  colours in a real kitty (checked only in tmux, Catppuccin) and `tldr`'s
-  first download on his PC. The config file menu (Super+Comma, 2026-12-20):
-  look, Alt+Enter reaching Kate, ox opening in kitty. The awww wallpaper fade (needs `sudo pacman -S
-  awww`; awww's options were taken from its docs, not run here: check a
-  pick fades, login shows the wall, and the fade is smooth enough on the
-  HD 4400; `sudo pacman -Rs swaybg` once it works).
-  The SwayOSD pop-up (needs `sudo pacman -S swayosd brightnessctl`, then
-  log out and in): the pop-up's look in all 4 themes, the mic key's
-  icons, and that the brightness keys work without the `video` group
-  (brightnessctl should go through logind). Nothing of it has been drawn
-  on a real screen yet. The Super+K keybind
-  cheat sheet (tested against the real `keybinds.conf` with a fake rofi;
-  check the columns line up and the window is wide enough).
-  The Wi-Fi and Bluetooth panel (2026-12-21; needs `sudo pacman -S
-  gtk4-layer-shell`): only drawn in the cloud under X11 with `--demo`
-  (look matched the v3 mock-up) and its helpers unit-tested; never run
-  against real NetworkManager / BlueZ / budslink. Check: it sits under the
-  bar (layer shell) and clicking elsewhere closes it (Mango and on-demand
-  keyboard focus); connecting to a new network, a wrong password, the ⋯
-  options, Wi-Fi/Bluetooth switches, pairing a phone (code check),
-  connecting the JBL, the earbuds card values and controls; the bar's new
-  Wi-Fi icon. Then delete rofi-wifi.sh / rofi-bluetooth.sh.
+- **Live checks David hasn't confirmed yet.** Tests pass, but that is not
+  proof. Tick-list given to David on 2026-12-22; take a line out when he
+  confirms it, fix what he says is broken.
+  First: `dots pull`, `sudo pacman -S --needed awww swayosd brightnessctl
+  wlopm gtk4-layer-shell`, log out and in.
+  1. Wallpaper (Super+W) fades and is there after login. Then
+     `sudo pacman -Rs swaybg`.
+  2. Volume and brightness keys show the pop-up (all themes; brightness
+     should work without the `video` group), mic key too.
+  3. Wi-Fi panel (Super+Shift+W) and Bluetooth panel (Super+B): connecting,
+     a wrong password, pairing, earbud controls, a click outside closes it.
+     Then delete rofi-wifi.sh and rofi-bluetooth.sh.
+  4. Super+S: drag, click a window (does the box line up with it?), click
+     the empty desktop.
+  5. Super+V shows copied pictures; picking one pastes it.
+  6. Hovering over the clock shows the calendar, scrolling changes month.
+  7. Suspend from the power menu wakes up locked, also with Caffeine on.
+  8. Left alone, it locks after 5 minutes and the monitor goes off after 8;
+     a key brings it back.
+  9. Super+K and Super+Comma: columns line up; Enter opens ox, Alt+Enter Kate.
+  10. Super+P: the recording plays back fine (Intel encoder).
+  11. `secrets-backup` and `folder-sync backup` onto the USB stick.
+  12. `walls`: previews, add, remove, `walls shrink`.
+  13. Balatro through `games` runs on the Radeon (`gpu glxinfo -B` names the
+      AMD chip; `journalctl -k -b` shows no "ring gfx test failed").
+  14. After a reboot the Claude app is still logged in, Vesktop opens about
+      15 s after login, Discord still shows album covers.
+  15. lazygit's colours fit the theme; `tldr tar` downloads and shows its page.
+  Smaller ones, only if he notices something: GIFs staying visible on hover
+  in Vesktop's picker, `dots pull` updating `~/Study`, `dots doctor` listing
+  something odd, restoring game saves under real Proton.
 - **Games for a friend:** the installer was tested only in a container
   (fake pacman, files from the repo); not yet run on a real friend's PC.
   The NVIDIA offload path is untested on real hardware.
