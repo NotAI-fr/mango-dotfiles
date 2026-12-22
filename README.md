@@ -90,7 +90,7 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `walls` | Menu to try new walls from `~/Pictures/new-walls`, add the keepers (as numbered JPGs) or remove some. | |
 | `bar-layout NAME` | Switches the Waybar layout (`Super+Shift+T`). | |
 | `dots` | Saves, undoes and pulls the dotfiles without git (see above). `dots doctor` checks the setup for problems. | |
-| `folder-sync` | Makes one folder an exact copy of another (my music onto the USB stick). Saves pairs as presets; `folder-sync backup` copies my School and Documents folders. | |
+| `folder-sync` | Makes one folder an exact copy of another (my music onto a USB stick; it asks which one). Saves pairs as presets; `folder-sync backup` copies my School and Documents folders. | |
 | `cache-clean` (`cc`) | Frees space from old package downloads and build folders. Asks first; `-n` only shows what would go. | |
 | `secrets-backup DIR` | Packs what never goes in git into two archives: logins and keys (Syncthing, Last.fm, VPN), my games list and save files, and my projects with their signing keys. | |
 | `vpn` | Proton VPN on and off, and a server menu (the VPN tile in SwayNC). | Free WireGuard files from [account.protonvpn.com](https://account.protonvpn.com) (Downloads > WireGuard), added once with `vpn add FILE`. |

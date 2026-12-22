@@ -451,9 +451,10 @@ run "$cf" toggle maybe
 check "caffeine: bad word refused" grep -q "usage: caffeine toggle" "$home/out"
 check "caffeine: bad word changes nothing" not logged "hypridle"
 
-# 9. Folder sync, with the presets file from the repo (music -> USB stick).
+# 9. Folder sync: first a preset tied to one USB stick.
 fs="$repo/home/bin/.local/bin/folder-sync"
-PRESETS="$repo/home/folder-sync/.config/folder-sync/presets"
+printf 'music | ~/Music | /run/media/%s/FFFF-F0F9/Music\n' "\$USER" >"$work/fixed-presets"
+PRESETS="$work/fixed-presets"
 MOUNTED=0
 run "$fs" music
 check "folder-sync: refuses without the stick" not logged "rsync"
@@ -472,6 +473,10 @@ check "folder-sync: unknown preset lists the real ones" grep -q "music .*~/Music
 run "$fs" list
 check "folder-sync: list shows the music preset" grep -q "music .*/run/media/\$USER/FFFF-F0F9/Music" "$home/out"
 MOUNTED=0
+PRESETS="$repo/home/folder-sync/.config/folder-sync/presets"
+run "$fs" music
+check "folder-sync: the repo's music preset looks for any USB" grep -q "no USB found" "$home/out"
+check "folder-sync: no USB runs nothing" not logged "rsync"
 PRESETS=""
 run "$fs" add docs "~/Music" "~/Backup"
 check "folder-sync: add saves with ~" grep -qx "docs | ~/Music | ~/Backup" "$home/.config/folder-sync/presets"
@@ -523,6 +528,43 @@ if command -v rsync >/dev/null; then
     check "folder-sync (real): remove takes all its lines" not grep -q "^two" "$rh/.config/folder-sync/presets"
     rs remove music
     check "folder-sync (real): remove" not grep -q "^music" "$rh/.config/folder-sync/presets"
+
+    # Any USB, with the repo's own music preset. The script copy looks for USBs
+    # in a test folder, and a fake mountpoint calls everything there mounted.
+    uh="$work/usbsync" usbs="$work/usbs/tester"
+    mkdir -p "$uh/bin" "$uh/Music" "$usbs/A STICK/music" "$usbs/BLANK"
+    sed "s#/run/media#$work/usbs#g" "$fs" >"$uh/folder-sync"
+    printf '#!/bin/sh\nexit 0\n' >"$uh/bin/mountpoint"
+    chmod +x "$uh/folder-sync" "$uh/bin/mountpoint"
+    install -D -m644 "$repo/home/folder-sync/.config/folder-sync/presets" "$uh/.config/folder-sync/presets"
+    echo a >"$uh/Music/one.mp3"
+    echo b >"$usbs/A STICK/music/theirs.mp3"
+    us() { HOME="$uh" XDG_CONFIG_HOME="$uh/.config" USER=tester PATH="$uh/bin:$PATH" "$uh/folder-sync" "$@" >"$uh/out" 2>&1; }
+    printf '1\nn\n' | us music
+    check "folder-sync (usb): lists every USB" grep -q "2) BLANK" "$uh/out"
+    check "folder-sync (usb): warns about other music on it" grep -q "theirs.mp3" "$uh/out"
+    check "folder-sync (usb): no changes nothing" test -f "$usbs/A STICK/music/theirs.mp3" -a ! -e "$usbs/A STICK/music/one.mp3"
+    printf '1\ny\n' | us music
+    check "folder-sync (usb): uses the music folder that is there" test -f "$usbs/A STICK/music/one.mp3" -a ! -e "$usbs/A STICK/Music"
+    printf '2\nn\n' | us music
+    check "folder-sync (usb): asks before making a folder" grep -q "no Music folder on BLANK" "$uh/out"
+    check "folder-sync (usb): no makes no folder" test ! -e "$usbs/BLANK/Music"
+    printf '2\n' | us -n music
+    check "folder-sync (usb): dry run lists the songs" grep -q "one.mp3" "$uh/out"
+    check "folder-sync (usb): dry run makes no folder" test ! -e "$usbs/BLANK/Music"
+    printf '2\ny\n' | us music
+    check "folder-sync (usb): yes makes it and copies" test -f "$usbs/BLANK/Music/one.mp3"
+    us music </dev/null
+    check "folder-sync (usb): no answer copies nothing" not grep -q "Syncing" "$uh/out"
+    for bad in usb: usb:. usb:.. usb:../BLANK; do
+        printf '1\ny\ny\n' | us -y "$uh/Music" "$bad"
+        check "folder-sync (usb): $bad refused" grep -q "must name a folder" "$uh/out"
+    done
+    printf 'pair | ~/Music | usb:One\npair | ~/Music | usb:Two\n' >>"$uh/.config/folder-sync/presets"
+    printf '2\n' | us -y pair
+    check "folder-sync (usb): several folders ask for the USB once" test -f "$usbs/BLANK/One/one.mp3" -a -f "$usbs/BLANK/Two/one.mp3"
+    us add songs "~/Music" usb:Songs
+    check "folder-sync (usb): add keeps usb:" grep -qx "songs | ~/Music | usb:Songs" "$uh/.config/folder-sync/presets"
 else
     echo "skip: rsync not installed (real folder-sync checks)"
 fi

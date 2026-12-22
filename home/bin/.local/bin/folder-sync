@@ -15,6 +15,8 @@
 #   name | copy from | copy to
 # Several lines with the same name are one preset that copies several
 # folders, one after the other ("backup" does this).
+# "copy to" can also be usb:Music. Then folder-sync asks which plugged-in USB
+# to use and looks for a folder called Music on it ("music" does this).
 # Files gone from "copy from" are deleted from "copy to"; folder-sync lists
 # them and asks before deleting (add -y to skip that question).
 
@@ -85,7 +87,8 @@ add() {
     [[ "$2$3" != *"|"* ]] || die "paths can't contain |"
     find_preset "$name" >/dev/null && die "there is already a preset called $name (remove it first)"
     from=$(realpath -m -- "$(expand "$2")")
-    to=$(realpath -m -- "$(expand "$3")")
+    to=$3
+    [[ $to == usb:* ]] || to=$(realpath -m -- "$(expand "$to")")
     [[ -d $from ]] || die "$from is not a folder"
     save_preset "$name" "$from" "$to"
 }
@@ -122,6 +125,34 @@ disks() {
         [[ -d $d ]] && mountpoint -q -- "$d" && printf '%s\n' "$d"
     done
     return 0
+}
+
+# Ask which plugged-in USB to use (sets $stick). Always asks, even with one:
+# a second one that isn't opened yet can't be seen, and it may be the one meant.
+choose_stick() {
+    local found labels=() d free PS3="Which USB? (number) " label
+    mapfile -t found < <(disks)
+    ((${#found[@]})) || die "no USB found. Plug it in and open it once in the file manager."
+    for d in "${found[@]}"; do
+        free=$(df -h --output=avail -- "$d" 2>/dev/null | tail -n1) || true
+        labels+=("${d##*/}${free:+ ($(trim "$free") free)}")
+    done
+    echo "Plugged-in USBs (one missing? Open it once in the file manager, then run this again):"
+    select label in "${labels[@]}"; do
+        [[ -n $label ]] && { stick=${found[REPLY - 1]}; return 0; }
+    done
+    exit 1   # Ctrl+D or end of input
+}
+
+# usb:Music on the chosen USB -> its real path. A folder called music or MUSIC
+# counts too, so a USB from elsewhere doesn't end up with two music folders.
+on_stick() {
+    local name=${1#usb:} match=""
+    if [[ ! -d $stick/$name ]]; then
+        match=$(find "$stick" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null |
+            awk -v n="$name" 'tolower($0) == tolower(n) && !found { print; found = 1 }') || true
+    fi
+    realpath -m -- "$stick/${match:-$name}"
 }
 
 # Ask for the two folders (sets $from and $to). Tab completes folder names.
@@ -180,6 +211,8 @@ run_preset() {   # run_preset NAME
     local found lines line failed=0
     found=$(find_preset "$1") || die "no preset called $1. Your presets:$(printf '\n'; list)"
     mapfile -t lines <<<"$found"
+    # Asked here, once, and not again for every folder of the preset.
+    [[ $found == *$'\t'usb:* ]] && choose_stick
     # Each folder on its own (the brackets), so one that can't be copied, for
     # example an empty one, doesn't stop the rest.
     for line in "${lines[@]}"; do
@@ -192,7 +225,14 @@ run_preset() {   # run_preset NAME
 sync_folders() {
     local from to name=${3:-} disk deletions count
     from=$(realpath -m -- "$(expand "$1")")
-    to=$(realpath -m -- "$(expand "$2")")
+    if [[ $2 == usb:* ]]; then
+        [[ -n $stick ]] || choose_stick
+        to=$(on_stick "$2")
+        # "usb:" alone or "usb:.." would make the whole USB a copy.
+        [[ $to == "$stick"/?* ]] || die "$2 must name a folder on the USB, like usb:Music"
+    else
+        to=$(realpath -m -- "$(expand "$2")")
+    fi
 
     # Safety checks. Each one stops a mistake that --delete would make costly.
     [[ -d $from ]] || die "$from (copy from) is not a folder"
@@ -213,7 +253,18 @@ sync_folders() {
         exit 1
     fi
 
-    [[ -n $name ]] || offer_save "$from" "$to"
+    if [[ $2 == usb:* && ! -d $to ]]; then
+        echo "There is no ${to##*/} folder on ${stick##*/}."
+        if ((!dry && !yes)); then
+            local create=""
+            read -rp "Make one and copy $from into it? [y/N] " create || true
+            [[ $create == [yY]* ]] || { echo "Stopped. Nothing was changed."; exit 1; }
+        fi
+    fi
+
+    if [[ -z $name ]]; then
+        if [[ $2 == usb:* ]]; then offer_save "$from" "$2"; else offer_save "$from" "$to"; fi
+    fi
     local label=${name:-$from}
 
     # -r folders, -t keep dates (so unchanged files are skipped next time),
@@ -250,7 +301,7 @@ sync_folders() {
     echo "$me: done"
 }
 
-dry=0 yes=0 args=() from="" to=""
+dry=0 yes=0 args=() from="" to="" stick=""
 for a in "$@"; do
     case $a in
         -n | --dry-run) dry=1 ;;
