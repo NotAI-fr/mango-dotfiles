@@ -27,6 +27,7 @@
 #      mpdscribble), the Radeon kept powered on, and your own tools: juice-lyrics, the Discord music
 #      status with album art, and `study` (from your private Study repo).
 #   7. fish as your shell, and ly as the login screen (tty1 still works too).
+# Last, it lists the extra apps from packages/extras.txt and you pick some or none.
 
 set -euo pipefail
 
@@ -425,6 +426,42 @@ else
         warn "Could not switch off the text login on tty2."
     run sudo systemctl enable ly@tty2.service ||
         warn "Could not turn on ly. Log in on tty1 instead and Mango starts."
+fi
+
+# ---------------------------------------------------------------------------
+step "Extra apps (packages/extras.txt)"
+
+# Last on purpose: the desktop is already set up, so nothing here can stop it.
+extras=()
+while read -r pkg about; do
+    [[ -z $pkg || $pkg == \#* ]] && continue
+    pacman -Q "$pkg" >/dev/null 2>&1 && continue
+    extras+=("$pkg")
+    printf '    %2d) %-20s %s\n' "${#extras[@]}" "$pkg" "${about#\# }"
+done <"$repo/packages/extras.txt"
+
+if ((${#extras[@]} == 0)); then
+    info "You already have all of them."
+elif $dry_run; then
+    info "A real run asks which of these to install."
+else
+    read -rp "    Which ones? Numbers with spaces (1 3), a for all, Enter for none: " answer || true
+    picked=()
+    if [[ $answer == [aA]* ]]; then
+        picked=("${extras[@]}")
+    else
+        for number in ${answer//,/ }; do
+            if [[ $number =~ ^[1-9][0-9]?$ ]] && ((number <= ${#extras[@]})); then
+                picked+=("${extras[number - 1]}")
+            else
+                warn "Extra apps: there is no number '$number'. Run the script again to pick more."
+            fi
+        done
+    fi
+    if ((${#picked[@]})); then
+        paru -S --needed "${picked[@]}" ||
+            warn "Some extra apps did not install. Try: paru -S --needed ${picked[*]}"
+    fi
 fi
 
 # ---------------------------------------------------------------------------

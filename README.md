@@ -54,7 +54,7 @@ They all share `modules.jsonc`. A bar's own folder only sets where modules go an
 ```
 home/       one folder per app, symlinked into ~ with GNU Stow
 themes/     palettes, one colour template per app, matugen config
-packages/   pacman.txt and aur.txt (what install.sh installs), my-pc.txt (what is on my PC)
+packages/   pacman.txt and aur.txt (what install.sh installs), extras.txt (apps it offers at the end), my-pc.txt (what is on my PC)
 tests/      bash tests for the scripts
 install.sh
 ```

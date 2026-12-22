@@ -18,5 +18,4 @@ vesktop-bin             # Discord client (ready-made; the name installed on this
 budslink-git            # earbuds app (Sony WF-C510: EQ, controls, transparency); the name on the old PC
 mpd-discord-rpc         # Discord status for mpd: its service file; install.sh
                         # builds the patched program with album art over it
-claude-desktop          # Claude app
 qimgv                   # image viewer and quick editor (crop X, resize R, rename F2); Qt 6, tagged release
