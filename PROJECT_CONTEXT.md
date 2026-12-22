@@ -57,6 +57,10 @@ Don't reopen these without new evidence.
   after a reboot. A new app of that kind needs the same.
 - **Secrets never go in git.** `secrets-backup` packs them, plus the games
   list and saves, for a USB stick; `install.sh --secrets FILE` restores them.
+  Projects go in a second archive as whole folders, `.git` included: simpler
+  than working out what is missing from GitHub, and it catches unpushed work.
+  Without `--secrets` the installer offers to look on a USB stick (David keeps
+  the backup on his Ventoy one), before Syncthing makes a new identity.
   Game saves kept in the Windows registry are not found.
 
 ### Mango
@@ -335,7 +339,8 @@ Don't bring these back without a new request from David.
      a key brings it back.
   9. Super+K and Super+Comma: columns line up; Enter opens ox, Alt+Enter Kate.
   10. Super+P: the recording plays back fine (Intel encoder).
-  11. `secrets-backup` and `folder-sync backup` onto the USB stick.
+  11. `secrets-backup` (now with projects) and `folder-sync backup` onto the
+      USB stick.
   12. `walls`: previews, add, remove, `walls shrink`.
   13. Balatro through `games` runs on the Radeon (`gpu glxinfo -B` names the
       AMD chip; `journalctl -k -b` shows no "ring gfx test failed"). After

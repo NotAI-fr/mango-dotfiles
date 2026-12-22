@@ -119,7 +119,7 @@ new_home() {
 }
 installer() {
     out="$work/out"
-    printf '%s\n' "${answer:-y}" "${extras:-}" | HOME="$home" PATH="$fakes:$hostbin" TMPDIR="$work" \
+    printf '%s\n' "${answer:-y}" "${stick:-}" "${extras:-}" | HOME="$home" PATH="$fakes:$hostbin" TMPDIR="$work" \
         bash "$repo/install.sh" "$@" >"$out" 2>&1
 }
 links_to_repo() { [[ -L $1 && $(readlink -f "$1") == "$repo"/* ]]; }
@@ -254,11 +254,11 @@ check "extras: Enter installed something" not grep -q "paru -S .*${extra[0]}" "$
 check "extras: also in the lists that always install" not grep -qwF "$(printf '%s\n' "${extra[@]}")" \
     <(sed 's/#.*//' "$repo/packages/pacman.txt" "$repo/packages/aur.txt")
 : >"$FAKE_LOG"
-answer="1, 3 9" installer   # a second run asks nothing about the AUR list
+answer=n stick="1, 3 9" installer   # a second run asks nothing about the AUR list: n skips the stick
 check "extras: 1 and 3 not installed" grep -qx "paru -S --needed ${extra[0]} ${extra[2]}" "$FAKE_LOG"
 check "extras: wrong number not reported" said "there is no number '9'"
 : >"$FAKE_LOG"
-answer=a installer
+answer=n stick=a installer
 check "extras: a did not install just the one left" grep -qx "paru -S --needed ${extra[1]}" "$FAKE_LOG"
 installer
 check "extras: installed ones still offered" said "You already have all of them."
@@ -318,6 +318,27 @@ echo "60 1" >"$old/.local/state/games/one.played"
 echo "save one" >"$old/Games/one/drive_c/users/steamuser/Saved Games/a b.sav"
 echo "save two" >"$old/Games/two/drive_c/Games/Two/Saves/Slot é/1.sav"
 echo "huge" >"$old/Games/two/drive_c/Games/Two/two.exe"
+# A project with a file git ignores, an app and libraries; keys inside and outside it.
+mkdir -p "$old/Projects/app/.git" "$old/Projects/app/node_modules/x" "$old/Documents/claude-notes" "$old/.ssh" "$old/.cache"
+echo "TOKEN=1" >"$old/Projects/app/.env"
+echo commit >"$old/Projects/app/.git/HEAD"
+echo key >"$old/Projects/app/release.jks"
+echo mine >"$old/Projects/app/app.apk"
+mkdir -p "$old/Projects/phone-setup/apk/x" "$old/.usha/browser-profile" "$old/.claude/projects/p/memory" "$old/.local/share/keyrings"
+echo big >"$old/Projects/phone-setup/apk/x/other.apk"
+echo login >"$old/.usha/credentials.toml"
+echo junk >"$old/.usha/browser-profile/junk"
+echo note >"$old/.claude/projects/p/memory/note.md"
+echo chat >"$old/.claude/projects/p/junk.jsonl"
+echo ring >"$old/.local/share/keyrings/junk.keystore"
+echo lib >"$old/Projects/app/node_modules/x/x.js"
+echo note >"$old/Documents/claude-notes/MEMORY.md"
+echo private >"$old/Documents/letter.txt"
+echo ssh >"$old/.ssh/id_ed25519"
+chmod 700 "$old/.ssh"
+chmod 600 "$old/.ssh/id_ed25519"
+echo key >"$old/My key.keystore"
+echo key >"$old/.cache/junk.keystore"
 mkdir -p "$work/usb"
 echo "older backup" >"$work/usb/secrets.tar.gz"
 HOME="$old" bash "$repo/home/bin/.local/bin/secrets-backup" "$work/usb" >"$work/backup-out" 2>&1
@@ -329,6 +350,10 @@ check "secrets-backup is silent about saves it can't take" grep -q "skipped (not
 check "secrets-backup failed: $(cat "$work/backup-out")" test -f "$work/usb/secrets.tar.gz"
 check "secrets archive is readable by others" test "$(stat -c %a "$work/usb/secrets.tar.gz")" = 600
 check "secrets-backup took Syncthing's index" not grep -q index-v2 <(tar -tzf "$work/usb/secrets.tar.gz")
+packed=$(tar -tzf "$work/usb/projects.tar.gz")
+check "projects: left something out: $packed" test "$(grep -cxE 'Projects/app/(\.env|\.git/HEAD|release\.jks|app\.apk)|\.usha/credentials\.toml|\.claude/projects/p/memory/note\.md|Documents/claude-notes/MEMORY\.md|\.ssh/id_ed25519|My key\.keystore' <<<"$packed")" = 9
+check "projects: took apps, libraries, caches or other documents" not grep -qE 'other\.apk|node_modules|junk|letter' <<<"$packed"
+check "projects: outside signing key not named" grep -q "signing key: ~/My key.keystore" "$work/backup-out"
 
 new_home secrets-dry
 installer --dry-run --secrets "$work/usb/secrets.tar.gz"
@@ -353,6 +378,10 @@ check "game launcher not restored" test -f "$home/.local/share/applications/game
 check "playtime not restored" test -f "$home/.local/state/games/one.played"
 check "save in the prefix not restored" cmp -s {"$home","$old"}"/Games/one/drive_c/users/steamuser/Saved Games/a b.sav"
 check "save next to the exe not restored" cmp -s {"$home","$old"}"/Games/two/drive_c/Games/Two/Saves/Slot é/1.sav"
+check "ignored project file not restored" cmp -s {"$home","$old"}/Projects/app/.env
+check "local Claude note not restored" test -f "$home/.claude/projects/p/memory/note.md"
+check "signing key not restored" test -f "$home/My key.keystore"
+check "ssh key readable by others" test "$(stat -c %a "$home/.ssh/id_ed25519")" = 600
 check "restore doesn't count the saves" said "and 2 game save files"
 check "mpdscribble not turned on" logged "systemctl --user enable --now mpdscribble.service"
 # Restored inside step 6, which turns the services on after it.
@@ -360,6 +389,29 @@ step6=$(grep -n "6/7" "$out" | cut -d: -f1)
 restored=$(grep -n "Restoring from" "$out" | cut -d: -f1)
 step7=$(grep -n "7/7" "$out" | cut -d: -f1)
 check "restore not inside step 6" test "${step6:-0}" -lt "${restored:-0}" -a "${restored:-0}" -lt "${step7:-0}"
+
+# No --secrets, but y to the USB stick question: the stick that isn't open yet
+# is opened, its backup put back, and it is closed again. No stick: asks again.
+fake lsblk '[[ -n ${FAKE_STICK:-} ]] && printf "0 /dev/sda1 ext4\n1 /dev/sdb\n1 /dev/sdb1 exfat\n"; exit 0'
+fake findmnt 'exit 1'
+fake mount "$log_line"'; cp -r "$FAKE_STICK/." "${@: -1}/"'
+fake mountpoint 'exit 0'
+fake umount "$log_line"'; rm -rf "${1:?}"/*'
+mkdir -p "$work/ventoy/secrets-backup"
+cp "$work"/usb/{secrets,projects}.tar.gz "$work/ventoy/secrets-backup/"
+new_home stick
+FAKE_STICK="$work/ventoy" stick=y installer
+check "stick run failed: $(tail -5 "$out")" test $? -eq 0
+check "stick not opened read-only" logged "mount -o ro /dev/sdb1"
+check "internal disk was opened" not logged "/dev/sda1"
+check "backup on the stick not put back" test "$(cat "$home/.local/state/syncthing/key.pem" 2>/dev/null)" = "old key.pem"
+check "projects on the stick not put back" test -f "$home/Projects/app/.env"
+check "stick not closed" logged "sudo umount"
+new_home stick-none
+stick=y installer
+check "no stick: run failed" test $? -eq 0
+check "no stick: not explained" said "No secrets.tar.gz on any USB stick"
+home="$work/secrets" FAKE_STATE="$work/state-secrets" FAKE_LOG="$work/log-secrets"
 
 # Run again after Syncthing made changes: nothing is overwritten.
 echo "changed by syncthing" >"$home/.local/state/syncthing/config.xml"
@@ -375,6 +427,15 @@ new_home secrets-evil
 installer --secrets "$work/evil.tar.gz"
 check "foreign archive was unpacked" not test -e "$home/.bashrc"
 check "foreign archive not reported" said "Did not restore"
+
+# The same for the projects archive next to it.
+mkdir -p "$work/evil-usb"
+cp "$work/usb/secrets.tar.gz" "$work/evil-usb/"
+cp "$work/evil.tar.gz" "$work/evil-usb/projects.tar.gz"
+new_home projects-evil
+installer --secrets "$work/evil-usb/secrets.tar.gz"
+check "foreign projects archive was unpacked" not test -e "$home/.bashrc"
+check "foreign projects archive not reported" said "Did not restore $work/evil-usb/projects.tar.gz"
 
 # A missing file stops before anything happens.
 new_home secrets-missing

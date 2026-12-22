@@ -92,7 +92,7 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `dots` | Saves, undoes and pulls the dotfiles without git (see above). `dots doctor` checks the setup for problems. | |
 | `folder-sync` | Makes one folder an exact copy of another (my music onto the USB stick). Saves pairs as presets; `folder-sync backup` copies my School and Documents folders. | |
 | `cache-clean` (`cc`) | Frees space from old package downloads and build folders. Asks first; `-n` only shows what would go. | |
-| `secrets-backup DIR` | Packs what never goes in git into one archive: logins and keys (Syncthing, Last.fm, VPN), and my games list and save files. | |
+| `secrets-backup DIR` | Packs what never goes in git into two archives: logins and keys (Syncthing, Last.fm, VPN), my games list and save files, and my projects with their signing keys. | |
 | `vpn` | Proton VPN on and off, and a server menu (the VPN tile in SwayNC). | Free WireGuard files from [account.protonvpn.com](https://account.protonvpn.com) (Downloads > WireGuard), added once with `vpn add FILE`. |
 | `buds` | Earbuds ambient sound on and off (the Ambient tile in SwayNC). | Sony earbuds paired, and budslink (AUR, in `aur.txt`). |
 | `connect-panel` | The Wi-Fi panel (`connect-panel wifi`: `Super+Shift+W`, the bar's Wi-Fi icon) and the Bluetooth + earbuds panel (`connect-panel bluetooth`: `Super+B`, the bar's Bluetooth icon): networks and devices live, passwords typed in place, earbud controls. `--demo` shows made-up ones. | Earbud controls need budslink (AUR, in `aur.txt`). |
@@ -194,11 +194,13 @@ cd ~/mango-dotfiles
 
 Leave the repo where you cloned it, since everything in `~` links into it. `--depth 1` downloads only the latest version (about 50 MB); without it you also get every old wallpaper (about 500 MB). `dots save` and `dots pull` work either way.
 
-Logins and keys aren't in the repo. `secrets-backup /path/to/usb` packs up my Syncthing identity, Last.fm login, VPN configs, games list and save files, and this restores them on a new install:
+Logins and keys aren't in the repo. `secrets-backup /path/to/usb` packs up my Syncthing identity, Last.fm login, VPN configs, games list, save files and projects, and this restores them on a new install:
 
 ```
 ./install.sh --secrets /path/to/usb/secrets.tar.gz
 ```
+
+Without `--secrets`, the installer asks near the end whether to look for the backup on a USB stick. The Ventoy install stick works: files can sit next to the ISOs.
 
 ## Credits
 

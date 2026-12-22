@@ -7,7 +7,8 @@
 #                           also put back Syncthing's identity, the
 #                           mpdscribble login, the Proton VPN server files
 #                           and your games list and saves from FILE, made on the old
-#                           computer by `secrets-backup` (both options mix)
+#                           computer by `secrets-backup` (both options mix).
+#                           Without it, step 6 offers to look on a USB stick.
 #
 # Run it as your normal user (not root), from the cloned repo. It asks for
 # your password (sudo) when it installs packages. It is safe to run again:
@@ -282,6 +283,43 @@ secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.l
 # a prefix's C:/users or a folder with one of the names `games` looks for.
 game_paths='^(\.config/games/[^/]+\.conf|\.local/share/applications/games-[^/]+\.desktop|\.local/state/games/[^/]+\.played)$'
 save_paths='^[^./][^/]*/(.+/)?(drive_c/users|saves?|saved|save ?games?|saved ?games|save ?data|preferences|profiles|user ?data)/.+'
+# Your projects, which `secrets-backup` packs into projects.tar.gz next to it.
+project_paths='^(Projects|Study|claude-workspace|Documents/claude-notes|\.config/999|\.local/share/999|\.usha|\.claude/projects/[^/]+/memory|\.android|\.ssh|\.gnupg)/|\.(jks|keystore|p12|pfx)$'
+# Look for the newest secrets.tar.gz on the USB sticks that are plugged in, at
+# the top or one folder down. A stick that isn't open yet is opened read-only
+# in $stick; it is closed again after the restore.
+stick=""
+find_backup() {
+    local hotplug dev fs dir
+    while read -r hotplug dev fs; do
+        [[ $hotplug == 1 && -n $fs ]] || continue
+        dir=$(findmnt -nfo TARGET "$dev" || true)
+        if [[ -z $dir ]]; then
+            stick=$(mktemp -d)
+            dir=$stick
+            sudo mount -o ro "$dev" "$stick" 2>/dev/null </dev/null || { close_stick; continue; }
+        fi
+        secrets=$(find "$dir" -maxdepth 2 -name secrets.tar.gz -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+        [[ -n $secrets ]] && return 0
+        close_stick
+    done < <(lsblk -rnpo HOTPLUG,PATH,FSTYPE)
+    return 1
+}
+close_stick() {
+    [[ -n $stick ]] || return 0
+    mountpoint -q "$stick" && sudo umount "$stick"
+    rmdir "$stick" || true
+    stick=""
+}
+# Asked here and not at the very end: once Syncthing has started it has made
+# itself a new identity, and the old one would no longer be put back.
+if [[ -z $secrets ]] && ! $dry_run; then
+    while read -rp "    Put your backup back from a USB stick? Plug it in and type y, or Enter to skip: " answer &&
+        [[ $answer == [yY]* ]]; do
+        find_backup && break
+        info "No secrets.tar.gz on any USB stick I can see."
+    done
+fi
 if [[ -z $secrets ]]; then
     info "No --secrets file given: Syncthing starts as a new device and"
     info "mpdscribble stays off. Run again with --secrets FILE to put them back."
@@ -303,7 +341,21 @@ else
     while IFS= read -r path; do
         run chmod 600 "$HOME/$path"
     done < <(grep -aE "$secret_paths" <<<"$listing" || true)
+
+    projects="$(dirname "$secrets")/projects.tar.gz"
+    if [[ ! -f $projects ]]; then
+        info "No projects.tar.gz next to it, so no projects to put back."
+    elif ! listing=$(tar -tzf "$projects" --quoting-style=literal 2>/dev/null); then
+        warn "Did not restore $projects: it is not a readable .tar.gz archive."
+    elif unexpected=$(grep -aEiv "$project_paths" <<<"$listing"); then
+        warn "Did not restore $projects: it holds files secrets-backup never writes: $(head -3 <<<"$unexpected" | tr '\n' ' ')"
+    else
+        info "Restoring your projects from $projects"
+        run tar -xzf "$projects" -C "$HOME" --skip-old-files --no-same-owner ||
+            warn "Some project files could not be put back."
+    fi
 fi
+close_stick
 
 run sudo systemctl enable --now bluetooth.service ||
     warn "Could not turn on Bluetooth."
