@@ -92,7 +92,7 @@ Small commands of my own, in [`home/bin/.local/bin`](home/bin/.local/bin). Run a
 | `dots` | Saves, undoes and pulls the dotfiles without git (see above). `dots doctor` checks the setup for problems. | |
 | `folder-sync` | Makes one folder an exact copy of another (my music onto the USB stick). Saves pairs as presets. | |
 | `cache-clean` (`cc`) | Frees space from old package downloads and build folders. Asks first; `-n` only shows what would go. | |
-| `secrets-backup DIR` | Packs logins and keys that never go in git (Syncthing, Last.fm, VPN) into one archive. | |
+| `secrets-backup DIR` | Packs what never goes in git into one archive: logins and keys (Syncthing, Last.fm, VPN), and my games list and save files. | |
 | `vpn` | Proton VPN on and off, and a server menu (the VPN tile in SwayNC). | Free WireGuard files from [account.protonvpn.com](https://account.protonvpn.com) (Downloads > WireGuard), added once with `vpn add FILE`. |
 | `buds` | Earbuds ambient sound on and off (the Ambient tile in SwayNC). | Sony earbuds paired, and budslink (AUR, in `aur.txt`). |
 | `connect-panel` | The Wi-Fi panel (`connect-panel wifi`: `Super+Shift+W`, the bar's Wi-Fi icon) and the Bluetooth + earbuds panel (`connect-panel bluetooth`: `Super+B`, the bar's Bluetooth icon): networks and devices live, passwords typed in place, earbud controls. `--demo` shows made-up ones. | Earbud controls need budslink (AUR, in `aur.txt`). |
@@ -192,7 +192,7 @@ cd ~/mango-dotfiles
 
 Leave the repo where you cloned it, since everything in `~` links into it. The wallpapers make it a big clone.
 
-Logins and keys aren't in the repo. `secrets-backup /path/to/usb` packs up my Syncthing identity, Last.fm login and VPN configs, and this restores them on a new install:
+Logins and keys aren't in the repo. `secrets-backup /path/to/usb` packs up my Syncthing identity, Last.fm login, VPN configs, games list and save files, and this restores them on a new install:
 
 ```
 ./install.sh --secrets /path/to/usb/secrets.tar.gz

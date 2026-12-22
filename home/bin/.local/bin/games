@@ -12,6 +12,7 @@
 #   games folder NAME           open the game's folder
 #   games remove NAME           take a game off the list (asks about its prefix)
 #   games list                  print your games
+#   games saves                 print every save file (secrets-backup copies them)
 #
 # How it fits together:
 # - umu-run (package umu-launcher) does the hard part: it runs a Windows .exe
@@ -55,7 +56,7 @@ die() { echo "$me: $*" >&2; notify "$*"; exit 1; }
 say() { printf '%s\n' "$*"; }
 
 usage() {
-    sed -n '5,14s/^# \{0,1\}//p' "$self"
+    sed -n '5,15s/^# \{0,1\}//p' "$self"
     exit "${1:-0}"
 }
 
@@ -433,15 +434,23 @@ pick_exe() {
 }
 
 # Ask for a name that isn't taken yet. Prints "slug<TAB>name".
+# A game on the list whose files are gone (after a reinstall, when
+# secrets-backup put back its settings and saves) may be named: it's put back.
 ask_name() {
-    local suggestion=${1:-} name slug
+    local suggestion=${1:-} name slug found
     while true; do
         read -rep "Name of the game${suggestion:+ [$suggestion]}: " name || return 1
         name=${name:-$suggestion}
         name=$(echo "$name" | tr -d '\t')
         [[ -n ${name// /} ]] || { say "Please type a name." >&2; continue; }
         slug=$(slugify "$name")
-        if [[ -f $(conf_of "$slug") ]] || (notify() { :; }; find_game "$name") >/dev/null 2>&1; then
+        # (only a question here, so a "no" is not worth a notification)
+        if found=$(notify() { :; }; find_game "$name" 2>/dev/null) && [[ ! -f $(exe_of "$found") ]]; then
+            say "\"$name\" is on your list, but its files are gone. Putting it back with its old settings and saves." >&2
+            printf '%s\t%s' "$found" "$(get "$found" name)"
+            return 0
+        fi
+        if [[ -f $(conf_of "$slug") ]] || [[ -n $found ]]; then
             say "\"$name\" is already on your list; pick another name." >&2
             continue
         fi
@@ -475,6 +484,8 @@ install_game() {
     picked=$(ask_name) || return 0
     slug=${picked%%$'\t'*} name=${picked#*$'\t'}
     prefix="$games_dir/$slug"
+    local known=0   # already on the list: keep its settings and its prefix
+    [[ -f $(conf_of "$slug") ]] && known=1 && prefix=$(prefix_of "$slug")
 
     local existed=0
     [[ -d $prefix ]] && existed=1 && say "Note: $(shorten "$prefix") already exists; the installer runs inside it."
@@ -489,6 +500,12 @@ install_game() {
     ((err == 0)) || say "The installer stopped with an error ($err); its log: $(shorten "$log")"
     say "- installer closed. Looking for the game's exe..."
 
+    if ((known)) && [[ -f $(exe_of "$slug") ]]; then
+        rm -f "$before"
+        write_desktop "$slug"
+        say "$name is back, with the settings and saves it had."
+        return 0
+    fi
     if ! exe=$(pick_exe "$prefix" "$before"); then
         rm -f "$before"
         say "Nothing was saved."
@@ -500,12 +517,24 @@ install_game() {
         return 0
     fi
     rm -f "$before"
+    if ((known)); then relink_game "$slug" "$exe"; return; fi
     flags=$(ask_flags)
     # Inside the prefix: store the path relative to it, so moving ~/Games is easy.
     [[ $exe == "$prefix/"* ]] && exe=${exe#"$prefix/"} || exe=$(shorten "$exe")
     save_game "$slug" "$name" "$prefix" "$exe" "$flags"
     say "Saved $name. It's in the app launcher, and in: $me"
     say "  You can delete the installer now: $(shorten "$setup")"
+}
+
+# relink_game SLUG EXE: point a game that's on the list at its new exe. Its
+# prefix (where the saves are) and all its settings stay as they were.
+relink_game() {
+    local prefix exe=$2
+    prefix=$(prefix_of "$1")
+    [[ $exe == "$prefix/"* ]] && exe=${exe#"$prefix/"} || exe=$(shorten "$exe")
+    set_key "$1" exe "$exe"
+    write_desktop "$1"
+    say "$(get "$1" name) is back, with the settings and saves it had."
 }
 
 # Where a new prefix goes: ~/Games/SLUG, unless that is (or, ignoring
@@ -533,6 +562,7 @@ add_game() {
     exe=$(realpath -- "$exe")
     picked=$(ask_name "$(basename "$(dirname "$exe")")") || return 0
     slug=${picked%%$'\t'*} name=${picked#*$'\t'}
+    if [[ -f $(conf_of "$slug") ]]; then relink_game "$slug" "$exe"; return; fi
     # Already inside a prefix (for example one Lutris made)? Keep using it.
     if [[ $exe == */drive_c/* ]]; then
         prefix=${exe%%/drive_c/*}
@@ -791,6 +821,41 @@ remove_game() {
     fi
 }
 
+# --- Save files -------------------------------------------------------------
+
+# Folder names that hold saves or settings when a game keeps them next to its
+# own files, as ULTRAKILL does. install.sh accepts the same names.
+save_dirs='saves?|saved|save ?games?|saved ?games|save ?data|preferences|profiles|user ?data'
+
+# saves_of SLUG -> its save files, one full path per line. Games keep saves in:
+# - the prefix's C:/users (Documents, AppData, ...). Everything there is
+#   taken except caches, logs and Windows' own files;
+# - or a folder like Saves next to the exe.
+# Not found: saves a game keeps in the Windows registry, or in a folder with
+# another name. Links are never followed.
+saves_of() {
+    local prefix dir
+    prefix=$(prefix_of "$1")
+    dir=$(dirname "$(exe_of "$1")")
+    {
+        [[ -d $prefix/drive_c/users ]] && find "$prefix/drive_c/users" -type f \
+            -not -ipath '*/Temp/*' -not -ipath '*/Microsoft/Windows/*' \
+            -not -ipath '*/dxvk/*' -not -ipath '*/D3DSCache/*' -not -ipath '*/CrashDumps/*' \
+            -not -ipath '*/Unity/*/Analytics/*' -not -iname '*.log' -not -name $'*\n*'
+        [[ -d $dir ]] && find "$dir" -maxdepth 3 -type d -regextype posix-extended \
+            -iregex ".*/($save_dirs)" -exec find {} -type f -not -iname '*.log' -not -name $'*\n*' \;
+    } 2>/dev/null | sort -u
+}
+
+# "NAME<TAB>path" lines for every game (or only the ones named).
+print_saves() {
+    local slug path which
+    if (($#)); then which=$(find_game "$*") || exit 1; else which=$(slugs); fi
+    for slug in $which; do
+        while IFS= read -r path; do printf '%s\t%s\n' "$slug" "$path"; done < <(saves_of "$slug")
+    done
+}
+
 # --- The list ---------------------------------------------------------------
 
 preview() {
@@ -878,6 +943,7 @@ case $command in
     remove | rm) need_name "$@"; remove_game "$*" ;;
     winetricks) need_name "$@"; winetricks "$@" ;;
     folder) need_name "$@"; open_folder "$*" ;;
+    saves) print_saves "$@" ;;
     update) update_all ;;
     preview) preview "${1:-}" ;;
     *) menu "$command${*:+ $*}" ;;

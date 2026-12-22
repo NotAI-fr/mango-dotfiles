@@ -79,7 +79,7 @@ These are agreed. Don't reopen them without new evidence.
   power-profiles-daemon and ly, makes fish the shell, installs juice-lyrics
   (pipx) and builds the patched mpd-discord-rpc (album art). `--dry-run`
   changes nothing; `--secrets FILE` restores the `secrets-backup` archive
-  (Syncthing identity, mpdscribble login, VPN files). Safe to run again.
+  (Syncthing identity, mpdscribble login, VPN files, games list and saves). Safe to run again.
 - **Two kinds of package list** (David, 2026-12-21, so trying apps doesn't
   bloat the installer). `packages/pacman.txt` and `aur.txt` are what
   `install.sh` installs; they change only when David and Claude decide.
@@ -98,6 +98,11 @@ These are agreed. Don't reopen them without new evidence.
   `home/keyring/` (flags files their AUR launchers read; a launcher copy for
   Proton Pass). Without it they forget their logins after a reboot.
 - **Secrets are never in git.** `secrets-backup` packs them for a USB stick.
+  Since 2026-12-21 also the games list and save files (never the games).
+  `games saves` finds saves: the prefix's `C:/users`, and folders named like
+  `Saves` next to the exe (ULTRAKILL). Registry saves are not found.
+  `install.sh --secrets` puts them back; then installing or adding a game
+  under the same name keeps its old settings, prefix and saves.
 - **Mango only.** No i3 coexistence.
 
 ### Mango config
@@ -306,7 +311,12 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   card vanished and came back): every battery keeps its tile ("–" when
   not reporting or reading 0); earbuds stay known when budslink briefly
   drops them; the card stays through Bluetooth blips of up to 8 s
-  (BUDS_GRACE). Each section is one solid card (surface_container 96%,
+  (BUDS_GRACE).
+- Click-outside, take 2 (2026-12-21, David: Esc works; outside clicks are
+  swallowed but don't close it): the backdrop now listens with
+  EventControllerLegacy (raw events, capture phase) instead of a click
+  gesture. `CONNECT_PANEL_DEBUG=1 connect-panel wifi` (after
+  `pkill -f connect-panel`) prints show/hide and every backdrop event. Each section is one solid card (surface_container 96%,
   one accent edge; no outer frame, which looked like two borders). The
   earbud level moves in steps of 5 (scroll and drag).
 - Wired (David, 2026-12-21): a "Wired" card above Wi-Fi in the Wi-Fi panel,
@@ -642,7 +652,9 @@ Not stowed:
   its login after a reboot; the 2026-12-19 speed fixes (Vesktop appearing
   ~15 s after login, Discord covers still showing, `mpd-discord-art
   status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` on his PC with the Ctrl-R repo filter and AUR versions (2026-12-21: tried in a real fish + fzf with made-up packages); recordings through
-  the Intel encoder; `dots doctor` on his real home folder (it may list
+  the Intel encoder; `secrets-backup` onto his USB stick with the games list
+  and saves (2026-12-22: save places read off his PC, never run there;
+  restoring under real Proton untried); `dots doctor` on his real home folder (it may list
   things the tests didn't foresee); GIFs staying
   visible on hover in Vesktop's GIF picker (selector not checked against
   the live Discord page); kitty at 95% opacity over busy walls; ox's
