@@ -5,8 +5,8 @@
 #   ./install.sh --dry-run  only show what would happen; changes nothing
 #   ./install.sh --secrets FILE
 #                           also put back Syncthing's identity, the
-#                           mpdscribble login and the Proton VPN server
-#                           files from FILE, made on the old
+#                           mpdscribble login, the Proton VPN server files
+#                           and your games list and saves from FILE, made on the old
 #                           computer by `secrets-backup` (both options mix)
 #
 # Run it as your normal user (not root), from the cloned repo. It asks for
@@ -277,26 +277,31 @@ step "6/7 Private files, background services and your own tools"
 # The VPN files are set up in NetworkManager the first time you press the VPN
 # button (`vpn on`), since NetworkManager may only start after a reboot.
 secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.local/state/syncthing/config\.xml|\.config/mpdscribble/mpdscribble\.conf|\.local/share/vpn/[A-Za-z0-9-]+\.conf)$'
+# The games list, and game saves: only in a normal (not hidden) folder, inside
+# a prefix's C:/users or a folder with one of the names `games` looks for.
+game_paths='^(\.config/games/[^/]+\.conf|\.local/share/applications/games-[^/]+\.desktop|\.local/state/games/[^/]+\.played)$'
+save_paths='^[^./][^/]*/(.+/)?(drive_c/users|saves?|saved|save ?games?|saved ?games|save ?data|preferences|profiles|user ?data)/.+'
 if [[ -z $secrets ]]; then
     info "No --secrets file given: Syncthing starts as a new device and"
     info "mpdscribble stays off. Run again with --secrets FILE to put them back."
-elif ! listing=$(tar -tzf "$secrets" 2>/dev/null); then
+elif ! listing=$(tar -tzf "$secrets" --quoting-style=literal 2>/dev/null); then
     warn "Did not restore $secrets: it is not a readable .tar.gz archive."
-elif unexpected=$(grep -Ev "$secret_paths" <<<"$listing"); then
+elif unexpected=$(grep -aEv "$secret_paths|$game_paths" <<<"$listing" | grep -aEiv "$save_paths"); then
     # Only the files secrets-backup writes are accepted, so a wrong or
     # damaged archive can't scatter files around your home folder.
     warn "Did not restore $secrets: it holds files secrets-backup never writes: $(echo "$unexpected" | head -3 | tr '\n' ' ')"
 else
     info "Restoring from $secrets:"
-    sed 's/^/      ~\//' <<<"$listing"
+    grep -aE "$secret_paths|$game_paths" <<<"$listing" | sed 's/^/      ~\//' || true
+    info "and $(grep -aEic "$save_paths" <<<"$listing" || true) game save files (games themselves: download again, then \`games install\` or \`games add\` with the same name)"
     # ~/.cache/mpdscribble holds mpdscribble's offline journal (its config
     # points there; it can't write to /var/cache as you).
     run mkdir -p "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.cache/mpdscribble" "$HOME/.local/share/vpn"
     run chmod 700 "$HOME/.local/state/syncthing" "$HOME/.config/mpdscribble" "$HOME/.local/share/vpn"
     run tar -xzf "$secrets" -C "$HOME" --skip-old-files --no-same-owner
-    for path in $listing; do
+    while IFS= read -r path; do
         run chmod 600 "$HOME/$path"
-    done
+    done < <(grep -aE "$secret_paths" <<<"$listing" || true)
 fi
 
 run sudo systemctl enable --now bluetooth.service ||

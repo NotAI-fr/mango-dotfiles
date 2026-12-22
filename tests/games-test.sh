@@ -543,5 +543,48 @@ cp "$fakes/fzf" "$nofakes/"
 HOME="$home" PATH="$nofakes:/usr/bin:/bin" "$games" install "$setup" >"$work/no-umu.out" 2>&1 </dev/null
 check "no umu: says to install umu-launcher" grep -qF "sudo pacman -S umu-launcher" "$work/no-umu.out"
 
+# 15. Save files, laid out as on David's PC: Balatro keeps them in the
+#     prefix, ULTRAKILL next to its exe. Then a reinstall: only the settings
+#     and saves are there, and the same name picks them up again.
+new_home
+mkdir -p "$home/.config/games"
+bal="$home/Games/balatro/drive_c/users/steamuser/AppData"
+ultra="$home/Games/ultrakill/drive_c/Games/ULTRAKILL"
+mkdir -p "$bal/Roaming/Balatro/1" "$bal/Local/Temp" "$bal/Local/dxvk" "$bal/Roaming/Microsoft/Windows" \
+    "$home/Games/Balatro" "$ultra/Saves/Slot 1" "$ultra/Preferences" "$ultra/ULTRAKILL_Data"
+touch "$bal/Roaming/Balatro/1/save.jkr" "$bal/Local/Temp/junk" "$bal/Local/dxvk/a.bin" "$bal/Roaming/Balatro/x.log" \
+    "$bal/Roaming/Microsoft/Windows/w" "$home/Games/Balatro/Balatro.exe" \
+    "$ultra/ULTRAKILL.exe" "$ultra/Saves/Slot 1/general.bepis" "$ultra/Preferences/Prefs.json" "$ultra/ULTRAKILL_Data/big"
+ln -s steamuser "$home/Games/balatro/drive_c/users/nobloat"
+printf 'name = Balatro\nprefix = ~/Games/balatro\nexe = ~/Games/Balatro/Balatro.exe\nflags = gpu\nargs = -keep\n' >"$home/.config/games/balatro.conf"
+printf 'name = ULTRAKILL\nprefix = ~/Games/ultrakill\nexe = drive_c/Games/ULTRAKILL/ULTRAKILL.exe\nflags = gpu\nargs = -keep\n' >"$home/.config/games/ultrakill.conf"
+printf '%s\t%s\n' balatro "$bal/Roaming/Balatro/1/save.jkr" \
+    ultrakill "$ultra/Preferences/Prefs.json" ultrakill "$ultra/Saves/Slot 1/general.bepis" >"$work/want-saves"
+g '' -- saves
+check "saves: exactly the save files, no caches, logs or game files" cmp -s "$out" "$work/want-saves"
+
+g $'Balatro\nBalatro 2\n\n\n' -- add "$home/Games/Balatro/Balatro.exe"
+check "back: a game that still works is not replaced" said "already on your list"
+rm -rf "$home/Games/Balatro"
+mkdir -p "$home/Games/Balatro v2"
+touch "$home/Games/Balatro v2/Balatro.exe"
+g $'balatro\n' -- add "$home/Games/Balatro v2/Balatro.exe"
+check "back: add points the old entry at the new exe" conf_has balatro "exe = ~/Games/Balatro v2/Balatro.exe"
+check "back: add keeps the old prefix" conf_has balatro "prefix = ~/Games/balatro"
+check "back: add keeps the settings" conf_has balatro "args = -keep"
+check "back: add keeps the save" test -f "$bal/Roaming/Balatro/1/save.jkr"
+rm "$ultra/ULTRAKILL.exe"
+g $'ULTRAKILL\n' 'DeadCells.exe' -- install "$setup"
+check "back: install runs in the old prefix" logged "WINEPREFIX=$home/Games/ultrakill "
+check "back: install keeps the settings" conf_has ultrakill "args = -keep"
+check "back: install takes the picked exe" conf_has ultrakill "exe = drive_c/GOG Games/Dead Cells/DeadCells.exe"
+check "back: install keeps the save" test -f "$ultra/Saves/Slot 1/general.bepis"
+# The installer puts the exe where the settings expect it: nothing to pick.
+rm "$home/Games/ultrakill/drive_c/GOG Games/Dead Cells/DeadCells.exe"
+: >"$log"
+g $'ULTRAKILL\n' -- install "$setup"
+check "back: same place, no questions" said "ULTRAKILL is back"
+check "back: same place, no list shown" not logged "fzf "
+
 echo "$passes passed, $failures failed"
 [[ $failures -eq 0 ]]

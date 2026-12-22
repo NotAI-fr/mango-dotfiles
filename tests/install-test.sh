@@ -280,7 +280,27 @@ echo "big index" >"$old/.local/state/syncthing/index-v2/db"
 echo "password = hunter2" >"$old/.config/mpdscribble/mpdscribble.conf"
 mkdir -p "$old/.local/share/vpn"
 echo "[Interface]" >"$old/.local/share/vpn/NL-FREE-12.conf"
+# One game with its saves in the prefix, one with them next to the exe.
+mkdir -p "$old/.config/games" "$old/.local/share/applications" "$old/.local/state/games" \
+    "$old/Games/one/drive_c/users/steamuser/Saved Games" "$old/Games/two/drive_c/Games/Two/Saves/Slot é"
+printf 'name = One\nprefix = ~/Games/one\nexe = drive_c/one.exe\n' >"$old/.config/games/one.conf"
+printf 'name = Two\nprefix = ~/Games/two\nexe = drive_c/Games/Two/two.exe\n' >"$old/.config/games/two.conf"
+printf 'name = Hidden\nprefix = ~/.wine\nexe = drive_c/h.exe\n' >"$old/.config/games/hidden.conf"
+mkdir -p "$old/.wine/drive_c/users/me"
+echo s >"$old/.wine/drive_c/users/me/s"
+echo launcher >"$old/.local/share/applications/games-one.desktop"
+echo "60 1" >"$old/.local/state/games/one.played"
+echo "save one" >"$old/Games/one/drive_c/users/steamuser/Saved Games/a b.sav"
+echo "save two" >"$old/Games/two/drive_c/Games/Two/Saves/Slot é/1.sav"
+echo "huge" >"$old/Games/two/drive_c/Games/Two/two.exe"
+mkdir -p "$work/usb"
+echo "older backup" >"$work/usb/secrets.tar.gz"
 HOME="$old" bash "$repo/home/bin/.local/bin/secrets-backup" "$work/usb" >"$work/backup-out" 2>&1
+check "secrets-backup didn't keep the older backup" grep -q "older backup" "$work/usb/secrets.previous.tar.gz"
+check "secrets-backup took the game itself" not grep -q two.exe <(tar -tzf "$work/usb/secrets.tar.gz")
+check "secrets-backup doesn't count saves" grep -q "saves of two: 1 files" "$work/backup-out"
+check "secrets-backup is silent about a game without saves" grep -q "WARNING: no save files found for hidden" "$work/backup-out"
+check "secrets-backup is silent about saves it can't take" grep -q "skipped (not in a normal folder" "$work/backup-out"
 check "secrets-backup failed: $(cat "$work/backup-out")" test -f "$work/usb/secrets.tar.gz"
 check "secrets archive is readable by others" test "$(stat -c %a "$work/usb/secrets.tar.gz")" = 600
 check "secrets-backup took Syncthing's index" not grep -q index-v2 <(tar -tzf "$work/usb/secrets.tar.gz")
@@ -303,6 +323,12 @@ check "mpdscribble journal folder missing" test -d "$home/.cache/mpdscribble"
 check "VPN server file not restored" test -f "$home/.local/share/vpn/NL-FREE-12.conf"
 check "VPN server file readable by others" test "$(stat -c %a "$home/.local/share/vpn/NL-FREE-12.conf")" = 600
 check "VPN folder readable by others" test "$(stat -c %a "$home/.local/share/vpn")" = 700
+check "games list not restored" cmp -s "$home/.config/games/two.conf" "$old/.config/games/two.conf"
+check "game launcher not restored" test -f "$home/.local/share/applications/games-one.desktop"
+check "playtime not restored" test -f "$home/.local/state/games/one.played"
+check "save in the prefix not restored" cmp -s {"$home","$old"}"/Games/one/drive_c/users/steamuser/Saved Games/a b.sav"
+check "save next to the exe not restored" cmp -s {"$home","$old"}"/Games/two/drive_c/Games/Two/Saves/Slot é/1.sav"
+check "restore doesn't count the saves" said "and 2 game save files"
 check "mpdscribble not turned on" logged "systemctl --user enable --now mpdscribble.service"
 # Restored inside step 6, which turns the services on after it.
 step6=$(grep -n "6/7" "$out" | cut -d: -f1)
