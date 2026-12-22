@@ -53,6 +53,31 @@ ok("security WPA3", p.security_name(True, 0, 0x400) == "WPA3")
 ok("security WPA2/3 mixed shows WPA3", p.security_name(True, 0, 0x500) == "WPA3")
 ok("security enterprise", p.security_name(True, 0x200, 0x200) == "Enterprise")
 ok("security WEP", p.security_name(True, 0, 0) == "WEP")
+# Bluetooth search: a stand-in adapter that only writes down the calls.
+class Adapter(p.Bluetooth):
+    available = powered = True
+    searching = False      # BlueZ has not said so yet
+    adapter = "/org/bluez/hci0"
+    def __init__(self):
+        self.changed, self.status, self.calls = (lambda: None), {}, []
+        self.searching_wanted = False
+    def call(self, path, iface, method, *_): self.calls.append(method)
+    def set_prop(self, *_): pass
+timers = []
+import types
+real_glib, p.GLib = p.GLib, types.SimpleNamespace(Variant=lambda *_: None)
+real_later, p.later = p.later, lambda callback, ms=0: timers.append(callback)
+bt = Adapter()
+bt.search(True); bt.set_powered(True); bt.search(False); timers.pop()()
+ok("Bluetooth: no search starts after the panel closed", bt.calls == ["StartDiscovery", "StopDiscovery"])
+bt = Adapter()
+bt.powered = False
+bt.search(True); bt.set_powered(True); bt.powered = True; timers.pop()()
+ok("Bluetooth: switching it on starts a search", bt.calls == ["StartDiscovery"])
+bt = Adapter()
+bt.search(False)
+ok("Bluetooth: closing the Wi-Fi page leaves Bluetooth alone", bt.calls == [])
+p.later, p.GLib = real_later, real_glib
 aps = [{"ssid": "Home", "strength": 40}, {"ssid": "Home", "strength": 80},
        {"ssid": "", "strength": 99}, {"ssid": "cafe", "strength": 60}]
 best = p.strongest_per_name(aps)
