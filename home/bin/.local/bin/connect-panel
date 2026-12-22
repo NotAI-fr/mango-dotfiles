@@ -47,6 +47,7 @@ MARGIN = 12            # gap to the bar and the screen edge (SwayNC uses 12)
 WIDTH = 380
 SHOWN_NETWORKS = 5     # "Show N more" hides the rest
 SHOWN_NEARBY = 6
+ROW_HEIGHT = 46        # one network/device tile plus the gap (keeps room in lists)
 BUDS_GRACE = 8         # seconds the earbuds card stays through a connection blip
 STATE_DIR = os.path.expanduser("~/.local/state")   # shared with `buds`
 
@@ -202,6 +203,16 @@ def wired_status(state, carrier):
     if state == 120:
         return "Couldn't connect"
     return "Not connected"
+
+
+def stable_order(items, seen):
+    """Keep a list in the order things first appeared while the panel is
+    open (seen: key -> position, kept by the caller), so nothing jumps under
+    the mouse when a scan finds more or signal strengths change."""
+    for item in items:
+        if item["key"] not in seen:
+            seen[item["key"]] = len(seen)
+    return sorted(items, key=lambda i: seen[i["key"]])
 
 
 def snap5(value):
@@ -985,6 +996,7 @@ class Buds:
     def __init__(self, changed):
         self.changed = changed
         self.devices = {}       # budslink path -> parsed card data
+        self.fresh = set()      # read from budslink since this open
         self.holding = False
         self.heartbeat = 0
         try:
@@ -1033,6 +1045,7 @@ class Buds:
         return True
 
     def release(self):
+        self.fresh.clear()      # budslink may quit once let go: re-read next time
         if self.bus is None or not self.holding:
             return
         self.holding = False
@@ -1060,6 +1073,7 @@ class Buds:
                 card["name"] = props.get("Alias", "Earbuds")
                 card["bluez"] = budslink_bluez_path(path)
                 self.devices[path] = card
+                self.fresh.add(path)
                 self.changed()
         self._call(path, "org.freedesktop.DBus.Properties", "GetAll",
                    GLib.Variant("(s)", (BUDS_IFACE_DEVICE,)), got, start=False)
@@ -1068,10 +1082,19 @@ class Buds:
         self.read(path)
 
     def items(self):
-        return [dict(card, key=path) for path, card in self.devices.items()]
+        return [dict(card, key=path, live=path in self.fresh)
+                for path, card in self.devices.items()]
 
-    def action(self, path, name, value):
-        self._call(path, BUDS_IFACE_DEVICE, "UiAction", GLib.Variant("(si)", (name, value)))
+    def action(self, path, name, value, retry=True):
+        def done(result):
+            # budslink had quit or lost the earbuds (seen live: the controls
+            # did nothing): wake it, then try once more.
+            if result is None and retry:
+                self.fresh.discard(path)
+                self.changed()
+                self.hold()
+                later(lambda: self.action(path, name, value, retry=False), 4000)
+        self._call(path, BUDS_IFACE_DEVICE, "UiAction", GLib.Variant("(si)", (name, value)), done)
         # Keep `buds` (the SwayNC Ambient tile) in step with what was set here.
         remember = {"box1SliderValue": ("buds-level", str(value)),
                     "box1CheckButton1State": ("buds-voice", "on" if value else "off")}
@@ -1293,7 +1316,7 @@ class DemoBuds:
 
     def items(self):
         card = parse_buds(json.dumps(self.config), json.dumps(self.state))
-        return [dict(card, key="buds", name="WF-C510", bluez="buds")]
+        return [dict(card, key="buds", name="WF-C510", bluez="buds", live=True)]
 
     def action(self, _key, name, value):
         self.state[name] = value
@@ -1516,9 +1539,11 @@ class Panel:
             if self.wifi:
                 self.wifi.scan()
         else:
-            self.bt.search(True)
+            # No searching on open: only saved devices show, so nothing moves.
+            # "Pair a new device" starts a search.
             if self.bt.headset_connected():
                 self.buds.hold()
+        self.wifi_seen, self.bt_seen, self.near_seen = {}, {}, {}
         self.refresh()
         debug("show", page, "backdrop" if self.backdrop is not None else "no backdrop")
         if self.backdrop is not None:
@@ -1533,7 +1558,7 @@ class Panel:
         self.bt.search(False)
         self.buds.release()
         self.open.clear()
-        self.more_networks = self.hidden_open = False
+        self.more_networks = self.hidden_open = self.pairing = False
 
     def on_key(self, _ctrl, keyval, *_):
         if keyval == Gdk.KEY_Escape:
@@ -1709,7 +1734,10 @@ class Panel:
         self.wifi_status.set_label("Scanning" if scanning else ("" if on else "Off"))
         items = self.wifi.items()
         current = [i for i in items if i["connected"]]
-        others = [i for i in items if not i["connected"]]
+        # Saved networks first, then the rest by signal, as at opening; after
+        # that, anything new joins at the bottom and nothing re-sorts.
+        others = sorted((i for i in items if not i["connected"]), key=lambda i: not i["saved"])
+        others = stable_order(others, self.wifi_seen)
         open_key = self.open.get("wifi", (None, None))[0]
         shown = others if self.more_networks else others[:SHOWN_NETWORKS]
         # The network being typed into or connected to never hides.
@@ -1718,6 +1746,10 @@ class Panel:
                 shown.append(i)
         self.wifi_list_current.update(current, self.fill_network)
         self.wifi_list_others.update(shown, self.fill_network)
+        # Keep room for a full first page, so the buttons below don't move as
+        # the scan finds networks.
+        self.wifi_others.set_size_request(
+            -1, -1 if self.more_networks else SHOWN_NETWORKS * ROW_HEIGHT)
         for w in (self.wifi_current, self.wifi_label, self.wifi_others, self.wifi_foot):
             w.set_visible(on)
         self.wifi_label.set_visible(on and bool(others))
@@ -1869,12 +1901,21 @@ class Panel:
         self.bt_mine = vbox(4, ("list",))
         self.bt_label = label("Nearby", ("lbl",))
         self.bt_near = vbox(4, ("list",))
-        for w in (self.bt_mine, self.bt_label, self.bt_near):
+        self.pairing = False
+        self.pair_button = button("", self.toggle_pairing, ("foot-btn",))
+        self.pair_button.add_css_class("foot")
+        for w in (self.bt_mine, self.bt_label, self.bt_near, self.pair_button):
             self.bt_card.append(w)
         make = lambda key: Tile(lambda: self.click_device(key),
                                 lambda: self.toggle_open("bt", key, "options"))
         self.bt_list_mine = ListOf(self.bt_mine, make)
         self.bt_list_near = ListOf(self.bt_near, make)
+
+    def toggle_pairing(self):
+        self.pairing = not self.pairing
+        self.near_seen = {}
+        self.bt.search(self.pairing)
+        self.refresh()
 
     def click_device(self, path):
         item = next((i for i in self.bt.items() if i["key"] == path), None)
@@ -1906,13 +1947,20 @@ class Panel:
         buds = {b["bluez"]: b for b in self.buds.items()}
         for i in items:
             i["buds"] = buds.get(i["key"])
-        mine = [i for i in items if i["known"]]
-        near = [i for i in items if not i["known"]][:SHOWN_NEARBY]
+        mine = stable_order([i for i in items if i["known"]], self.bt_seen)
+        near = [i for i in items if not i["known"]] if self.pairing else []
+        near = stable_order(near, self.near_seen)[:SHOWN_NEARBY]
         self.bt_list_mine.update(mine, self.fill_device)
         self.bt_list_near.update(near, self.fill_device)
         self.bt_mine.set_visible(on and bool(mine))
-        self.bt_label.set_visible(on and bool(near))
-        self.bt_near.set_visible(on and bool(near))
+        self.bt_label.set_visible(on and self.pairing)
+        self.bt_near.set_visible(on and self.pairing)
+        # Room for the whole nearby list from the start, so the button and
+        # the earbuds card below don't creep down as devices turn up.
+        self.bt_near.set_size_request(-1, SHOWN_NEARBY * ROW_HEIGHT if self.pairing else -1)
+        self.pair_button.set_visible(on)
+        self.pair_button.set_label("Stop searching" if self.pairing
+                                   else f"{ICON['plus']}  Pair a new device")
 
     def fill_device(self, tile, item):
         path, status = item["key"], item["status"]
@@ -2089,6 +2137,8 @@ class Panel:
         head.append(label(ICON["headphones"], ("ic",), xalign=0.5))
         parts["title"] = label(card["name"], ("t",), hexpand=True)
         head.append(parts["title"])
+        parts["status"] = label("Connecting…", ("s",))
+        head.append(parts["status"])
         box.append(head)
         bats = Gtk.Grid(column_spacing=6, column_homogeneous=True)
         parts["bats"] = []
@@ -2172,6 +2222,12 @@ class Panel:
     def fill_buds_card(self, parts, card):
         parts["syncing"] = True
         parts["title"].set_label(card["name"])
+        # Until budslink has answered since this open, the card shows the last
+        # known values but its controls wait (a click then would be lost).
+        live = card.get("live", True)
+        parts["status"].set_visible(not live)
+        for w in parts.get("modes", []) + parts["checks"] + ([parts["scale"]] if "scale" in parts else []):
+            w.set_sensitive(live)
         for (pct, meter), b in zip(parts["bats"], card["batteries"]):
             pct.set_label("–" if b["level"] is None else f"{b['level']}%")
             meter.set_value(b["level"] or 0)
