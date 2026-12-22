@@ -319,7 +319,11 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   swallowed but don't close it): the backdrop now listens with
   EventControllerLegacy (raw events, capture phase) instead of a click
   gesture. `CONNECT_PANEL_DEBUG=1 connect-panel wifi` (after
-  `pkill -f connect-panel`) prints show/hide and every backdrop event. Each section is one solid card (surface_container 96%,
+  `pkill -f connect-panel`) prints show/hide and backdrop clicks.
+- Real cause (found on his PC, 2026-12-22): a fully transparent GTK window
+  never gets a buffer, so the backdrop was never mapped; and
+  EventControllerLegacy hands Python a None event. Fix: backdrop tinted
+  alpha(black, 0.01) + plain GestureClick. Never make it fully transparent. Each section is one solid card (surface_container 96%,
   one accent edge; no outer frame, which looked like two borders). The
   earbud level moves in steps of 5 (scroll and drag).
 - Wired (David, 2026-12-21): a "Wired" card above Wi-Fi in the Wi-Fi panel,

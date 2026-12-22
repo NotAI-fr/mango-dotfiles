@@ -1483,21 +1483,14 @@ class Panel:
         LayerShell.set_exclusive_zone(sheet, -1)      # cover the bar too
         LayerShell.set_keyboard_mode(sheet, LayerShell.KeyboardMode.NONE)
         sheet.set_child(Gtk.Box(hexpand=True, vexpand=True))
-        # The lowest-level way GTK offers: sees every raw event on the sheet,
-        # before any gesture logic (a click gesture alone didn't fire on Mango).
-        raw = Gtk.EventControllerLegacy()
-        raw.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        raw.connect("event", self.on_backdrop_event)
-        sheet.add_controller(raw)
+        click = Gtk.GestureClick(button=0)      # 0 = any mouse button
+        click.connect("pressed", self.on_backdrop_click)
+        sheet.add_controller(click)
         return sheet
 
-    def on_backdrop_event(self, _ctrl, event):
-        kind = event.get_event_type()
-        debug("backdrop event:", kind.value_nick)
-        if kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.TOUCH_BEGIN):
-            later(self.hide)        # after GTK has finished with this event
-            return True
-        return False
+    def on_backdrop_click(self, *_):
+        debug("backdrop click")
+        self.hide()
 
     def max_height(self):
         try:
@@ -2203,7 +2196,10 @@ DEFAULT_COLOURS = """
 # The look. Same glass as SwayNC: see-through panel, firmer cards, accent edges.
 # Colour names are the theme's (from the SwayNC colours file).
 STYLE = """
-window.connect-panel, window.connect-backdrop { background: transparent; }
+window.connect-panel { background: transparent; }
+/* Not fully transparent: GTK never puts a window on screen if it has nothing
+   to draw, and then no click can land on it. 1% black can't be seen. */
+window.connect-backdrop { background: alpha(black, 0.01); }
 .connect-panel * { font-family: "FiraMono Nerd Font", monospace; font-size: 12px;
   transition: none; }   /* no fades: everything changes at once, feels snappier */
 .panel { background: transparent; color: @on_surface; }
