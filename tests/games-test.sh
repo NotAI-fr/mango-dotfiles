@@ -380,9 +380,9 @@ check "show all: picked exe saved" conf_has thing "exe = drive_c/GOG Games/Dead 
 new_home
 mkdir -p "$home/Downloads/Celeste"
 touch "$home/Downloads/Celeste/Celeste.exe"
-g $'\nn\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
+g $'\nn\nn\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
 check "add: name suggested from the folder" conf_has celeste "name = Celeste"
-check "add: exe kept where it is" conf_has celeste "exe = ~/Downloads/Celeste/Celeste.exe"
+check "add: exe kept where it is when answered n" conf_has celeste "exe = ~/Downloads/Celeste/Celeste.exe"
 check "add: fresh prefix of its own" conf_has celeste "prefix = ~/Games/celeste"
 check "add: Radeon off when answered n" conf_has celeste "flags = gamemode mangohud"
 : >"$log"
@@ -416,12 +416,12 @@ check "proton folder: saved with ~" conf_has tunic "proton = ~/Protons/GE-Custom
 # (the same name apart from case) or that very folder.
 mkdir -p "$home/Games/Balatro"
 touch "$home/Games/Balatro/Balatro.exe"
-g $'\n\n\n' -- add "$home/Games/Balatro/Balatro.exe"
+g $'\nn\n\n\n' -- add "$home/Games/Balatro/Balatro.exe"
 check "unpacked in ~/Games: prefix kept apart from the game" conf_has balatro "prefix = ~/Games/balatro-prefix"
 check "unpacked in ~/Games: no look-alike folder made" not test -e "$home/Games/balatro"
 mkdir -p "$home/Games/hollow-knight"
 touch "$home/Games/hollow-knight/hollow_knight.exe"
-g $'Hollow Knight\n\n\n' -- add "$home/Games/hollow-knight/hollow_knight.exe"
+g $'Hollow Knight\nn\n\n\n' -- add "$home/Games/hollow-knight/hollow_knight.exe"
 check "same name: prefix not inside the game folder" conf_has hollow-knight "prefix = ~/Games/hollow-knight-prefix"
 
 # An exe already inside a prefix (made by Lutris, say) keeps that prefix.
@@ -431,6 +431,80 @@ g $'Hades\n\n\n' -- add "$work/elsewhere/old-prefix/drive_c/Games/Hades/Hades.ex
 check "add in a prefix: uses that prefix" conf_has hades "prefix = $work/elsewhere/old-prefix"
 check "add in a prefix: exe inside it" conf_has hades "exe = drive_c/Games/Hades/Hades.exe"
 
+# 10b. One folder per game: an unpacked game moves into its prefix.
+home10=$home log10=$log out10=$out
+new_home
+bala="$home/Games/Balatro"
+mkdir -p "$bala/data" "$home/Games/hollow-knight/bin" "$home/Downloads/packs/Tunic" "$home/Games/one drive"
+touch "$bala/Balatro.exe" "$bala/data/a b" "$home/Games/hollow-knight/bin/hk.exe" "$home/Games/hollow-knight/top.dll" \
+    "$home/Downloads/packs/Tunic/Tunic.exe" "$home/Downloads/packs/other" "$home/Downloads/loose.exe"
+g $'\n\n\n\n' -- add "$bala/Balatro.exe"
+check "one folder: Enter moves the game in" test -f "$home/Games/balatro/drive_c/Games/Balatro/data/a b"
+check "one folder: the old folder is gone" not test -e "$bala"
+check "one folder: prefix" conf_has balatro "prefix = ~/Games/balatro"
+check "one folder: exe inside it" conf_has balatro "exe = drive_c/Games/Balatro/Balatro.exe"
+: >"$log"
+g '' -- play balatro
+check "one folder: plays from there" logged "cwd=$home/Games/balatro/drive_c/Games/Balatro"
+g $'Hollow Knight\n\n\n\n' -- add "$home/Games/hollow-knight/bin/hk.exe"
+check "one folder, same name: the whole game moves, not just bin" test -f "$home/Games/hollow-knight/drive_c/Games/hollow-knight/top.dll"
+check "one folder, same name: exe" conf_has hollow-knight "exe = drive_c/Games/hollow-knight/bin/hk.exe"
+check "one folder, same name: nothing left over" not test -e "$home/Games/hollow-knight.moving"
+g $'\n\n\n\n' -- add "$home/Downloads/packs/Tunic/Tunic.exe"
+check "one folder: deeper in Downloads, Enter leaves it" conf_has tunic "exe = ~/Downloads/packs/Tunic/Tunic.exe"
+g $'Loose\n\n\n' -- add "$home/Downloads/loose.exe"
+check "one folder: an exe loose in Downloads stays" test -f "$home/Downloads/loose.exe"
+check "one folder: and isn't asked about" not said "whole folder"
+# Two listed games in one folder: moving one would break the other.
+mkdir -p "$home/Games/Duo"
+touch "$home/Games/Duo/a.exe" "$home/Games/Duo/b.exe"
+g $'Duo A\nn\n\n\n' -- add "$home/Games/Duo/a.exe"
+g $'Duo B\n\n\n' -- add "$home/Games/Duo/b.exe"
+check "one folder: a folder two games share isn't moved" test -f "$home/Games/Duo/a.exe"
+check "one folder: shared, exe stays" conf_has duo-b "exe = ~/Games/Duo/b.exe"
+
+# An existing pair, as on David's PC: games edit joins it, saves untouched.
+new_home
+mkdir -p "$home/.config/games" "$home/Games/Balatro" "$home/Games/balatro/drive_c/users/steamuser/AppData/Roaming/Balatro"
+touch "$home/Games/Balatro/Balatro.exe"
+bsave="$home/Games/balatro/drive_c/users/steamuser/AppData/Roaming/Balatro/save.jkr"
+echo progress >"$bsave"
+printf 'name = Balatro\nprefix = ~/Games/balatro\nexe = ~/Games/Balatro/Balatro.exe\nflags = gpu\nargs = -keep\n' >"$home/.config/games/balatro.conf"
+g $'n\n' '|^onefolder' 'ESC' -- edit balatro
+check "join: n changes nothing" test -f "$home/Games/Balatro/Balatro.exe"
+g $'\n' '|^onefolder' 'ESC' -- edit balatro
+check "join: game moved in" test -f "$home/Games/balatro/drive_c/Games/Balatro/Balatro.exe"
+check "join: one folder left" test "$(ls "$home/Games")" = balatro
+check "join: save untouched" grep -qx progress "$bsave"
+check "join: exe updated" conf_has balatro "exe = drive_c/Games/Balatro/Balatro.exe"
+check "join: settings kept" conf_has balatro "args = -keep"
+check "join: not offered again" not shown 2 "onefolder"
+g '' -- saves
+check "join: saves still found" said "$bsave"
+# A game already in there is never overwritten.
+mkdir -p "$home/Games/Balatro"
+echo new >"$home/Games/Balatro/Balatro.exe"
+sed -i 's|^exe = .*|exe = ~/Games/Balatro/Balatro.exe|' "$home/.config/games/balatro.conf"
+g $'\n\n' '|^onefolder' 'ESC' -- edit balatro
+check "join: refuses when a game is already there" said "nothing was moved"
+check "join: refused, game stays" grep -qx new "$home/Games/Balatro/Balatro.exe"
+
+# After a reinstall: restored saves that sit next to the exe win over the
+# download's, also when the new download's folder has another name.
+new_home
+mkdir -p "$home/.config/games" "$home/Games/foo/drive_c/Games/Foo/Saves" "$home/Games/Foo v2/Saves"
+echo mine >"$home/Games/foo/drive_c/Games/Foo/Saves/1.sav"
+echo blank >"$home/Games/Foo v2/Saves/1.sav"
+touch "$home/Games/Foo v2/foo.exe"
+printf 'name = Foo\nprefix = ~/Games/foo\nexe = drive_c/Games/Foo/foo.exe\nargs = -keep\n' >"$home/.config/games/foo.conf"
+g $'foo\n\n' -- add "$home/Games/Foo v2/foo.exe"
+check "restored: game moved to its old place" test -f "$home/Games/foo/drive_c/Games/Foo/foo.exe"
+check "restored: my saves win" grep -qx mine "$home/Games/foo/drive_c/Games/Foo/Saves/1.sav"
+check "restored: no spare copy left" not test -e "$home/Games/foo/drive_c/Games/Foo.saves"
+check "restored: settings kept" conf_has foo "args = -keep"
+check "restored: exe" conf_has foo "exe = drive_c/Games/Foo/foo.exe"
+
+home=$home10 log=$log10 out=$out10
 # 11. The list: Enter plays, then Enter brings the list back, Esc leaves.
 : >"$log"
 g $'\n' '|Celeste' 'ESC' -- ''
@@ -514,7 +588,7 @@ ln -s "$work/one-gpu/devices/0000:00:02.0" "$one/card0/device"
 new_home
 mkdir -p "$home/Downloads/Celeste"
 touch "$home/Downloads/Celeste/Celeste.exe"
-SYS_DRM="$one" g $'\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
+SYS_DRM="$one" g $'\nn\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
 check "one chip: no GPU question, gamemode still asked" conf_has celeste "flags = gamemode mangohud"
 : >"$log"
 SYS_DRM="$one" g '' -- play celeste
@@ -540,7 +614,7 @@ ln -s "$work/nv/devices/0000:00:02.0" "$nv/card1/device"
 new_home
 mkdir -p "$home/Downloads/Celeste"
 touch "$home/Downloads/Celeste/Celeste.exe"
-SYS_DRM="$nv" g $'\ny\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
+SYS_DRM="$nv" g $'\n\ny\n\n' -- add "$home/Downloads/Celeste/Celeste.exe"
 : >"$log"
 check "nvidia: second chip asked about and on" conf_has celeste "flags = gpu gamemode mangohud"
 SYS_DRM="$nv" g '' -- play celeste
@@ -584,7 +658,7 @@ check "back: a game that still works is not replaced" said "already on your list
 rm -rf "$home/Games/Balatro"
 mkdir -p "$home/Games/Balatro v2"
 touch "$home/Games/Balatro v2/Balatro.exe"
-g $'balatro\n' -- add "$home/Games/Balatro v2/Balatro.exe"
+g $'balatro\nn\n' -- add "$home/Games/Balatro v2/Balatro.exe"
 check "back: add points the old entry at the new exe" conf_has balatro "exe = ~/Games/Balatro v2/Balatro.exe"
 check "back: add keeps the old prefix" conf_has balatro "prefix = ~/Games/balatro"
 check "back: add keeps the settings" conf_has balatro "args = -keep"

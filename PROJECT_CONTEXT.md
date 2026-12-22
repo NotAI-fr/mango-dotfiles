@@ -407,13 +407,18 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 
 - `games` (bash, fzf in the `rf`/`sf` style). Each game is
   `~/.config/games/NAME.conf` plus a `.desktop` launcher; prefixes in
-  `~/Games/<slug>` (or `<slug>-prefix` when the game itself is unpacked to
-  `~/Games/<slug>`). Not in the repo, so the public repo doesn't list his
+  `~/Games/<slug>`. Not in the repo, so the public repo doesn't list his
   games. Playtime and logs in `~/.local/state/games`. Without a terminal
   (started from rofi) errors are shown as a notification too.
 - Install runs `setup.exe` in a fresh prefix and offers only the exes that
   appeared (installers, uninstallers and redistributables hidden). Add
-  takes an unpacked exe. Every "where is the file" step uses `pick-file`.
+  takes an unpacked exe. **One folder per game (2026-12-22):** add offers to
+  move the unpacked folder into `~/Games/<slug>/drive_c/Games/`, where
+  installed games are too (David found `Balatro` + `balatro` janky). Only
+  for games in `~/Games` or `~/Downloads`; anywhere else, or on "no", the
+  game stays put and its prefix is `<slug>` or `<slug>-prefix`. `games edit`
+  shows a "One folder" row for a game that is still split. The prefix and
+  its saves never move, only the game's own files. Every "where is the file" step uses `pick-file`.
 - Removing deletes a prefix only inside `~/Games`, only when no other game
   uses it, and a cancelled install never offers to delete a prefix that
   was there before (kept saves). (2026-12-19)
@@ -679,7 +684,8 @@ Not stowed:
   11. `secrets-backup` and `folder-sync backup` onto the USB stick.
   12. `walls`: previews, add, remove, `walls shrink`.
   13. Balatro through `games` runs on the Radeon (`gpu glxinfo -B` names the
-      AMD chip; `journalctl -k -b` shows no "ring gfx test failed").
+      AMD chip; `journalctl -k -b` shows no "ring gfx test failed"). After
+      moving it into one folder: it starts and the progress is there.
   14. After a reboot the Claude app is still logged in, Vesktop opens about
       15 s after login, Discord still shows album covers.
   15. lazygit's colours fit the theme; `tldr tar` downloads and shows its page.
