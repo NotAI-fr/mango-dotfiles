@@ -6,6 +6,11 @@
 # new and changed files are copied, and files that are gone from "copy from"
 # are deleted from "copy to" (folder-sync asks first).
 # ~ means your home folder and $USER your user name. Lines starting with #
-# are notes. Add presets with `folder-sync add` or by editing this file.
+# are notes. Lines with the same name run together as one preset. Add presets with `folder-sync add` or by editing this file.
 
 music | ~/Music | /run/media/$USER/FFFF-F0F9/Music
+
+# Your own files: `folder-sync backup` copies all of these. To add a folder,
+# copy a line and change both names.
+backup | ~/School | /run/media/$USER/FFFF-F0F9/Backup/School
+backup | ~/Documents | /run/media/$USER/FFFF-F0F9/Backup/Documents

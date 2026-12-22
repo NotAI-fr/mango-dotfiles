@@ -13,6 +13,8 @@
 #
 # Presets live in ~/.config/folder-sync/presets, one per line:
 #   name | copy from | copy to
+# Several lines with the same name are one preset that copies several
+# folders, one after the other ("backup" does this).
 # Files gone from "copy from" are deleted from "copy to"; folder-sync lists
 # them and asks before deleting (add -y to skip that question).
 
@@ -64,8 +66,8 @@ shorten() {
     printf '%s' "$p"
 }
 
-find_preset() {   # find_preset NAME -> "from<TAB>to", or fails
-    read_presets | awk -F'\t' -v n="$1" '$1 == n { print $2 "\t" $3; found = 1; exit } END { exit !found }'
+find_preset() {   # find_preset NAME -> "from<TAB>to" for each of its lines, or fails
+    read_presets | awk -F'\t' -v n="$1" '$1 == n { print $2 "\t" $3; found = 1 } END { exit !found }'
 }
 
 list() {
@@ -142,7 +144,7 @@ remove() {
     (($# == 1)) || die "usage: $me remove NAME"
     find_preset "$1" >/dev/null || die "no preset called $1"
     local name kept="" line
-    # Write the file back without that one line, keeping notes as they are.
+    # Write the file back without that preset's lines, keeping notes as they are.
     while IFS= read -r line || [[ -n $line ]]; do
         name=$(trim "${line%%|*}")
         [[ $line == *"|"* && $name == "$1" ]] && continue
@@ -155,7 +157,7 @@ remove() {
 
 pick() {   # numbered menu; prints a preset's name, or nothing for "choose"
     local names choose="Choose two folders"
-    mapfile -t names < <(read_presets | cut -f1)
+    mapfile -t names < <(read_presets | cut -f1 | awk '!seen[$0]++')
     ((${#names[@]})) || return 0
     local PS3="Which one? (number) " name
     select name in "${names[@]}" "$choose"; do
@@ -175,9 +177,15 @@ mount_of() {
 }
 
 run_preset() {   # run_preset NAME
-    local line
-    line=$(find_preset "$1") || die "no preset called $1. Your presets:$(printf '\n'; list)"
-    sync_folders "${line%%$'\t'*}" "${line#*$'\t'}" "$1"
+    local found lines line failed=0
+    found=$(find_preset "$1") || die "no preset called $1. Your presets:$(printf '\n'; list)"
+    mapfile -t lines <<<"$found"
+    # Each folder on its own (the brackets), so one that can't be copied, for
+    # example an empty one, doesn't stop the rest.
+    for line in "${lines[@]}"; do
+        (sync_folders "${line%%$'\t'*}" "${line#*$'\t'}" "$1") || failed=$((failed + 1))
+    done
+    ((failed == 0)) || die "$failed of ${#lines[@]} folders in $1 not copied (see above)"
 }
 
 # sync_folders FROM TO [PRESET]: without a preset name, offers to save one.
@@ -221,7 +229,9 @@ sync_folders() {
 
     # Ask before deleting: a quick dry run lists what --delete would remove.
     if ((!yes)) && [[ -d $to ]]; then
-        deletions=$(rsync "${opts[@]}" --dry-run --itemize-changes -- "$from/" "$to/" | sed -n 's/^\*deleting  *//p')
+        # Unreadable files make rsync fail here too; the real run reports them
+        # (and rsync then deletes nothing).
+        deletions=$(rsync "${opts[@]}" --dry-run --itemize-changes -- "$from/" "$to/" | sed -n 's/^\*deleting  *//p') || true
         if [[ -n $deletions ]]; then
             count=$(wc -l <<<"$deletions")
             echo "These $count are not in $from and will be deleted from $to:"
@@ -233,9 +243,10 @@ sync_folders() {
         fi
     fi
 
-    mkdir -p -- "$to"
+    mkdir -p -- "$to" || exit 1
     echo "Syncing $label: $from -> $to"
-    rsync "${opts[@]}" --info=progress2 -- "$from/" "$to/"
+    rsync "${opts[@]}" --info=progress2 -- "$from/" "$to/" ||
+        die "some files in $from were not copied (see above)"
     echo "$me: done"
 }
 
