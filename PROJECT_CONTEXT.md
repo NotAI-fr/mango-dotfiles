@@ -317,9 +317,9 @@ Don't bring these back without a new request from David.
      `sudo pacman -Rs swaybg`.
   2. Volume and brightness keys show the pop-up (all themes; brightness
      should work without the `video` group), mic key too.
-  3. Wi-Fi panel (Super+Shift+W) and Bluetooth panel (Super+B): connecting,
-     a wrong password, pairing, earbud controls, a click outside closes it.
-     Then delete rofi-wifi.sh and rofi-bluetooth.sh.
+  3. Bluetooth panel: earbud noise controls stopped working on
+     2026-12-22 (being fixed); pairing a new device not tried yet. Then
+     delete rofi-bluetooth.sh (rofi-wifi.sh is gone: Wi-Fi confirmed).
   4. Super+S: drag, click a window (does the box line up with it?), click
      the empty desktop.
   5. Super+V shows copied pictures; picking one pastes it.
