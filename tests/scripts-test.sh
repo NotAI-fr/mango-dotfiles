@@ -18,7 +18,7 @@ rofi_dir="$repo/home/rofi/.config/rofi"
 cli_dir="$repo/home/mango/.config/mango/cli"
 scripts=(
     "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$cli_dir/reload" "$cli_dir/scratchpad"
-    "$rofi_dir/rofi-clipboard.sh" "$rofi_dir/rofi-wifi.sh"
+    "$rofi_dir/rofi-clipboard.sh"
     "$cli_dir/night-light" "$cli_dir/caffeine" "$repo/home/bin/.local/bin/folder-sync"
     "$repo/home/bin/.local/bin/bar-layout" "$rofi_dir/rofi-bar-layout.sh"
     "$repo/home/bin/.local/bin/secrets-backup" "$repo/home/bin/.local/bin/vpn" "$repo/home/bin/.local/bin/mic-mute" "$repo/home/bin/.local/bin/osd" "$repo/home/bin/.local/bin/buds" "$repo/home/bin/.local/bin/gpu" "$repo/home/bin/.local/bin/cache-clean" "$repo/home/bin/.local/bin/walls" "$repo/home/waybar/.config/waybar/music.sh" "$repo/home/hypr/.config/hypr/scripts/lock.sh"
@@ -393,31 +393,6 @@ ANSWERS=()
 run "$rofi_dir/rofi-clipboard.sh"
 check "clipboard: Esc wipes nothing" not logged "cliphist wipe"
 check "clipboard: Esc copies nothing" not logged "wl-copy"
-
-# 6. Wi-Fi. The fake list has Home (connected, saved), "Cafe:Guest", an open
-# network, a duplicate Home and a hidden (nameless) network.
-ANSWERS=("Exit")
-run "$rofi_dir/rofi-wifi.sh"
-menu_calls=$(grep -c '^rofi' "$log")
-check "wifi: one menu opened" test "$menu_calls" -eq 1
-ANSWERS=("󰤢  Cafe:Guest 󰌾" "secret")
-run "$rofi_dir/rofi-wifi.sh"
-check "wifi: asks for a password" logged "rofi -dmenu -password -p Password for Cafe:Guest"
-check "wifi: connects with it (colon unescaped)" logged "nmcli device wifi connect Cafe:Guest password secret"
-ANSWERS=("󰤨  Open Net")
-run "$rofi_dir/rofi-wifi.sh"
-check "wifi: open network, no password" logged "nmcli device wifi connect Open Net"
-check "wifi: open network asks nothing" not logged "-password"
-ANSWERS=("󰤨  Home 󰌾  " "Disconnect")
-run "$rofi_dir/rofi-wifi.sh"
-check "wifi: connected network can be disconnected" logged "nmcli connection down id Home"
-ANSWERS=("Wi-Fi: on" "Exit")
-run "$rofi_dir/rofi-wifi.sh"
-check "wifi: power off" logged "nmcli radio wifi off"
-WIFI=disabled ANSWERS=("Exit")
-run "$rofi_dir/rofi-wifi.sh"
-check "wifi: off shows no networks" not logged "device wifi list"
-WIFI=enabled
 
 # 7. Night light.
 nl="$cli_dir/night-light"
@@ -851,7 +826,7 @@ for cfg in "$wbdir"/layouts/*/config.jsonc; do
 done
 check "common.css does not take the line off the workspaces by name" \
     eval "awk '/^#workspaces,\$/,/}/' '$wbdir/common.css' | grep -q 'border-left: none'"
-check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot" "$rofi_dir/rofi-wifi.sh"
+check "new rofi scripts set no colours" not grep -qE '#[0-9A-Fa-f]{6}' "$rofi_dir/rofi-record.sh" "$cli_dir/screenshot"
 
 # Cache cleaner. paccache and sudo are fakes; the AUR build folder is a real
 # git folder in the fake home, so "git clean" really runs on it.
