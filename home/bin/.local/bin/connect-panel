@@ -273,6 +273,15 @@ def parse_buds(config_json, state_json):
 # GTK. Imported here so the helpers above can be tested without it.
 # ---------------------------------------------------------------------------
 
+DEBUG = bool(os.environ.get("CONNECT_PANEL_DEBUG"))
+
+
+def debug(*words):
+    """CONNECT_PANEL_DEBUG=1 connect-panel wifi  prints what happens."""
+    if DEBUG:
+        print("connect-panel:", *words, file=sys.stderr, flush=True)
+
+
 def page_from_args(args):
     """`bluetooth` (or `bt`, `buds`) opens that panel; anything else is Wi-Fi."""
     return "bluetooth" if any(a in ("bluetooth", "bt", "buds") for a in args) else "wifi"
@@ -1470,11 +1479,22 @@ class Panel:
             LayerShell.set_anchor(sheet, edge, True)
         LayerShell.set_exclusive_zone(sheet, -1)      # cover the bar too
         LayerShell.set_keyboard_mode(sheet, LayerShell.KeyboardMode.NONE)
-        sheet.set_child(Gtk.Box())
-        click = Gtk.GestureClick(button=0)
-        click.connect("pressed", lambda *_: self.hide())
-        sheet.add_controller(click)
+        sheet.set_child(Gtk.Box(hexpand=True, vexpand=True))
+        # The lowest-level way GTK offers: sees every raw event on the sheet,
+        # before any gesture logic (a click gesture alone didn't fire on Mango).
+        raw = Gtk.EventControllerLegacy()
+        raw.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        raw.connect("event", self.on_backdrop_event)
+        sheet.add_controller(raw)
         return sheet
+
+    def on_backdrop_event(self, _ctrl, event):
+        kind = event.get_event_type()
+        debug("backdrop event:", kind.value_nick)
+        if kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.TOUCH_BEGIN):
+            later(self.hide)        # after GTK has finished with this event
+            return True
+        return False
 
     def max_height(self):
         try:
@@ -1504,11 +1524,13 @@ class Panel:
             if self.bt.headset_connected():
                 self.buds.hold()
         self.refresh()
+        debug("show", page, "backdrop" if self.backdrop is not None else "no backdrop")
         if self.backdrop is not None:
             self.backdrop.present()     # first, so the panel sits on top of it
         self.window.present()
 
     def hide(self):
+        debug("hide")
         self.window.set_visible(False)
         if self.backdrop is not None:
             self.backdrop.set_visible(False)

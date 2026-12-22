@@ -306,7 +306,12 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   card vanished and came back): every battery keeps its tile ("–" when
   not reporting or reading 0); earbuds stay known when budslink briefly
   drops them; the card stays through Bluetooth blips of up to 8 s
-  (BUDS_GRACE). Each section is one solid card (surface_container 96%,
+  (BUDS_GRACE).
+- Click-outside, take 2 (2026-12-21, David: Esc works; outside clicks are
+  swallowed but don't close it): the backdrop now listens with
+  EventControllerLegacy (raw events, capture phase) instead of a click
+  gesture. `CONNECT_PANEL_DEBUG=1 connect-panel wifi` (after
+  `pkill -f connect-panel`) prints show/hide and every backdrop event. Each section is one solid card (surface_container 96%,
   one accent edge; no outer frame, which looked like two borders). The
   earbud level moves in steps of 5 (scroll and drag).
 - Wired (David, 2026-12-21): a "Wired" card above Wi-Fi in the Wi-Fi panel,
