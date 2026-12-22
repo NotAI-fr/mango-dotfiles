@@ -136,7 +136,8 @@ while IFS= read -r line; do
     esac
 done <<<"$out"
 
-check "a click outside closes it (backdrop layer)" grep -q 'if kind in (Gdk.EventType.BUTTON_PRESS, Gdk.EventType.TOUCH_BEGIN):' "$panel"
+check "a click outside closes it (backdrop layer)" grep -q 'click.connect("pressed", self.on_backdrop_click)' "$panel"
+check "backdrop is drawn (fully transparent never maps)" grep -q 'window.connect-backdrop { background: alpha(black, 0.01); }' "$panel"
 check "mouse leaving does not close it" not grep -q 'notify::is-active' "$panel"
 
 check "takes the keyboard while open (Esc works)" grep -q 'KeyboardMode.EXCLUSIVE)' "$panel"
