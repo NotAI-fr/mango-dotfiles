@@ -155,8 +155,14 @@ Don't reopen these without new evidence.
 - Traps already hit on his PC: a fully transparent GTK window is never drawn,
   so the click-catching backdrop must keep its 1% black; the keyboard mode
   must be EXCLUSIVE, because ON_DEMAND never gets focus on Mango.
+- Nothing moves under the mouse: lists keep the order things first showed up
+  in while it's open, with room kept for a full page. Bluetooth shows only
+  saved devices until "Pair a new device" starts a search.
 - The earbuds card is built from whatever budslink reports. It rides out short
-  Bluetooth drops, and a battery that doesn't report shows a dash.
+  Bluetooth drops, and a battery that doesn't report shows a dash. budslink
+  quits once nothing holds it, so after a reopen the card says "Connecting…"
+  with its controls greyed until budslink answers (about 8 s on his PC); a
+  failed action wakes budslink and retries once.
 - Work Wi-Fi and devices that want a PIN typed in are left to
   nm-connection-editor and bluetoothctl.
 - It uses nothing else from this repo, so it could become its own project.
