@@ -73,7 +73,8 @@ case $name in
             load-module) echo $((RANDOM % 100 + 500)) ;;
         esac
         ;;
-    cliphist) [[ $1 == list ]] && printf '1\thello\n2\tworld\n'; [[ $1 == decode ]] && cat ;;
+    cliphist) [[ $1 == list ]] && printf '3\tworld\n2\t[[ binary data 955 KiB png 1200x675 ]]\n1\thello\n'
+        [[ $1 == decode ]] && { tee -a "$FAKE_LOG.decoded"; echo >>"$FAKE_LOG.decoded"; } ;;
     wl-copy) cat >/dev/null ;;
     paccache) echo "==> finished dry run: 3 candidates (disk space saved: 12.00 MiB)" ;;
     wf-recorder) /usr/bin/sleep 0.6 ;;   # keeps recording for a moment
@@ -360,14 +361,22 @@ run "$cli_dir/scratchpad"
 check "scratchpad: hides the focused window" logged "mmsg dispatch minimized"
 
 # 5. Clipboard.
-ANSWERS=($'2\tworld')
+ANSWERS=(3)
 run "$rofi_dir/rofi-clipboard.sh"
-check "clipboard: decodes the pick" logged "cliphist decode"
+check "clipboard: decodes the picked row" grep -qx $'1\thello' "$log.decoded"
 check "clipboard: copies with wl-copy" logged "wl-copy"
-ANSWERS=($'CLEAR\t Clear clipboard history')
+check "clipboard: a picture row shows the picture" \
+    grep -qaE '^Picture  1200x675  955 KiB.icon.+/2\.png$' "$log.stdin"
+check "clipboard: other rows show their text" grep -qax hello "$log.stdin"
+check "clipboard: previews are cleaned up" not eval 'ls -d "$home"/clipboard-menu.* >/dev/null 2>&1'
+ANSWERS=(0)
 run "$rofi_dir/rofi-clipboard.sh"
 check "clipboard: clear wipes" logged "cliphist wipe"
 check "clipboard: clear copies nothing" not logged "wl-copy"
+ANSWERS=()
+run "$rofi_dir/rofi-clipboard.sh"
+check "clipboard: Esc wipes nothing" not logged "cliphist wipe"
+check "clipboard: Esc copies nothing" not logged "wl-copy"
 
 # 6. Wi-Fi. The fake list has Home (connected, saved), "Cafe:Guest", an open
 # network, a duplicate Home and a hidden (nameless) network.

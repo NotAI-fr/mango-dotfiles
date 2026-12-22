@@ -375,7 +375,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 
 | Job | Tool |
 | --- | --- |
-| Clipboard history | cliphist + `rofi-clipboard.sh` (with "clear") |
+| Clipboard history | cliphist + `rofi-clipboard.sh` (with "clear"). Copied pictures show as pictures (2026-12-22, David): the newest 30 are written to a temporary folder in memory while the menu is open |
 | Screenshots | `mango/cli/screenshot`: grim + slurp, a dragged area only |
 | Screen recording | `rofi-record.sh`: wf-recorder, full screen under the mouse (no region), asks only for sound. Intel VA-API (h264_vaapi) first, x264 ultrafast crf 16 as fallback. The Radeon can't encode |
 | Night light | `mango/cli/night-light`: wlsunset at a fixed temperature |
