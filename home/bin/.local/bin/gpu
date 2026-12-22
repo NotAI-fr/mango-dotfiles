@@ -7,9 +7,8 @@
 # and runs everything by default. The Radeon HD 8670M ("Hainan") has no
 # screen of its own: it can only draw for a program and hand the picture to
 # the Intel chip (this is called PRIME offload). DRI_PRIME=1 asks Mesa to do
-# that, for OpenGL and Vulkan alike. When nothing uses the Radeon it switches
-# itself off, which is why tools show no stats for it until a program runs
-# on it.
+# that, for OpenGL and Vulkan alike. The Radeon stays powered on all the time
+# (system/modprobe.d/amdgpu.conf says why).
 #
 # It runs on the amdgpu driver (the kernel log says "SI support provided by
 # amdgpu": the kernel now picks it for this card, no boot options needed);

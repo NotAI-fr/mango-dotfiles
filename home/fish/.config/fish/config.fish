@@ -34,11 +34,13 @@ end
 # starship (the prompt) and zoxide (`z`) each print a setup script for fish.
 # Running them on every new terminal costs two extra programs, which is
 # noticeable on this dual-core, so the scripts are saved in ~/.cache/fish and
-# only made again when the program is updated (its file is newer).
+# only made again when the program is updated. Each saved script gets its
+# program's date, so any other date means an update ("newer" would miss some:
+# a package's files are dated when it was built, not when it was installed).
 function __mango_cached_init --argument-names name
     set -l bin (command -s $name); or return
     set -l cache ~/.cache/fish/$name-init.fish
-    if not test -s $cache; or test (path mtime $bin) -gt (path mtime $cache)
+    if not test -s $cache; or test (path mtime $bin) -ne (path mtime $cache)
         mkdir -p ~/.cache/fish
         # starship's short init runs starship again; --print-full-init does not.
         switch $name
@@ -47,6 +49,7 @@ function __mango_cached_init --argument-names name
             case '*'
                 $name init fish >$cache
         end
+        touch -r $bin $cache
     end
     source $cache
 end

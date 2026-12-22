@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Theme menu (Super+Shift+T). Lists the themes, with the active one
+# Theme menu (Super+T). Lists the themes, with the active one
 # highlighted, and switches to the one you pick. The work is done by
 # ~/.local/bin/theme; this is only the menu.
 

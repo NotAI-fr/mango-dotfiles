@@ -114,7 +114,8 @@ restore_saved() {
     [[ -n $(servers) ]] && return
     local file
     for file in "$dir"/*.conf; do
-        [[ -f $file ]] && import_one "$file"
+        [[ -f $file ]] || continue
+        import_one "$file"
     done
 }
 
