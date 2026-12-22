@@ -325,7 +325,7 @@ else
     warn "Could not set the Radeon to stay on (system/modprobe.d/amdgpu.conf)."
 fi
 
-# NetworkManager runs Wi-Fi (the Super+W menu talks to it). If the network
+# NetworkManager runs Wi-Fi (the Super+Shift+W panel talks to it). If the network
 # was set up another way during the Arch install, turning NetworkManager on
 # now could cut the connection mid-install, so it only starts after a reboot.
 if systemctl is-enabled --quiet NetworkManager.service 2>/dev/null; then

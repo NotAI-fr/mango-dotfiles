@@ -942,6 +942,8 @@ vpn() { HOME="$vh" VPN_NM="$vp/nm" PATH="$vp/bin:$PATH" bash "$repo/home/bin/.lo
 vlog() { grep -qxF -- "$1" "$vp/nm/log"; }
 
 check "vpn: no servers yet is an error" not vpn on
+check "vpn: no servers yet is not explained" grep -q "No servers yet" <(vpn on)
+check "vpn: no servers yet is not explained in the menu" grep -q "No servers yet" <(vpn pick)
 check "vpn: no servers yet is off" test "$(vpn status)" = off
 vpn add "$vp/dl/"*.conf >"$vp/out" 2>&1
 check "vpn: add saves cleaned-up names" test -f "$vh/.local/share/vpn/NL-FREE-12.conf" -a -f "$vh/.local/share/vpn/CH-FREE-3.conf"
@@ -1236,6 +1238,11 @@ if command -v fish >/dev/null; then
     touch -d '+1 minute' "$fhome/bin/zoxide"
     ffish >/dev/null
     check "fish: an updated program makes its cache again" eval '[[ $(grep -c "^zoxide" "$fhome/calls") -eq 2 ]]'
+    touch -d '2 days ago' "$fhome/bin/zoxide"
+    ffish >/dev/null
+    check "fish: so does an update built before the last one was saved" eval '[[ $(grep -c "^zoxide" "$fhome/calls") -eq 3 ]]'
+    ffish >/dev/null
+    check "fish: and only once" eval '[[ $(grep -c "^zoxide" "$fhome/calls") -eq 3 ]]'
 else
     echo "skip: fish not installed (cache tests)"
 fi
