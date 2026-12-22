@@ -52,6 +52,19 @@
             "z":       ToggleRepeat,
             "X":       ToggleRandom,
 
+            // Two queues and the fresh shuffle (~/.local/bin/music-queue).
+            // b: play the album under the cursor, your queue is kept aside.
+            // B: switch between the two. When the album ends it goes back by itself.
+            // f: shuffle the queue, songs you haven't heard lately first.
+            "b":       ExternalCommand(command: ["~/.local/bin/music-queue", "album"], description: "Play this album, keep my queue aside"),
+            "B":       ExternalCommand(command: ["~/.local/bin/music-queue", "swap"], description: "Switch between the album and my queue"),
+            "f":       ExternalCommand(command: ["~/.local/bin/music-queue", "fresh"], description: "Shuffle, songs not heard lately first"),
+
+            // Search YouTube Music in a small window (~/.local/bin/ytm).
+            "Y":       ExternalCommand(
+                command: ["sh", "-c", "exec kitty --title ytm -e \"$HOME/.local/bin/ytm\""],
+                description: "Search YouTube Music",
+            ),
         },
 
         navigation: {

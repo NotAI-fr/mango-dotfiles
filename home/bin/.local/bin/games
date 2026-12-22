@@ -20,6 +20,9 @@
 #   downloads Proton itself and keeps it up to date.
 # - Each game gets a prefix: a folder that is its own small fake Windows
 #   (~/Games/NAME/drive_c is its C: drive). Saves often live in there.
+# - The game itself lives in there too (drive_c/Games/...), so each game is
+#   one folder. Adding an unpacked game offers to move it in; games edit does
+#   the same for one that was left outside.
 # - Each game is one small text file, ~/.config/games/NAME.conf:
 #       name = Dead Cells
 #       prefix = ~/Games/dead-cells
@@ -552,8 +555,88 @@ new_prefix_for() {
     printf '%s' "$games_dir/$slug"
 }
 
+# game_folder SLUG PREFIX EXE -> the whole folder of an unpacked game, when it
+# can be moved into its prefix: the folder directly in ~/Games or ~/Downloads
+# that holds the exe (the exe may be deeper, like Game/bin/game.exe). Fails for
+# a game anywhere else, which stays where it is: there's no telling which
+# folder is the whole game, or it was put on another disk on purpose.
+game_folder() {
+    local slug=$1 prefix=$2 exe=$3 root dir="" other path
+    [[ $exe == */drive_c/* ]] && return 1
+    for root in "$games_dir" "$HOME/Downloads"; do
+        root=$(realpath -m -- "$root")
+        [[ $exe == "$root"/*/* ]] || continue
+        dir=${exe#"$root/"}
+        dir=$root/${dir%%/*}
+        break
+    done
+    # Never a folder with a prefix in it, or with another game of the list.
+    [[ -n $dir && ! -e $dir/drive_c && $prefix != "$dir/"* ]] || return 1
+    for other in $(slugs); do
+        [[ $other == "$slug" ]] && continue
+        for path in "$(exe_of "$other")" "$(prefix_of "$other")"; do
+            [[ $(realpath -m -- "$path")/ == "$dir/"* ]] && return 1
+        done
+    done
+    printf '%s' "$dir"
+}
+
+# ask_move DIR EXE PREFIX -> asks whether to move the game into its prefix.
+ask_move() {
+    local default=y
+    # Deeper inside ~/Downloads, the folder may hold other things as well.
+    [[ $1 == "$(realpath -m -- "$HOME/Downloads")/"* && $(dirname "$2") != "$1" ]] && default=n
+    say "The game is in $(shorten "$1") ($(du -sh -- "$1" 2>/dev/null | cut -f1))." >&2
+    ask "Move that whole folder into $(shorten "$3"), so the game, its Windows and its saves are one folder?" "$default"
+}
+
+# move_into_prefix DIR EXE PREFIX [NAME] -> moves DIR to PREFIX/drive_c/Games/NAME
+# and prints the exe's new full path. If it can't, the game stays where it was.
+move_into_prefix() {
+    local dir=$1 exe=$2 prefix=$3 to parked=$1 saves=""
+    to="$prefix/drive_c/Games/${4:-$(basename "$dir")}"
+    if [[ -e $to ]]; then
+        # Saves put back by install.sh may be waiting there, but not a game.
+        if [[ -n $(find "$to" -iname '*.exe' -print -quit) ]]; then
+            say "There's already a game in $(shorten "$to"), so nothing was moved." >&2
+            return 1
+        fi
+        saves="$to.saves"
+        [[ ! -e $saves ]] && mv -T -- "$to" "$saves" || return 1
+    fi
+    # ~/Games/celeste is both the game's folder and the prefix to be: the
+    # game steps aside first.
+    if [[ $dir -ef $prefix ]]; then
+        parked="$dir.moving"
+        [[ ! -e $parked ]] && mv -T -- "$dir" "$parked" || return 1
+    fi
+    if ! { mkdir -p "$(dirname "$to")" && mv -T -- "$parked" "$to"; } >&2; then
+        say "Couldn't move the game; it's still in $(shorten "$parked")." >&2
+        [[ -n $saves ]] && mv -T -- "$saves" "$to"
+        return 1
+    fi
+    if [[ -n $saves ]]; then   # the saves win over what the download came with
+        if cp -a -- "$saves/." "$to/" >&2; then rm -rf -- "$saves"
+        else say "Couldn't put the saves back into the game; they're in $(shorten "$saves")." >&2; fi
+    fi
+    say "- moved the game into $(shorten "$to")" >&2
+    printf '%s' "$to/${exe#"$dir/"}"
+}
+
+# The game is outside its prefix: move it in (from games edit).
+move_in_game() {
+    local slug=$1 exe prefix dir
+    exe=$(realpath -m -- "$(exe_of "$slug")")
+    prefix=$(prefix_of "$slug")
+    dir=$(game_folder "$slug" "$prefix" "$exe") || return 0
+    say "Close the game first if it's running."
+    ask_move "$dir" "$exe" "$prefix" || return 0
+    exe=$(move_into_prefix "$dir" "$exe" "$prefix") || { read -rp 'Press Enter to go back ' || true; return 0; }
+    set_key "$slug" exe "${exe#"$prefix/"}"
+}
+
 add_game() {
-    local exe=${1:-} picked slug name prefix flags
+    local exe=${1:-} picked slug name prefix flags dir moved old
     if [[ -z $exe ]]; then
         exe=$(choose "Pick the game's .exe" "$HOME") || return 0
     fi
@@ -562,16 +645,32 @@ add_game() {
     exe=$(realpath -- "$exe")
     picked=$(ask_name "$(basename "$(dirname "$exe")")") || return 0
     slug=${picked%%$'\t'*} name=${picked#*$'\t'}
-    if [[ -f $(conf_of "$slug") ]]; then relink_game "$slug" "$exe"; return; fi
+    if [[ -f $(conf_of "$slug") ]]; then
+        prefix=$(prefix_of "$slug")
+        if [[ $exe != "$prefix/"* ]] && dir=$(game_folder "$slug" "$prefix" "$exe") && ask_move "$dir" "$exe" "$prefix"; then
+            # Same folder name as before: restored saves next to the exe are there.
+            old=$(get "$slug" exe)
+            if [[ $old == drive_c/Games/*/* ]]; then old=${old#drive_c/Games/}; old=${old%%/*}; else old=""; fi
+            moved=$(move_into_prefix "$dir" "$exe" "$prefix" "$old") && exe=$moved
+        fi
+        relink_game "$slug" "$exe"
+        return
+    fi
     # Already inside a prefix (for example one Lutris made)? Keep using it.
     if [[ $exe == */drive_c/* ]]; then
         prefix=${exe%%/drive_c/*}
         exe=${exe#"$prefix/"}
         say "- it's already inside a prefix; using $(shorten "$prefix")"
     else
-        prefix=$(new_prefix_for "$slug" "$exe")
-        mkdir -p "$prefix"
-        exe=$(shorten "$exe")
+        prefix="$games_dir/$slug"
+        if dir=$(game_folder "$slug" "$prefix" "$exe") && ask_move "$dir" "$exe" "$prefix" &&
+            moved=$(move_into_prefix "$dir" "$exe" "$prefix"); then
+            exe=${moved#"$prefix/"}
+        else
+            prefix=$(new_prefix_for "$slug" "$exe")
+            mkdir -p "$prefix"
+            exe=$(shorten "$exe")
+        fi
         say "- new prefix $(shorten "$prefix") (umu fills it the first time you play)"
     fi
     flags=$(ask_flags)
@@ -623,7 +722,7 @@ pick_render() {
 }
 
 edit_game() {
-    local slug rows pick value exe before
+    local slug rows pick value exe before dir
     slug=$(find_game "$1") || exit 1
     while true; do
         rows="name"$'\t'"$(printf '%-16s %s' Name "$(get "$slug" name)")"
@@ -636,6 +735,10 @@ edit_game() {
         rows+=$'\n'"args"$'\t'"$(printf '%-16s %s' "Launch options" "$(get "$slug" args)")"
         rows+=$'\n'"gameid"$'\t'"$(printf '%-16s %s' "umu fixes id" "$(get "$slug" gameid)")"
         rows+=$'\n'"exe"$'\t'"$(printf '%-16s %s' "Game exe" "$(windows_path "$(exe_of "$slug")" "$(prefix_of "$slug")")")"
+        # Only for a game that's outside its prefix.
+        if dir=$(game_folder "$slug" "$(prefix_of "$slug")" "$(realpath -m -- "$(exe_of "$slug")")") && [[ -d $dir ]]; then
+            rows+=$'\n'"onefolder"$'\t'"$(printf '%-16s %s' "One folder" "no (Enter: move the game in with its saves)")"
+        fi
         pick=$(printf '%s\n' "$rows" | SHELL=bash fzf --delimiter '\t' --with-nth 2 --no-sort \
             --header "Edit $(get "$slug" name)"$'\nEnter: change   Esc: done') || break
         case ${pick%%$'\t'*} in
@@ -664,6 +767,7 @@ edit_game() {
                     set_key "$slug" exe "$exe"
                 fi
                 rm -f "$before" ;;
+            onefolder) move_in_game "$slug" ;;
         esac
     done
     write_desktop "$slug"
@@ -813,7 +917,9 @@ remove_game() {
         say "Kept $(shorten "$prefix"): $(printf '%s, ' "${others[@]}" | sed 's/, $//') still use(s) it."
     elif [[ -d $prefix ]]; then
         size=$(du -sh -- "$prefix" 2>/dev/null | cut -f1)
-        if ask "Also delete its prefix $(shorten "$prefix") (${size:-?})? Saves are often in there." n; then
+        local inside="Saves are often in there."
+        [[ $exe == "$prefix/"* ]] && inside="The game itself is in there, and often its saves."
+        if ask "Also delete its prefix $(shorten "$prefix") (${size:-?})? $inside" n; then
             remove_prefix "$prefix"
         else
             say "Kept $(shorten "$prefix")."
@@ -865,7 +971,8 @@ preview() {
             say ""; say "Makes a new prefix in $(shorten "$games_dir"), runs the installer in it,"
             say "then lists the new exes so you can pick the game." ; return ;;
         +add) say "Add a game that's already unpacked: pick its .exe."
-            say ""; say "It gets a fresh prefix of its own in $(shorten "$games_dir")."; return ;;
+            say ""; say "It gets a fresh prefix of its own in $(shorten "$games_dir"), and can be"
+            say "moved into it, so everything about the game is one folder."; return ;;
         +update) say "Check for updates:"
             say ""; say "- downloads the newest Proton GE (games also do this when they start)"
             say "- deletes old Proton GE versions no game uses (asks first)"

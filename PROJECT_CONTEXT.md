@@ -400,19 +400,25 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Radeon | `gpu PROGRAM` runs it with `DRI_PRIME=1` |
 | File chooser for scripts | `pick-file`: the XDG portal's "Open file" window (Luciole) |
 | Discord music status | mpd-discord-rpc (patched for album art) + `mpd-discord-art` (status, logs, restart, tunnel url) |
+| YouTube Music in rmpc | `ytm` (Python, `Y` in rmpc; a test David said yes to on 2026-12-22): ytmusicapi search (songs only, no login), fzf list, yt-dlp download to `~/Music/YouTube` as .opus, tags and cover from YouTube Music's song list, synced lyrics from lrclib.net as an .lrc beside the song, then `rmpc update` + `rmpc add`. rmpc's own `searchyt` was not enough: plain YouTube video titles, no artist/album in the list, no lyrics, and files in `/tmp` that vanish at reboot. Being under `~/Music`, the songs also go wherever that folder is synced or copied |
 | Flashcards | `study` (fzf menus): lives in David's **private** repo NotAI-fr/Study (`~/Study`, with his notes and decks), not here; it finds its decks next to itself and syncs itself. The dotfiles only list its packages (python, fzf, obsidian, xdg-utils) and `install.sh` clones the repo (needs `gh auth login`). The `study` command is a two-line script in `home/bin` (`exec python3 ~/Study/study.py`), stowed like any dotfile; nothing links straight to `study.py` |
 
 ### Games
 
 - `games` (bash, fzf in the `rf`/`sf` style). Each game is
   `~/.config/games/NAME.conf` plus a `.desktop` launcher; prefixes in
-  `~/Games/<slug>` (or `<slug>-prefix` when the game itself is unpacked to
-  `~/Games/<slug>`). Not in the repo, so the public repo doesn't list his
+  `~/Games/<slug>`. Not in the repo, so the public repo doesn't list his
   games. Playtime and logs in `~/.local/state/games`. Without a terminal
   (started from rofi) errors are shown as a notification too.
 - Install runs `setup.exe` in a fresh prefix and offers only the exes that
   appeared (installers, uninstallers and redistributables hidden). Add
-  takes an unpacked exe. Every "where is the file" step uses `pick-file`.
+  takes an unpacked exe. **One folder per game (2026-12-22):** add offers to
+  move the unpacked folder into `~/Games/<slug>/drive_c/Games/`, where
+  installed games are too (David found `Balatro` + `balatro` janky). Only
+  for games in `~/Games` or `~/Downloads`; anywhere else, or on "no", the
+  game stays put and its prefix is `<slug>` or `<slug>-prefix`. `games edit`
+  shows a "One folder" row for a game that is still split. The prefix and
+  its saves never move, only the game's own files. Every "where is the file" step uses `pick-file`.
 - Removing deletes a prefix only inside `~/Games`, only when no other game
   uses it, and a cancelled install never offers to delete a prefix that
   was there before (kept saves). (2026-12-19)
@@ -571,7 +577,7 @@ Don't bring these back without a new request from David.
   info). Removed 2026-12-19.
 - **Streaming:** paid services (Tidal, Spotify, Deezer: no subscription
   wanted); players that pull paid streams without one; YouTube links added
-  to rmpc by hand; Pear Desktop (Electron, too heavy); ytm-player (added in
+  to rmpc by hand (`ytm`, 2026-12-22, is a search instead); Pear Desktop (Electron, too heavy); ytm-player (added in
   PR 75, then removed on 2026-12-11: David didn't like it, and its Last.fm
   needs an API key, which Last.fm now only gives to Pro accounts).
 - **Tools:** `walls-add`, `music-sync` (replaced by `walls` and
@@ -593,7 +599,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
 | `swayosd` | `~/.config/swayosd/` | Volume / brightness pop-up: `config.toml` (limits), `style.css` |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
-| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `connect-panel`, `secrets-backup`, `mpd-discord-art` |
+| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `connect-panel`, `secrets-backup`, `music-queue`, `mpd-discord-art`, `ytm` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
 | `fastfetch`, `btop`, `ox`, `lazygit`, `tealdeer` | `~/.config/...`, `~/.oxrc` | Terminal tools (lazygit's colours: `theme.yml` from `themes/templates/`) |
@@ -613,7 +619,8 @@ Not stowed:
   `packages/extras.txt`, `packages/my-pc.txt` (written by `dots save`).
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`,
-  `config-menu-test.sh`, `connect-panel-test.sh`.
+  `config-menu-test.sh`, `connect-panel-test.sh`,
+  `music-queue-test.sh` (a real, silent mpd of its own).
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
   throwaway home folder. `dots-test.sh` needs `stow` and skips without it.
   2026-12-19 additions: dots with file names holding spaces/accents, a
@@ -645,7 +652,11 @@ Not stowed:
   it in).
 - **rmpc** talks to **mpd**; **mpd-mpris** makes mpd visible to playerctl,
   the bar, SwayNC and the lock screen; **mpdscribble** and the Discord RPC
-  read mpd too.
+  read mpd too. **`music-queue`** (rmpc keys b, B, f) is the second queue:
+  mpd has only one, so the other is kept in `~/.local/state/music-queue.json`.
+  Its listener (`launch.conf`) sleeps until mpd reports a change; it puts the
+  shuffle back when an album ends and notes in mpd's stickers (`lastPlayed`)
+  when a song was last heard.
 
 ## 5. Open items
 
@@ -673,10 +684,18 @@ Not stowed:
   11. `secrets-backup` and `folder-sync backup` onto the USB stick.
   12. `walls`: previews, add, remove, `walls shrink`.
   13. Balatro through `games` runs on the Radeon (`gpu glxinfo -B` names the
-      AMD chip; `journalctl -k -b` shows no "ring gfx test failed").
+      AMD chip; `journalctl -k -b` shows no "ring gfx test failed"). After
+      moving it into one folder: it starts and the progress is there.
   14. After a reboot the Claude app is still logged in, Vesktop opens about
       15 s after login, Discord still shows album covers.
   15. lazygit's colours fit the theme; `tldr tar` downloads and shows its page.
+  16. `Y` in rmpc: does `ytm` feel good? Search, Enter, the song is in the
+      queue with cover and synced lyrics, and Last.fm shows it after playing.
+      First: `sudo pacman -S --needed yt-dlp ffmpeg python-ytmusicapi
+      python-mutagen`. If David doesn't like it, delete `ytm`, its test, the
+      `Y` key and these four packages.
+  17. rmpc: b on an album, the shuffle returns by itself when it ends, B
+      switches, f shuffles (log out and in first, for the listener).
   Smaller ones, only if he notices something: GIFs staying visible on hover
   in Vesktop's picker, `dots pull` updating `~/Study`, `dots doctor` listing
   something odd, restoring game saves under real Proton.
