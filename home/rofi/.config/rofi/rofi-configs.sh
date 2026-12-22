@@ -64,6 +64,7 @@ rmpc|Music & video|󰎇
 mpd|Music & video|󰆼
 mpv|Music & video|󰐌
 cava|Music & video|󰺢
+ytm|Music & video|󰗃
 discord-rpc|Music & video|󰙯
 vesktop|Music & video|󰙯
 luciole|Apps|󰉋
