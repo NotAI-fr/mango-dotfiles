@@ -1,14 +1,28 @@
 #!/usr/bin/env bash
-# Screenshot of a dragged area.
+# Screenshot: drag an area, click a window to take just that window, or click
+# an empty bit of desktop to take the whole screen.
 #   screenshot        copy to the clipboard only (Super+S)
 #   screenshot save   copy AND save to ~/Pictures/Screenshots
 #                     (Super+Shift+S, and the SwayNC panel button)
-# slurp lets you drag the area, grim takes the picture.
-# Escape while dragging takes nothing.
+# slurp lets you drag or click, grim takes the picture.
+# Escape takes nothing.
 
 set -uo pipefail
 
-area=$(slurp) || exit 0
+# Where every window on screen is, one "x,y WIDTHxHEIGHT" per line, for slurp
+# to offer as things to click. Mango prints all windows as one long line of
+# JSON; the first sed puts each window on its own line. A fullscreen window
+# covers the others, so then nothing is listed and a click takes the screen.
+windows() {
+    local visible
+    visible=$(mmsg get all-clients 2>/dev/null | sed 's/{"id":/\n&/g' |
+        grep '"is_visible":true' | grep '"is_minimized":false')
+    grep -q '"is_fullscreen":true' <<<"$visible" && return
+    sed -nE 's/.*,"x":(-?[0-9]+),"y":(-?[0-9]+),"width":([0-9]+),"height":([0-9]+).*/\1,\2 \3x\4/p' <<<"$visible"
+}
+
+# -o also offers the whole screen; slurp picks the smallest thing under the mouse.
+area=$(windows | slurp -o) || exit 0
 [[ -n $area ]] || exit 0
 
 if [[ ${1:-} == save ]]; then

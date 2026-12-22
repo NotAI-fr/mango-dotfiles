@@ -85,8 +85,8 @@ describe() {
         *"/connect-panel bluetooth") echo "Menus|Bluetooth and earbuds panel" ;;
         */rofi-bluetooth.sh) echo "Menus|Bluetooth" ;;
         */rofi-wifi.sh) echo "Menus|Wi-Fi" ;;
-        *"/cli/screenshot save") echo "Screenshots and recording|Screenshot an area (copy and save)" ;;
-        */cli/screenshot) echo "Screenshots and recording|Screenshot an area (copy)" ;;
+        *"/cli/screenshot save") echo "Screenshots and recording|Screenshot an area or window (copy and save)" ;;
+        */cli/screenshot) echo "Screenshots and recording|Screenshot an area or window (copy)" ;;
         */rofi-record.sh) echo "Screenshots and recording|Start / stop recording the screen" ;;
         "spawn,playerctl previous") echo "Music and sound|Previous track" ;;
         "spawn,playerctl next") echo "Music and sound|Next track" ;;
