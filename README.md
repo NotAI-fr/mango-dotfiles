@@ -182,7 +182,7 @@ This is built for my machine, so read it before you run it. The monitor setup in
 On a minimal Arch install, as a normal user with sudo:
 
 ```
-git clone https://github.com/NotAI-fr/mango-dotfiles ~/mango-dotfiles
+git clone --depth 1 https://github.com/NotAI-fr/mango-dotfiles ~/mango-dotfiles
 cd ~/mango-dotfiles
 ./install.sh --dry-run
 ./install.sh
@@ -190,7 +190,7 @@ cd ~/mango-dotfiles
 
 `--dry-run` prints every step and changes nothing. The real run installs the packages (and paru if it's missing), links the configs, applies a theme, enables services, and sets up fish and ly. It's safe to run again. Reboot and pick the Mango session in ly.
 
-Leave the repo where you cloned it, since everything in `~` links into it. The wallpapers make it a big clone.
+Leave the repo where you cloned it, since everything in `~` links into it. `--depth 1` downloads only the latest version (about 50 MB); without it you also get every old wallpaper (about 500 MB). `dots save` and `dots pull` work either way.
 
 Logins and keys aren't in the repo. `secrets-backup /path/to/usb` packs up my Syncthing identity, Last.fm login, VPN configs, games list and save files, and this restores them on a new install:
 
