@@ -379,7 +379,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Screenshots | `mango/cli/screenshot`: grim + slurp, a dragged area only |
 | Screen recording | `rofi-record.sh`: wf-recorder, full screen under the mouse (no region), asks only for sound. Intel VA-API (h264_vaapi) first, x264 ultrafast crf 16 as fallback. The Radeon can't encode |
 | Night light | `mango/cli/night-light`: wlsunset at a fixed temperature |
-| Lock and idle | hyprlock via `hypr/scripts/lock.sh`; hypridle locks after 5 min; `caffeine` stops hypridle, which also locks before sleep, so wlogout's Suspend and Hibernate lock by themselves first (then wait 2 s for hyprlock; 2026-12-21) |
+| Lock and idle | hyprlock via `hypr/scripts/lock.sh`; hypridle locks after 5 min and turns the monitor off after 8 (`wlopm`; not Mango's `disable_monitor`, which acts like unplugging it); `caffeine` stops hypridle, which also locks before sleep, so wlogout's Suspend and Hibernate lock by themselves first (then wait 2 s for hyprlock; 2026-12-21) |
 | Power menu | wlogout |
 | Launcher, calculator | rofi |
 | Wi-Fi, Bluetooth, earbuds | `connect-panel` (see above) |
@@ -654,7 +654,8 @@ Not stowed:
   its login after a reboot; the 2026-12-19 speed fixes (Vesktop appearing
   ~15 s after login, Discord covers still showing, `mpd-discord-art
   status` healthy, new terminals with the normal prompt and `z`); `rf` / `sf` on his PC with the Ctrl-R repo filter and AUR versions (2026-12-21: tried in a real fish + fzf with made-up packages); recordings through
-  the Intel encoder; `secrets-backup` onto his USB stick with the games list
+  the Intel encoder; the monitor turning off after 8 idle minutes and back
+  on at a key press (2026-12-22, needs `wlopm`); `secrets-backup` onto his USB stick with the games list
   and saves (2026-12-22: save places read off his PC, never run there;
   restoring under real Proton untried); `dots doctor` on his real home folder (it may list
   things the tests didn't foresee); GIFs staying

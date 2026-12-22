@@ -18,6 +18,7 @@ rofi                    # rofi 2.0 or newer runs on Wayland
 kitty
 hyprlock
 hypridle
+wlopm                   # turns the monitor off when idle (hypridle runs it)
 xdg-desktop-portal
 xdg-desktop-portal-wlr  # screen sharing and screenshots for apps
 xdg-desktop-portal-gtk  # fallback file dialog, and tells apps "dark mode"
