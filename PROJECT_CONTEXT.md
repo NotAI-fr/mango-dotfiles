@@ -189,7 +189,8 @@ Don't reopen these without new evidence.
   break a link.
 - **`cache-clean`** and **`folder-sync`** ask before deleting and have no
   timer. `folder-sync` makes mirrors: a file deleted at home goes from the
-  copy too.
+  copy too. The `music` preset asks which plugged-in USB and uses its Music
+  folder (`usb:Music`); `backup` stays on the one stick.
 - **`ytm`** (YouTube Music search in rmpc, `Y`) is on trial. rmpc's own search
   gave plain video titles, no lyrics, and files lost at reboot.
 - **`music-queue`** gives rmpc a second queue, since mpd has only one: play an
@@ -340,7 +341,7 @@ Don't bring these back without a new request from David.
   9. Super+K and Super+Comma: columns line up; Enter opens ox, Alt+Enter Kate.
   10. Super+P: the recording plays back fine (Intel encoder).
   11. `secrets-backup` (now with projects) and `folder-sync backup` onto the
-      USB stick.
+      USB stick; `folder-sync music` onto a different USB.
   12. `walls`: previews, add, remove, `walls shrink`.
   13. Balatro through `games` runs on the Radeon (`gpu glxinfo -B` names the
       AMD chip; `journalctl -k -b` shows no "ring gfx test failed"). After

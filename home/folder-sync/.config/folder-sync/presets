@@ -8,7 +8,8 @@
 # ~ means your home folder and $USER your user name. Lines starting with #
 # are notes. Lines with the same name run together as one preset. Add presets with `folder-sync add` or by editing this file.
 
-music | ~/Music | /run/media/$USER/FFFF-F0F9/Music
+# usb:Music means the Music folder on a USB: folder-sync asks which one.
+music | ~/Music | usb:Music
 
 # Your own files: `folder-sync backup` copies all of these. To add a folder,
 # copy a line and change both names.
