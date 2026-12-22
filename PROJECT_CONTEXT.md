@@ -400,6 +400,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Radeon | `gpu PROGRAM` runs it with `DRI_PRIME=1` |
 | File chooser for scripts | `pick-file`: the XDG portal's "Open file" window (Luciole) |
 | Discord music status | mpd-discord-rpc (patched for album art) + `mpd-discord-art` (status, logs, restart, tunnel url) |
+| YouTube Music in rmpc | `ytm` (Python, `Y` in rmpc; a test David said yes to on 2026-12-22): ytmusicapi search (songs only, no login), fzf list, yt-dlp download to `~/Music/YouTube` as .opus, tags and cover from YouTube Music's song list, synced lyrics from lrclib.net as an .lrc beside the song, then `rmpc update` + `rmpc add`. rmpc's own `searchyt` was not enough: plain YouTube video titles, no artist/album in the list, no lyrics, and files in `/tmp` that vanish at reboot. Being under `~/Music`, the songs also go wherever that folder is synced or copied |
 | Flashcards | `study` (fzf menus): lives in David's **private** repo NotAI-fr/Study (`~/Study`, with his notes and decks), not here; it finds its decks next to itself and syncs itself. The dotfiles only list its packages (python, fzf, obsidian, xdg-utils) and `install.sh` clones the repo (needs `gh auth login`). The `study` command is a two-line script in `home/bin` (`exec python3 ~/Study/study.py`), stowed like any dotfile; nothing links straight to `study.py` |
 
 ### Games
@@ -571,7 +572,7 @@ Don't bring these back without a new request from David.
   info). Removed 2026-12-19.
 - **Streaming:** paid services (Tidal, Spotify, Deezer: no subscription
   wanted); players that pull paid streams without one; YouTube links added
-  to rmpc by hand; Pear Desktop (Electron, too heavy); ytm-player (added in
+  to rmpc by hand (`ytm`, 2026-12-22, is a search instead); Pear Desktop (Electron, too heavy); ytm-player (added in
   PR 75, then removed on 2026-12-11: David didn't like it, and its Last.fm
   needs an API key, which Last.fm now only gives to Pro accounts).
 - **Tools:** `walls-add`, `music-sync` (replaced by `walls` and
@@ -593,7 +594,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
 | `swayosd` | `~/.config/swayosd/` | Volume / brightness pop-up: `config.toml` (limits), `style.css` |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
-| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `connect-panel`, `secrets-backup`, `music-queue`, `mpd-discord-art` |
+| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `connect-panel`, `secrets-backup`, `music-queue`, `mpd-discord-art`, `ytm` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
 | `fastfetch`, `btop`, `ox`, `lazygit`, `tealdeer` | `~/.config/...`, `~/.oxrc` | Terminal tools (lazygit's colours: `theme.yml` from `themes/templates/`) |
@@ -682,7 +683,12 @@ Not stowed:
   14. After a reboot the Claude app is still logged in, Vesktop opens about
       15 s after login, Discord still shows album covers.
   15. lazygit's colours fit the theme; `tldr tar` downloads and shows its page.
-  16. rmpc: b on an album, the shuffle returns by itself when it ends, B
+  16. `Y` in rmpc: does `ytm` feel good? Search, Enter, the song is in the
+      queue with cover and synced lyrics, and Last.fm shows it after playing.
+      First: `sudo pacman -S --needed yt-dlp ffmpeg python-ytmusicapi
+      python-mutagen`. If David doesn't like it, delete `ytm`, its test, the
+      `Y` key and these four packages.
+  17. rmpc: b on an album, the shuffle returns by itself when it ends, B
       switches, f shuffles (log out and in first, for the listener).
   Smaller ones, only if he notices something: GIFs staying visible on hover
   in Vesktop's picker, `dots pull` updating `~/Study`, `dots doctor` listing
