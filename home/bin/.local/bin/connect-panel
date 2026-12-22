@@ -819,16 +819,19 @@ class Bluetooth:
             self.changed()
         self.set_prop(self.adapter, "org.bluez.Adapter1", "Powered", GLib.Variant("b", on), done)
         if on:
-            later(self.search, 1500)
+            # Not if the panel was closed in the meantime.
+            later(lambda: self.searching_wanted and self.search(), 1500)
 
     def search(self, on=True):
-        self.searching_wanted = on
-        if not (self.available and self.powered):
+        """Start or stop looking for devices. BlueZ refuses a second start or
+        stop, which does no harm, so its slightly late "Discovering" is not
+        asked first: a stop right after a start would get lost."""
+        if not on and not self.searching_wanted:
             return
-        if on and not self.searching:
-            self.call(self.adapter, "org.bluez.Adapter1", "StartDiscovery")
-        elif not on and self.searching:
-            self.call(self.adapter, "org.bluez.Adapter1", "StopDiscovery")
+        self.searching_wanted = on
+        if self.available and self.powered:
+            self.call(self.adapter, "org.bluez.Adapter1",
+                      "StartDiscovery" if on else "StopDiscovery")
 
     # -- devices -----------------------------------------------------------
 
