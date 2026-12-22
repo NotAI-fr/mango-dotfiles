@@ -83,7 +83,7 @@
     "tooltip": false
   },
   "custom/weather": {
-    "exec": "curl -s --max-time 10 'https://wttr.in/Crewe?format=%t'",
+    "exec": "curl -sf --max-time 10 'https://wttr.in/Crewe?format=%t'",
     "interval": 900,
     "format": " {}",
     "tooltip": false,

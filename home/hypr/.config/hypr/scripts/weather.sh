@@ -3,7 +3,7 @@
 # wttr.in's own icons are emoji, so this asks for the condition as words
 # ("Light rain", "Partly cloudy") and picks a matching Nerd Font icon.
 
-line=$(curl -s --max-time 10 "https://wttr.in/Crewe?format=%C|%t") || exit 0
+line=$(curl -sf --max-time 10 "https://wttr.in/Crewe?format=%C|%t") || exit 0
 condition=${line%%|*}
 temp=${line#*|}
 [[ "$line" == *"|"* ]] || exit 0
