@@ -391,7 +391,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Installing and removing apps | fish `s` / `r` (plain paru; the lists are separate, see section 2); `sf` / `rf` are fzf search lists over all packages / packages you installed, handing picks to `s` / `r` and staying open. Ctrl-R steps through the repos by putting `^core ` / `^extra ` / `^aur ` in front of the search. `paru -Sl` has no AUR versions, so `sf` takes them from the AUR's one-file package list, downloaded at most once a day to `~/.cache/sf/aur-versions` |
 | Other fish shortcuts | `f` fastfetch, `syu` upgrade, `c` clear, `cc` cache-clean |
 | Package caches | `cache-clean` (`cc`): paccache keeps 2 versions and drops uninstalled ones, cleans paru/yay build leftovers, empties thumbnails; asks once, `-n` dry run, no timer |
-| Folder sync (music to USB) | `folder-sync`: rsync mirror with presets (`~/.config/folder-sync/presets`, `name \| from \| to`); asks before deleting. His stick: `/run/media/nobloat/FFFF-F0F9` |
+| Folder sync (music to USB) | `folder-sync`: rsync mirror with presets (`~/.config/folder-sync/presets`, `name \| from \| to`); asks before deleting. Lines with the same name run together: `folder-sync backup` copies School and Documents to `Backup/` on the stick (2026-12-22, David; it is a mirror, so a file deleted at home goes from the backup too, after the question). His stick: `/run/media/nobloat/FFFF-F0F9` |
 | Windows games | `games`: fzf umu-launcher manager (see below) |
 | Radeon | `gpu PROGRAM` runs it with `DRI_PRIME=1` |
 | File chooser for scripts | `pick-file`: the XDG portal's "Open file" window (Luciole) |

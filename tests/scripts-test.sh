@@ -528,6 +528,24 @@ if command -v rsync >/dev/null; then
     check "folder-sync (real): yes deletes" test ! -e "$rh/Stick/Music/gone.mp3"
     printf '1\n' | rs
     check "folder-sync (real): menu runs the preset" grep -q "Syncing music" "$rh/out"
+    # A preset with several lines copies each folder; an empty one is
+    # reported and doesn't stop the others.
+    mkdir -p "$rh/Empty" "$rh/School"
+    echo b >"$rh/School/essay.txt"
+    printf 'two | ~/Empty | ~/Stick/Empty\ntwo | ~/School | ~/Stick/School\n' >>"$rh/.config/folder-sync/presets"
+    not rs two
+    check "folder-sync (real): several folders, the rest still copied" test -f "$rh/Stick/School/essay.txt"
+    check "folder-sync (real): says one was not copied" grep -q "1 of 2 folders in two not copied" "$rh/out"
+    echo c >"$rh/Empty/now.txt"
+    check "folder-sync (real): several folders all copied" rs two
+    mkdir "$rh/School/locked" && chmod 000 "$rh/School/locked"
+    not rs two
+    check "folder-sync (real): a file that can't be copied is reported" grep -q "some files in .*School were not copied" "$rh/out"
+    chmod 700 "$rh/School/locked"
+    printf 'x\n' | rs
+    check "folder-sync (real): menu lists it once" test "$(grep -c ') two$' "$rh/out")" -eq 1
+    rs remove two
+    check "folder-sync (real): remove takes all its lines" not grep -q "^two" "$rh/.config/folder-sync/presets"
     rs remove music
     check "folder-sync (real): remove" not grep -q "^music" "$rh/.config/folder-sync/presets"
 else
