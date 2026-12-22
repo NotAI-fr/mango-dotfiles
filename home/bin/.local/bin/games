@@ -48,7 +48,10 @@ compat_dir="$HOME/.local/share/Steam/compatibilitytools.d"   # where umu keeps P
 default_proton=GE-Proton
 installer_url=${GAMES_INSTALLER:-https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh}
 
-die() { echo "$me: $*" >&2; exit 1; }
+# Started from the app launcher there is no terminal to read an error in, so
+# it is shown as a notification too.
+notify() { [[ -t 2 ]] || notify-send -a Games "Games" "$*" 2>/dev/null || true; }
+die() { echo "$me: $*" >&2; notify "$*"; exit 1; }
 say() { printf '%s\n' "$*"; }
 
 usage() {
@@ -265,7 +268,7 @@ gpu_address() {
 
 play() {
     local slug exe log start took total last err=0
-    slug=$(find_game "$1")
+    slug=$(find_game "$1") || exit 1
     need_umu
     exe=$(exe_of "$slug")
     [[ -f $exe ]] || die "the game's exe is missing: $exe (fix it with: $me edit $slug)"
@@ -318,7 +321,11 @@ play() {
     total=$((${total:-0} + took))
     printf '%s %s\n' "$total" "$start" >"$state_dir/$slug.played"
     say "Played $(duration "$took") (in total $(duration "$total"))."
-    ((err == 0)) || say "It stopped with an error ($err). The log may say why: $(shorten "$log")"
+    if ((err != 0)); then
+        say "It stopped with an error ($err). The log may say why: $(shorten "$log")"
+        # Later than this it did start, and many games quit with an "error".
+        ((took < 30)) && notify "$(get "$slug" name) stopped right after starting. The log may say why: $(shorten "$log")"
+    fi
     return 0
 }
 
@@ -434,7 +441,7 @@ ask_name() {
         name=$(echo "$name" | tr -d '\t')
         [[ -n ${name// /} ]] || { say "Please type a name." >&2; continue; }
         slug=$(slugify "$name")
-        if [[ -f $(conf_of "$slug") ]] || (find_game "$name") >/dev/null 2>&1; then
+        if [[ -f $(conf_of "$slug") ]] || (notify() { :; }; find_game "$name") >/dev/null 2>&1; then
             say "\"$name\" is already on your list; pick another name." >&2
             continue
         fi
@@ -587,7 +594,7 @@ pick_render() {
 
 edit_game() {
     local slug rows pick value exe before
-    slug=$(find_game "$1")
+    slug=$(find_game "$1") || exit 1
     while true; do
         rows="name"$'\t'"$(printf '%-16s %s' Name "$(get "$slug" name)")"
         rows+=$'\n'"gpu"$'\t'"$(printf '%-16s %s' "Second GPU" "$(has_flag "$slug" gpu && echo on || echo off)")"
@@ -637,7 +644,7 @@ edit_game() {
 # Without verbs it offers the usual fixes (Tab picks several).
 winetricks() {
     local slug verbs=() picks line env_vars
-    slug=$(find_game "$1")
+    slug=$(find_game "$1") || exit 1
     shift
     need_umu
     verbs=("$@")
@@ -674,8 +681,9 @@ winetricks() {
 # itself brought up to date (unless it's a link into a dotfiles repo, which
 # updates with the repo).
 update_all() {
-    local tmp_prefix err=0 latest d name keep=() old=() size s p
+    local tmp_prefix installer err=0 latest d name keep=() old=() size s p
     need_umu
+    mkdir -p "$state_dir"
     say "1. Proton GE"
     # umu checks for a newer GE each time a game starts and downloads it
     # then; this does that now. It needs a prefix to start, so it gets a
@@ -716,7 +724,10 @@ update_all() {
         say "   It comes from your dotfiles, so \`dots pull\` updates it."
         return 0
     fi
-    if bash <(curl -fsSL "$installer_url") --update; then
+    # Downloaded whole first: a failed download would otherwise be an empty
+    # script, which "works".
+    installer=$(curl -fsSL "$installer_url") || installer=""
+    if [[ -n $installer ]] && bash -c "$installer" games-install --update; then
         say ""
         say "Up to date. Starting the new version..."
         exec "$self"
@@ -731,7 +742,7 @@ newest_ge() {
 
 open_folder() {
     local slug dir
-    slug=$(find_game "$1")
+    slug=$(find_game "$1") || exit 1
     dir=$(dirname "$(exe_of "$slug")")
     [[ -d $dir ]] || dir=$(prefix_of "$slug")
     say "$dir"
@@ -752,7 +763,7 @@ remove_prefix() {
 
 remove_game() {
     local slug name prefix exe size
-    slug=$(find_game "$1")
+    slug=$(find_game "$1") || exit 1
     name=$(get "$slug" name)
     prefix=$(prefix_of "$slug")
     exe=$(exe_of "$slug")

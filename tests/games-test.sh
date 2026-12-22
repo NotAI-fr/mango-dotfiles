@@ -60,6 +60,7 @@ if [[ $1 == createprefix && $PROTONPATH == GE-Proton ]]; then
     mkdir -p "$HOME/.local/share/Steam/compatibilitytools.d/${FAKE_NEWEST_GE:-GE-Proton10-26}"
     touch "$WINEPREFIX/made-by-umu"
 fi
+if [[ $1 == *DeadCells.exe ]]; then exit "${FAKE_GAME_EXIT:-0}"; fi
 exit "${FAKE_UMU_EXIT:-0}"'
 fake mangohud 'echo "mangohud $*" >>"$FAKE_LOG"; exec "$@"'
 # gamemoded -r holds gamemode until it is stopped; the fake notes both.
@@ -79,6 +80,7 @@ echo "$n" >"$FAKE_PICK.n"
 answer=$(sed -n "${n}p" "$FAKE_PICK")
 case $answer in CANCEL) exit 1 ;; NONE | "") exit 2 ;; esac
 echo "$answer"'
+fake notify-send 'echo "notify-send $*" >>"$FAKE_LOG"'
 fake xdg-open 'echo "xdg-open $*" >>"$FAKE_LOG"'
 fake setsid '[[ $1 == -f ]] && shift; exec "$@"'
 fake fzf '
@@ -188,6 +190,16 @@ check "play: Radeon via DRI_PRIME" logged "DRI_PRIME=1"
 check "play: same prefix and Proton" logged "WINEPREFIX=$prefix PROTONPATH=GE-Proton GAMEID=umu-default"
 check "play: gamemode requested from its service" logged "gamemoded -r"
 check "play: no gamemoderun (its library fails inside umu)" not logged "gamemoderun"
+check "play: no notification when all is well" not logged "notify-send"
+FAKE_GAME_EXIT=1 g '' -- play "dead cells"
+check "play: a failed start shows a notification" logged "notify-send -a Games Games Dead Cells stopped right after starting"
+: >"$log"
+g '' -- play nosuchgame
+check "play: an unknown game shows a notification" logged "notify-send -a Games"
+check "play: an unknown game starts nothing" not logged "umu-run"
+g '' 'ESC' -- edit nosuchgame
+check "edit: an unknown game makes no files" not test -e "$home/.local/share/applications/games-.desktop"
+g '' -- play "dead cells"
 check "play: MangoHud wraps umu-run (Vulkan and OpenGL games)" logged "mangohud umu-run"
 check "play: MangoHud gets its own config copy" logged "HUDFILE=$home/.local/state/games/mangohud.conf"
 check "play: the copy keeps your MangoHud settings" logged "hud: horizontal"
@@ -316,6 +328,10 @@ HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" 
 check "friend update: runs the installer from the repo" logged "curl -fsSL https://raw.githubusercontent.com/NotAI-fr/mango-dotfiles/main/extras/games-install.sh"
 check "friend update: installer told it's an update" logged "installer --update"
 check "friend update: says so when it fails" said "Couldn't update it"
+fake curl 'exit 6'
+HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_DATA_HOME="$home/.local/share" XDG_STATE_HOME="$home/.local/state" \
+    PATH="$fakes:$PATH" FAKE_LOG="$log" FAKE_FZF="$home/fzf" "$friend/games" update >"$out" 2>&1 <<<''
+check "friend update: says so when offline" said "Couldn't update it"
 rm -f "$fakes/curl"
 
 # 7. A taken name is refused and asked again.

@@ -391,7 +391,8 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
   `~/.config/games/NAME.conf` plus a `.desktop` launcher; prefixes in
   `~/Games/<slug>` (or `<slug>-prefix` when the game itself is unpacked to
   `~/Games/<slug>`). Not in the repo, so the public repo doesn't list his
-  games. Playtime and logs in `~/.local/state/games`.
+  games. Playtime and logs in `~/.local/state/games`. Without a terminal
+  (started from rofi) errors are shown as a notification too.
 - Install runs `setup.exe` in a fresh prefix and offers only the exes that
   appeared (installers, uninstallers and redistributables hidden). Add
   takes an unpacked exe. Every "where is the file" step uses `pick-file`.
