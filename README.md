@@ -156,7 +156,7 @@ It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the of
 | `Super+T` | theme |
 | `Super+W` | wallpaper |
 | `Super+Shift+T` | bar |
-| `Super+V` | clipboard history |
+| `Super+V` | clipboard history, with pictures |
 | `Super+X` | calculator |
 | `Super+K` | keybind cheat sheet |
 | `Super+,` | config file menu: search an app, Enter opens its file in ox, Alt+Enter in Kate |
