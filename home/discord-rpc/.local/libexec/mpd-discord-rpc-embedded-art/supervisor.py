@@ -19,18 +19,17 @@ HERE = Path(__file__).resolve().parent
 HOME = Path.home()
 ART_DIR = Path(os.environ.get("MPD_DISCORD_RPC_ART_DIR", str(HOME / ".cache/mpd-discord-rpc-art"))).expanduser()
 RPC_BIN = Path(os.environ.get("MPD_DISCORD_RPC_BIN", str(HOME / ".local/bin/mpd-discord-rpc"))).expanduser()
+# Holds the public address of the working tunnel; the RPC reads it for each cover.
+URL_FILE = ART_DIR / "tunnel-url"
 SERVER_PORT = int(os.environ.get("MPD_DISCORD_RPC_ART_SERVER_PORT", "8765"))
-TUNNEL_PATTERN = re.compile(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com")
+# api.trycloudflare.com is Cloudflare's own address; it shows up in error messages.
+TUNNEL_PATTERN = re.compile(r"https://(?!api\.)[a-zA-Z0-9-]+\.trycloudflare\.com")
 # cloudflared keeps retrying forever after Cloudflare drops a quick tunnel
 # (e.g. after suspend), so watch for it instead of waiting for an exit.
 TUNNEL_GONE_PATTERN = re.compile(r"Tunnel not found|Unauthorized", re.IGNORECASE)
-# The checks below are kept slow on purpose: this runs all day on a weak
-# dual-core. A tunnel Cloudflare drops is still noticed within LOOP_SECONDS,
-# because cloudflared says so in its log (TUNNEL_GONE_PATTERN).
-HEALTH_INTERVAL = 300     # seconds between public reachability checks
-HEALTH_FAILURES = 2       # consecutive failures before the tunnel is replaced
-LOOP_SECONDS = 5          # how often the supervisor looks at its programs
-READY_TIMEOUT = 90        # max wait for a new tunnel before launching the RPC anyway
+HEALTH_INTERVAL = 30      # seconds between public reachability checks
+HEALTH_FAILURES = 3       # consecutive failures before the tunnel is replaced
+READY_TIMEOUT = 90        # max wait for a new tunnel to work before it is replaced
 STOP = threading.Event()
 
 logging.basicConfig(
@@ -117,7 +116,11 @@ class TunnelHealth(threading.Thread):
 
     def run(self) -> None:
         # New quick-tunnel hostnames can take a few seconds to become routable.
+        deadline = time.monotonic() + READY_TIMEOUT
         while not (STOP.is_set() or self.done.is_set()):
+            if time.monotonic() >= deadline:
+                self.dead.set()
+                return
             if self.check():
                 log.info("Quick Tunnel reachable from the internet")
                 self.ready.set()
@@ -175,6 +178,18 @@ def wait_for_tunnel(cloudflared: str, base_env: dict[str, str]):
     return None, None, None
 
 
+def keep_rpc_running(env: dict[str, str]) -> None:
+    """Run the RPC whether or not there is a tunnel, restarting it if it exits."""
+    while not STOP.is_set():
+        rpc = start_streamed("mpd-discord-rpc", [str(RPC_BIN)], env)
+        while rpc.poll() is None and not STOP.wait(1):
+            pass
+        if not STOP.is_set():
+            log.warning("mpd-discord-rpc exited (code %s); retrying in 2 seconds", rpc.returncode)
+            STOP.wait(2)
+        stop_process(rpc, "mpd-discord-rpc")
+
+
 def main() -> int:
     cloudflared = shutil.which("cloudflared")
     if not cloudflared:
@@ -200,6 +215,10 @@ def main() -> int:
         log.error("Artwork HTTP server exited immediately; is port %s already in use?", SERVER_PORT)
         return 1
 
+    URL_FILE.unlink(missing_ok=True)
+    rpc_thread = threading.Thread(target=keep_rpc_running, args=(base_env,), name="rpc")
+    rpc_thread.start()
+
     try:
         while not STOP.is_set():
             tunnel, public_url, notices = wait_for_tunnel(cloudflared, base_env)
@@ -210,9 +229,7 @@ def main() -> int:
 
             health = TunnelHealth(public_url)
             health.start()
-            ready_deadline = time.monotonic() + READY_TIMEOUT
-            rpc = None
-            restart_rpc_at = 0.0
+            published = False
             while not STOP.is_set():
                 gone = False
                 while True:
@@ -226,39 +243,31 @@ def main() -> int:
                     log.warning("Cloudflare dropped the Quick Tunnel; starting a new one")
                     break
                 if health.dead.is_set():
-                    log.warning("Quick Tunnel stopped answering; starting a new one")
+                    log.warning("Quick Tunnel is not answering; starting a new one")
                     break
                 if server.poll() is not None:
                     log.error("Artwork HTTP server exited (code %s)", server.returncode)
-                    stop_process(rpc, "mpd-discord-rpc")
                     stop_process(tunnel, "cloudflared")
                     return 1
                 if tunnel.poll() is not None:
-                    log.warning("Cloudflare tunnel ended (code %s); renewing URL and RPC", tunnel.returncode)
+                    log.warning("Cloudflare tunnel ended (code %s); starting a new one", tunnel.returncode)
                     break
-                if rpc is None and not health.ready.is_set() and time.monotonic() < ready_deadline:
-                    pass  # don't hand Discord a URL it can't fetch yet
-                elif rpc is None and time.monotonic() >= restart_rpc_at:
-                    if not health.ready.is_set():
-                        log.warning("Quick Tunnel not reachable after %ss; launching the RPC anyway", READY_TIMEOUT)
-                    child_env = base_env.copy()
-                    child_env["MPD_DISCORD_RPC_ART_BASE_URL"] = public_url
-                    log.info("Launching RPC with embedded-art URL %s", public_url)
-                    rpc = start_streamed("mpd-discord-rpc", [str(RPC_BIN)], child_env)
-                elif rpc is not None and rpc.poll() is not None:
-                    log.warning("mpd-discord-rpc exited (code %s); retrying in 2 seconds", rpc.returncode)
-                    rpc = None
-                    restart_rpc_at = time.monotonic() + 2
-                STOP.wait(LOOP_SECONDS)
+                # Don't hand Discord a URL it can't fetch yet.
+                if not published and health.ready.is_set():
+                    URL_FILE.write_text(public_url)
+                    published = True
+                STOP.wait(0.5)
 
             health.done.set()
-            stop_process(rpc, "mpd-discord-rpc")
+            URL_FILE.unlink(missing_ok=True)
             stop_process(tunnel, "cloudflared")
             if not STOP.is_set():
                 STOP.wait(2)
 
     finally:
         STOP.set()
+        rpc_thread.join()
+        URL_FILE.unlink(missing_ok=True)
         stop_process(server, "art-server")
     log.info("Supervisor stopped cleanly")
     return 0
