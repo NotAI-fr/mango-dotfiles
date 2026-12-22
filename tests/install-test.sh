@@ -323,7 +323,14 @@ mkdir -p "$old/Projects/app/.git" "$old/Projects/app/node_modules/x" "$old/Docum
 echo "TOKEN=1" >"$old/Projects/app/.env"
 echo commit >"$old/Projects/app/.git/HEAD"
 echo key >"$old/Projects/app/release.jks"
-echo big >"$old/Projects/app/app.apk"
+echo mine >"$old/Projects/app/app.apk"
+mkdir -p "$old/Projects/phone-setup/apk/x" "$old/.usha/browser-profile" "$old/.claude/projects/p/memory" "$old/.local/share/keyrings"
+echo big >"$old/Projects/phone-setup/apk/x/other.apk"
+echo login >"$old/.usha/credentials.toml"
+echo junk >"$old/.usha/browser-profile/junk"
+echo note >"$old/.claude/projects/p/memory/note.md"
+echo chat >"$old/.claude/projects/p/junk.jsonl"
+echo ring >"$old/.local/share/keyrings/junk.keystore"
 echo lib >"$old/Projects/app/node_modules/x/x.js"
 echo note >"$old/Documents/claude-notes/MEMORY.md"
 echo private >"$old/Documents/letter.txt"
@@ -344,8 +351,8 @@ check "secrets-backup failed: $(cat "$work/backup-out")" test -f "$work/usb/secr
 check "secrets archive is readable by others" test "$(stat -c %a "$work/usb/secrets.tar.gz")" = 600
 check "secrets-backup took Syncthing's index" not grep -q index-v2 <(tar -tzf "$work/usb/secrets.tar.gz")
 packed=$(tar -tzf "$work/usb/projects.tar.gz")
-check "projects: left something out: $packed" test "$(grep -cxE 'Projects/app/(\.env|\.git/HEAD|release\.jks)|Documents/claude-notes/MEMORY\.md|\.ssh/id_ed25519|My key\.keystore' <<<"$packed")" = 6
-check "projects: took apps, libraries, caches or other documents" not grep -qE 'apk|node_modules|junk|letter' <<<"$packed"
+check "projects: left something out: $packed" test "$(grep -cxE 'Projects/app/(\.env|\.git/HEAD|release\.jks|app\.apk)|\.usha/credentials\.toml|\.claude/projects/p/memory/note\.md|Documents/claude-notes/MEMORY\.md|\.ssh/id_ed25519|My key\.keystore' <<<"$packed")" = 9
+check "projects: took apps, libraries, caches or other documents" not grep -qE 'other\.apk|node_modules|junk|letter' <<<"$packed"
 check "projects: outside signing key not named" grep -q "signing key: ~/My key.keystore" "$work/backup-out"
 
 new_home secrets-dry
@@ -372,6 +379,7 @@ check "playtime not restored" test -f "$home/.local/state/games/one.played"
 check "save in the prefix not restored" cmp -s {"$home","$old"}"/Games/one/drive_c/users/steamuser/Saved Games/a b.sav"
 check "save next to the exe not restored" cmp -s {"$home","$old"}"/Games/two/drive_c/Games/Two/Saves/Slot é/1.sav"
 check "ignored project file not restored" cmp -s {"$home","$old"}/Projects/app/.env
+check "local Claude note not restored" test -f "$home/.claude/projects/p/memory/note.md"
 check "signing key not restored" test -f "$home/My key.keystore"
 check "ssh key readable by others" test "$(stat -c %a "$home/.ssh/id_ed25519")" = 600
 check "restore doesn't count the saves" said "and 2 game save files"

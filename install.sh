@@ -284,7 +284,7 @@ secret_paths='^(\.local/state/syncthing/(cert|key|https-cert|https-key)\.pem|\.l
 game_paths='^(\.config/games/[^/]+\.conf|\.local/share/applications/games-[^/]+\.desktop|\.local/state/games/[^/]+\.played)$'
 save_paths='^[^./][^/]*/(.+/)?(drive_c/users|saves?|saved|save ?games?|saved ?games|save ?data|preferences|profiles|user ?data)/.+'
 # Your projects, which `secrets-backup` packs into projects.tar.gz next to it.
-project_paths='^(Projects|Study|claude-workspace|Documents/claude-notes|\.config/999|\.local/share/999|\.android|\.ssh|\.gnupg)/|\.(jks|keystore|p12|pfx)$'
+project_paths='^(Projects|Study|claude-workspace|Documents/claude-notes|\.config/999|\.local/share/999|\.usha|\.claude/projects/[^/]+/memory|\.android|\.ssh|\.gnupg)/|\.(jks|keystore|p12|pfx)$'
 # Look for the newest secrets.tar.gz on the USB sticks that are plugged in, at
 # the top or one folder down. A stick that isn't open yet is opened read-only
 # in $stick; it is closed again after the restore.
