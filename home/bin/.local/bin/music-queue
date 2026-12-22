@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""music-queue: two queues for rmpc, and a shuffle that favours unheard songs.
+
+    music-queue album    play an album, with the current queue set aside
+                         (rmpc: b on an album, a folder or a song)
+    music-queue swap     switch between the album and the queue set aside
+                         (rmpc: B)
+    music-queue fresh    shuffle the queue, songs not heard lately first
+                         (rmpc: f)
+    music-queue watch    the listener, started at login by launch.conf
+
+Two queues: mpd (the music server behind rmpc) only has one. So the other one
+is written to a file, with the song it was on, the second it was at and the
+repeat / random / single / consume switches, and is put back from there. When
+the album ends, the listener puts the queue you left back by itself.
+
+What b plays: the album or folder under the cursor, or the marked songs. On a
+single song it plays the whole album that song is from.
+
+Fresh shuffle: the queue is sorted by when each song was last heard (never
+heard first), cut in four, and each quarter is shuffled. So it is a different
+order every time, but what you just heard ends up near the end.
+
+"Last heard" is a note mpd keeps with each song (a sticker named lastPlayed,
+the name other mpd programs use too). The listener writes it once you have
+heard half of a song, or 4 minutes: the rule Last.fm uses. It can only know
+about songs played since it was first started.
+
+The listener sleeps until mpd says something changed (no checking every few
+seconds). It needs no extra packages.
+
+Where things are:
+    ~/.local/state/music-queue.json    the queue that is set aside
+    ~/.config/mpd/sticker.sql          mpd's notes (mpd's own file)
+"""
+import fcntl
+import json
+import os
+import random
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STATE = Path.home() / ".local/state/music-queue.json"
+SWITCHES = ("repeat", "random", "single", "consume")
+
+
+class Refused(Exception):
+    """mpd said no. `index` is which command of a list it was."""
+
+    def __init__(self, line):
+        super().__init__(line)
+        self.index = int(line.split("@", 1)[1].split("]", 1)[0])
+
+
+class Mpd:
+    """A connection to mpd, which speaks plain lines of text."""
+
+    def __init__(self):
+        host = os.environ.get("MPD_HOST") or "127.0.0.1"
+        if host.startswith("/"):
+            self.sock = socket.socket(socket.AF_UNIX)
+            self.sock.connect(host)
+        else:
+            self.sock = socket.create_connection((host, int(os.environ.get("MPD_PORT") or 6600)))
+        self.lines = self.sock.makefile("r", encoding="utf-8", errors="surrogateescape", newline="\n")
+        self.lines.readline()  # "OK MPD 0.24.0"
+
+    def send(self, text):
+        self.sock.sendall(text.encode("utf-8", "surrogateescape"))
+
+    def answer(self):
+        """The reply, as a list of (name, value)."""
+        pairs = []
+        while True:
+            line = self.lines.readline()
+            if not line:
+                raise ConnectionError("mpd closed the connection")
+            line = line.rstrip("\n")
+            if line == "OK":
+                return pairs
+            if line.startswith("ACK"):
+                raise Refused(line)
+            name, _, value = line.partition(": ")
+            pairs.append((name, value))
+
+    def ask(self, *words):
+        self.send(command(*words) + "\n")
+        return self.answer()
+
+    def do_all(self, commands):
+        """Run many commands quickly. Returns the positions of refused ones."""
+        refused = []
+        start = 0
+        while start < len(commands):
+            part = commands[start:start + 500]
+            self.send("\n".join(["command_list_begin", *part, "command_list_end"]) + "\n")
+            try:
+                self.answer()
+                start += len(part)
+            except Refused as error:  # mpd stops there: go on after it
+                refused.append(start + error.index)
+                start += error.index + 1
+        return refused
+
+    def songs(self, *words):
+        """Songs from a command that lists them, each as a dict."""
+        found = []
+        for name, value in self.ask(*words):
+            if name == "file":
+                found.append({})
+            if found:
+                found[-1].setdefault(name, value)
+        return found
+
+
+def command(*words):
+    quoted = [str(word).replace("\\", "\\\\").replace('"', '\\"') for word in words[1:]]
+    return " ".join([words[0], *(f'"{word}"' for word in quoted)])
+
+
+def say(text):
+    """Show a line in rmpc's status bar (or the terminal, outside rmpc)."""
+    if os.environ.get("PID"):  # rmpc sets this for the commands it runs
+        subprocess.run(["rmpc", "remote", "--pid", os.environ["PID"], "status", text],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        print(text)
+
+
+# -- the two queues --------------------------------------------------------
+
+def lock():
+    """One music-queue at a time may change the queue or the file."""
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    handle = open(STATE.with_suffix(".lock"), "w")
+    fcntl.flock(handle, fcntl.LOCK_EX)
+    return handle
+
+
+def read_state():
+    """{"aside": the other queue, "album": songs of the album being played,
+    or null when the album is the one set aside}. Empty: nothing is aside."""
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def write_state(state):
+    new = STATE.with_suffix(".new")
+    new.write_text(json.dumps(state))
+    new.replace(STATE)
+
+
+def current_queue(mpd):
+    status = dict(mpd.ask("status"))
+    return {
+        "songs": [song["file"] for song in mpd.songs("playlistinfo")],
+        "position": int(status.get("song", 0)),
+        "seconds": float(status.get("elapsed", 0)),
+        **{switch: status.get(switch, "0") for switch in SWITCHES},
+    }
+
+
+def play_queue(mpd, queue):
+    """Replace mpd's queue and start it where it was left."""
+    mpd.ask("clear")
+    gone = mpd.do_all([command("add", song) for song in queue["songs"]])
+    for switch in SWITCHES:
+        mpd.ask(switch, queue[switch])
+    if len(gone) == len(queue["songs"]):
+        return
+    position, seconds = queue["position"], queue["seconds"]
+    if position in gone:  # that song was deleted: start the one after it
+        seconds = 0
+    position -= sum(1 for index in gone if index < position)
+    if position >= len(queue["songs"]) - len(gone):
+        position = 0
+    mpd.ask("play", position)
+    if seconds:
+        mpd.ask("seekcur", seconds)
+
+
+def number(text):
+    digits = (text or "0").split("/")[0]
+    return int(digits) if digits.isdigit() else 0
+
+
+def album_of(mpd, file):
+    """Every song of the album this song is on, in album order."""
+    try:
+        song = mpd.songs("lsinfo", file)[0]
+        if not song.get("Album"):
+            return [file]
+        if song.get("AlbumArtist"):
+            found = mpd.songs("find", "album", song["Album"], "albumartist", song["AlbumArtist"])
+        else:  # only its own folder: many artists have a "Greatest Hits"
+            folder = os.path.dirname(file)
+            found = [other for other in mpd.songs("find", "album", song["Album"])
+                     if os.path.dirname(other["file"]) == folder]
+    except (Refused, IndexError):  # not in the library, such as a web link
+        return [file]
+    found.sort(key=lambda other: (number(other.get("Disc")), number(other.get("Track"))))
+    return [other["file"] for other in found] or [file]
+
+
+def one_folder(songs):
+    """Drop songs from folders that only start with the same name.
+
+    For the folder "Album", rmpc 0.12 also hands over "Album (Deluxe)": it
+    asks mpd for every path that starts with "Album". So where the songs'
+    paths split, a folder name that all the others start with is the one.
+    """
+    paths = [song.split("/") for song in songs]
+    depth = len(os.path.commonprefix([path[:-1] for path in paths]))
+    for name in {path[depth] for path in paths if len(path) > depth + 1}:
+        if all(path[depth].startswith(name) for path in paths):
+            return [song for song, path in zip(songs, paths)
+                    if path[depth] == name and len(path) > depth + 1]
+    return songs
+
+
+def play_album(mpd):
+    songs = one_folder(os.environ.get("SELECTED_SONGS", "").splitlines())
+    if not songs:
+        say("Nothing selected: put the cursor on an album, a folder or a song")
+        return
+    if len(songs) == 1:
+        songs = album_of(mpd, songs[0])
+    with lock():
+        state = read_state()
+        now = current_queue(mpd)
+        # Album after album keeps the first queue aside. But if you queued
+        # something else since, that is the queue to come back to.
+        in_album = state.get("album") and (
+            not now["songs"] or set(now["songs"]) & set(state["album"]))
+        if not in_album and now["songs"]:
+            state["aside"] = now
+        state["album"] = songs
+        if state.get("aside"):
+            write_state(state)  # before the queue is cleared, so it can't get lost
+        play_queue(mpd, {"songs": songs, "position": 0, "seconds": 0,
+                         **{switch: "0" for switch in SWITCHES}})
+    say("Playing the album. B goes back to your queue" if state.get("aside") else "Playing the album")
+
+
+def swap(mpd):
+    with lock():
+        state = read_state()
+        aside = state.get("aside")
+        if not aside:
+            say("No other queue. b on an album sets this one aside")
+            return
+        now = current_queue(mpd)
+        to_album = not state.get("album")
+        write_state({"aside": now if now["songs"] else None,
+                     "album": aside["songs"] if to_album else None})
+        play_queue(mpd, aside)
+    say("Back to the album" if to_album else "Back to your queue")
+
+
+def album_ended(mpd):
+    """The listener saw the music end: put the other queue back if that was
+    the album."""
+    with lock():
+        state = read_state()
+        status = dict(mpd.ask("status"))
+        if status["state"] != "stop" or "song" in status:
+            return  # something else was started meanwhile
+        files = {song["file"] for song in mpd.songs("playlistinfo")}
+        if state.get("aside") and state.get("album") and files & set(state["album"]):
+            play_queue(mpd, state["aside"])
+            STATE.unlink()
+
+
+# -- the fresh shuffle -----------------------------------------------------
+
+def fresh_order(songs, heard):
+    """Shuffled, oldest-heard quarter first. `heard`: file -> time."""
+    songs = random.sample(songs, len(songs))  # mixes songs with equal times
+    songs.sort(key=lambda song: heard.get(song["file"], 0))
+    size = -(-len(songs) // 4) or 1
+    quarters = [songs[start:start + size] for start in range(0, len(songs), size)]
+    return [song for quarter in quarters for song in random.sample(quarter, len(quarter))]
+
+
+def fresh(mpd):
+    with lock():
+        heard = {}
+        file = ""
+        for name, value in mpd.ask("sticker", "find", "song", "", "lastPlayed"):
+            if name == "file":
+                file = value
+            elif name == "sticker":
+                heard[file] = number(value.partition("=")[2])
+        playing = dict(mpd.ask("status")).get("songid")
+        songs = mpd.songs("playlistinfo")
+        first = [song for song in songs if song["Id"] == playing]
+        order = first + fresh_order([song for song in songs if song["Id"] != playing], heard)
+        mpd.ask("random", 0)  # random mode would ignore the order
+        mpd.do_all([command("moveid", song["Id"], place) for place, song in enumerate(order)])
+    say("Shuffled: songs you haven't heard lately come first")
+
+
+# -- the listener ----------------------------------------------------------
+
+def heard_enough(seconds, duration):
+    return seconds >= min(duration / 2 or 240, 240)
+
+
+def listen(mpd):
+    song, song_id, duration, seconds = None, None, 0, 0.0
+    running_since = None
+    while True:
+        status = dict(mpd.ask("status"))
+        now = time.monotonic()
+        if running_since is not None:
+            seconds += now - running_since
+        running_since = now if status["state"] == "play" else None
+
+        if status.get("songid") != song_id:
+            if song and heard_enough(seconds, duration):
+                try:
+                    mpd.ask("sticker", "set", "song", song, "lastPlayed", int(time.time()))
+                except Refused:
+                    pass  # not in the library, such as a web link
+            # At the end of the queue mpd stops and has no current song. After
+            # pressing stop it still has one.
+            ended = song_id is not None and status["state"] == "stop" and "song" not in status
+            song_id, duration, seconds = status.get("songid"), float(status.get("duration", 0)), 0.0
+            song = next((entry["file"] for entry in mpd.songs("currentsong")), None)
+            if ended:
+                album_ended(mpd)
+        elif status.get("duration"):
+            duration = float(status["duration"])
+        mpd.ask("idle", "player")  # sleeps until something changes
+
+
+def watch():
+    # One listener is enough, also after Mango reloads.
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    only = open(STATE.with_suffix(".watch"), "w")
+    try:
+        fcntl.flock(only, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return
+    while True:
+        try:
+            listen(Mpd())
+        except (OSError, Refused):
+            time.sleep(5)  # mpd is not running (yet), or was restarted
+
+
+def main():
+    actions = {"album": play_album, "swap": swap, "fresh": fresh}
+    wanted = sys.argv[1] if len(sys.argv) == 2 else ""
+    if wanted == "watch":
+        watch()
+    elif wanted in actions:
+        try:
+            actions[wanted](Mpd())
+        except (OSError, Refused) as error:
+            sys.exit(f"music-queue: mpd: {error}")
+    else:
+        sys.exit("usage: music-queue {album|swap|fresh|watch}")
+
+
+if __name__ == "__main__":
+    main()

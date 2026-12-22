@@ -594,7 +594,7 @@ Every folder in `home/` is one stow package; its insides mirror `~`.
 | `wlogout` | `~/.config/wlogout/` | Power menu and icons |
 | `swayosd` | `~/.config/swayosd/` | Volume / brightness pop-up: `config.toml` (limits), `style.css` |
 | `kitty`, `starship`, `fish` | `~/.config/...` | Terminal, prompt, shell. fish: `config.fish`, `conf.d/` (`start-mango.fish`, `local-bin.fish`, `mango-shortcuts.fish` with f, s, syu, r, rf, sf, c, cc). `config.fish` adds Rust's cargo tools when Rust is installed |
-| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `connect-panel`, `secrets-backup`, `mpd-discord-art`, `ytm` |
+| `bin` | `~/.local/bin/` | `dots`, `theme`, `wallpaper`, `walls`, `bar-layout`, `folder-sync`, `cache-clean`, `games`, `pick-file`, `gpu`, `vpn`, `mic-mute`, `osd`, `buds`, `connect-panel`, `secrets-backup`, `music-queue`, `mpd-discord-art`, `ytm` |
 | `rmpc`, `mpd`, `mpv`, `cava` | `~/.config/...` | Music and video |
 | `discord-rpc` | `~/.config/discord-rpc/`, `~/.local/libexec/...` | mpd-discord-rpc config, service drop-in, album-art supervisor, art server and source patch |
 | `fastfetch`, `btop`, `ox`, `lazygit`, `tealdeer` | `~/.config/...`, `~/.oxrc` | Terminal tools (lazygit's colours: `theme.yml` from `themes/templates/`) |
@@ -614,7 +614,8 @@ Not stowed:
   `packages/extras.txt`, `packages/my-pc.txt` (written by `dots save`).
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`,
-  `config-menu-test.sh`, `connect-panel-test.sh`.
+  `config-menu-test.sh`, `connect-panel-test.sh`,
+  `music-queue-test.sh` (a real, silent mpd of its own).
   Each runs alone (`bash tests/NAME.sh`) with fake programs and a
   throwaway home folder. `dots-test.sh` needs `stow` and skips without it.
   2026-12-19 additions: dots with file names holding spaces/accents, a
@@ -646,7 +647,11 @@ Not stowed:
   it in).
 - **rmpc** talks to **mpd**; **mpd-mpris** makes mpd visible to playerctl,
   the bar, SwayNC and the lock screen; **mpdscribble** and the Discord RPC
-  read mpd too.
+  read mpd too. **`music-queue`** (rmpc keys b, B, f) is the second queue:
+  mpd has only one, so the other is kept in `~/.local/state/music-queue.json`.
+  Its listener (`launch.conf`) sleeps until mpd reports a change; it puts the
+  shuffle back when an album ends and notes in mpd's stickers (`lastPlayed`)
+  when a song was last heard.
 
 ## 5. Open items
 
@@ -683,6 +688,8 @@ Not stowed:
       First: `sudo pacman -S --needed yt-dlp ffmpeg python-ytmusicapi
       python-mutagen`. If David doesn't like it, delete `ytm`, its test, the
       `Y` key and these four packages.
+  17. rmpc: b on an album, the shuffle returns by itself when it ends, B
+      switches, f shuffles (log out and in first, for the listener).
   Smaller ones, only if he notices something: GIFs staying visible on hover
   in Vesktop's picker, `dots pull` updating `~/Study`, `dots doctor` listing
   something odd, restoring game saves under real Proton.
