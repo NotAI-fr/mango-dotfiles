@@ -58,11 +58,13 @@ case $name in
         echo "$n" >"$FAKE_LOG.n"
         sed -n "${n}p" "$FAKE_ANSWERS"
         ;;
-    slurp) echo "10,20 300x200" ;;
+    slurp) cat >"$FAKE_LOG.boxes"; echo "10,20 300x200" ;;
     # A 1 second wait (the recorder giving wf-recorder time to fail) takes
     # 0.2 s here, enough for a fake wf-recorder to have stopped.
     sleep) [[ $1 == 1 ]] && /usr/bin/sleep 0.2 ;;
-    mmsg) [[ "$*" == "get cursorpos" ]] && echo '{"x":10.5,"y":20.2,"monitor":"HDMI-A-2"}' ;;
+    mmsg)
+        [[ "$*" == "get cursorpos" ]] && echo '{"x":10.5,"y":20.2,"monitor":"HDMI-A-2"}'
+        [[ "$*" == "get all-clients" ]] && echo "${FAKE_WINDOWS:-}" ;;
     pgrep) [[ " ${FAKE_RUNNING:-} " == *" ${*: -1} "* ]]; exit ;;
     # `awww query` answers only while awww-daemon is listed as running.
     awww) [[ $1 == query ]] && { [[ " ${FAKE_RUNNING:-} " == *" awww-daemon "* ]]; exit; } ;;
@@ -201,6 +203,20 @@ check "screenshot: plain key saves nothing" not eval "ls \"\$home\"/Pictures/Scr
 run "$cli_dir/screenshot" save
 check "screenshot save: saves the file" eval "ls \"\$home\"/Pictures/Screenshots/shot_*.png >/dev/null"
 check "screenshot save: also copies a PNG" logged "wl-copy --type image/png"
+# Windows as Mango prints them (one line): one on screen with an awkward
+# title, one on another workspace, one hidden with Super+minus.
+win() {   # win TITLE VISIBLE FULLSCREEN MINIMIZED X
+    printf '{"id":7,"title":"%s","is_visible":%s,"is_fullscreen":%s,"is_minimized":%s,"x":%s,"y":48,"width":900,"height":1000,"scroller_proportion":0.5}' "$@"
+}
+export FAKE_WINDOWS
+FAKE_WINDOWS="[$(win '},{\"id\":1,\"x\":5,\"is_visible\":true' true false false 12),$(win b false false false 500),$(win c true false true 600)]"
+run "$cli_dir/screenshot"
+check "screenshot: a click can take the whole screen" logged "slurp -o"
+check "screenshot: offers only the windows on screen" test "$(cat "$log.boxes")" = "12,48 900x1000"
+FAKE_WINDOWS="[$(win a true false false 12),$(win game true true false 0)]"
+run "$cli_dir/screenshot"
+check "screenshot: under a fullscreen window offers none behind it" test ! -s "$log.boxes"
+unset FAKE_WINDOWS
 FAIL="slurp" run "$cli_dir/screenshot"
 check "screenshot: Escape takes nothing" not logged "grim"
 
@@ -1277,7 +1293,7 @@ check "keys: workspaces folded" has_row 'Super \+ 1-5' 'Go to workspace 1-5'
 check "keys: send to workspace folded" has_row 'Super \+ Shift \+ 1-5' 'Send window to workspace 1-5'
 check "keys: arrows folded" has_row 'Super \+ arrow keys' 'Focus the window in that direction'
 check "keys: shift arrows folded" has_row 'Super \+ Shift \+ arrow keys' 'Move the window in that direction'
-check "keys: screenshot save named" has_row 'Super \+ Shift \+ S' 'Screenshot an area \(copy and save\)'
+check "keys: screenshot save named" has_row 'Super \+ Shift \+ S' 'Screenshot an area or window \(copy and save\)'
 check "keys: media keys named" has_row 'Volume up key' 'Volume up'
 check "keys: mouse binds named" has_row 'Super \+ left mouse drag' 'Drag a window'
 check "keys: Super+Q under Apps" eval '[[ $(section_of "Super \\+ Q") == *APPS ]]'

@@ -376,7 +376,7 @@ mute, mic-mute and brightness keys run `osd`, which shows a SwayOSD pop-up.
 | Job | Tool |
 | --- | --- |
 | Clipboard history | cliphist + `rofi-clipboard.sh` (with "clear"). Copied pictures show as pictures (2026-12-22, David): the newest 30 are written to a temporary folder in memory while the menu is open |
-| Screenshots | `mango/cli/screenshot`: grim + slurp, a dragged area only |
+| Screenshots | `mango/cli/screenshot`: grim + slurp. Drag an area, click a window for just that window, or click the empty desktop for the whole screen (2026-12-22, David). Window places come from `mmsg get all-clients` |
 | Screen recording | `rofi-record.sh`: wf-recorder, full screen under the mouse (no region), asks only for sound. Intel VA-API (h264_vaapi) first, x264 ultrafast crf 16 as fallback. The Radeon can't encode |
 | Night light | `mango/cli/night-light`: wlsunset at a fixed temperature |
 | Lock and idle | hyprlock via `hypr/scripts/lock.sh`; hypridle locks after 5 min and turns the monitor off after 8 (`wlopm`; not Mango's `disable_monitor`, which acts like unplugging it); `caffeine` stops hypridle, which also locks before sleep, so wlogout's Suspend and Hibernate lock by themselves first (then wait 2 s for hyprlock; 2026-12-21) |

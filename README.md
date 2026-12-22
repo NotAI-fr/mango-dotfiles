@@ -162,8 +162,8 @@ It installs umu-launcher, fzf, gamemode, MangoHud and python-gobject from the of
 | `Super+,` | config file menu: search an app, Enter opens its file in ox, Alt+Enter in Kate |
 | `Super+B` | Bluetooth |
 | `Super+Shift+W` | Wi-Fi |
-| `Super+S` | screenshot an area (copy) |
-| `Super+Shift+S` | screenshot an area (copy and save) |
+| `Super+S` | screenshot: drag an area, click a window, or click the empty desktop for the whole screen (copy) |
+| `Super+Shift+S` | the same, copied and saved |
 | `Super+P` | start / stop recording |
 | `Super+Shift+N` | night light |
 | `Super+Shift+C` | caffeine (no auto-lock) |
