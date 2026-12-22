@@ -83,6 +83,8 @@ These are agreed. Don't reopen them without new evidence.
 - **Two kinds of package list** (David, 2026-12-21, so trying apps doesn't
   bloat the installer). `packages/pacman.txt` and `aur.txt` are what
   `install.sh` installs; they change only when David and Claude decide.
+  `packages/extras.txt` holds apps nothing on the desktop needs:
+  `install.sh` lists them at the end and David picks by number (2026-12-22).
   `packages/my-pc.txt` is a record of what is installed on his PC
   (`pacman -Qqe`), rewritten by every `dots save`; the installer never reads
   it. fish `s` / `r` no longer edit any list. A brand-new app's config needs its own
@@ -603,7 +605,7 @@ Not stowed:
   `themes/templates/` (one colour template per app, path = output path),
   `themes/matugen/config.toml` (Matugen's fixed settings).
 - `install.sh`, `packages/pacman.txt`, `packages/aur.txt`,
-  `packages/my-pc.txt` (written by `dots save`).
+  `packages/extras.txt`, `packages/my-pc.txt` (written by `dots save`).
 - `tests/`: `dots-test.sh`, `dots-doctor-test.sh`, `install-test.sh`, `theme-test.sh`,
   `scripts-test.sh`, `games-test.sh`, `walls-test.sh`, `pick-file-test.sh`,
   `config-menu-test.sh`, `connect-panel-test.sh`.

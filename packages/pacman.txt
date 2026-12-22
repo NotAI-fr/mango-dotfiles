@@ -112,7 +112,6 @@ luciole                 # file manager
 papers                  # PDF viewer (opens PDFs by default)
 kate
 syncthing
-fragments
 obsidian                # notes for studying; `theme` colours it (snippet "mango")
 
 # Logins that survive a reboot: the keyring keeps apps' saved login keys.
@@ -129,7 +128,6 @@ power-profiles-daemon   # power profiles; Mango sets "performance" at login
 python-pipx             # installs juice-lyrics (and its `999` command)
 rust                    # builds the patched mpd-discord-rpc (album art)
 cloudflared             # the art tunnel mpd-discord-rpc's supervisor starts
-apostrophe              # Markdown editor
 
 # Short example-first help pages: tldr tar
 tealdeer

@@ -64,7 +64,7 @@ cat >"$stash/paru" <<'EOF'
 #!/usr/bin/env bash
 case $1 in
     -Si) [[ $2 != budslink-git ]] ;;
-    -S) echo "paru $*" >>"$FAKE_LOG"; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
+    -S) echo "paru $*" >>"$FAKE_LOG"; [[ -n ${FAKE_FAIL:-} && $* == *"$FAKE_FAIL"* ]] && exit 1; shift 2; printf "%s\n" "$@" >>"$FAKE_STATE/installed" ;;
     *) echo "fake paru: unexpected $*" >&2; exit 2 ;;
 esac
 EOF
@@ -119,7 +119,7 @@ new_home() {
 }
 installer() {
     out="$work/out"
-    echo "${answer:-y}" | HOME="$home" PATH="$fakes:$hostbin" TMPDIR="$work" \
+    printf '%s\n' "${answer:-y}" "${extras:-}" | HOME="$home" PATH="$fakes:$hostbin" TMPDIR="$work" \
         bash "$repo/install.sh" "$@" >"$out" 2>&1
 }
 links_to_repo() { [[ -L $1 && $(readlink -f "$1") == "$repo"/* ]]; }
@@ -244,6 +244,31 @@ check "say-no run failed" test $? -eq 0
 check "AUR built after saying no" not logged "paru -S"
 check "saying no not reported" said "AUR packages skipped"
 answer=y
+
+# 7b. Extra apps: listed at the end, only the picked ones are installed.
+mapfile -t extra < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$repo/packages/extras.txt")
+new_home extras
+installer
+check "extras: not listed" said "1) ${extra[0]}"
+check "extras: Enter installed something" not grep -q "paru -S .*${extra[0]}" "$FAKE_LOG"
+check "extras: also in the lists that always install" not grep -qwF "$(printf '%s\n' "${extra[@]}")" \
+    <(sed 's/#.*//' "$repo/packages/pacman.txt" "$repo/packages/aur.txt")
+: >"$FAKE_LOG"
+answer="1, 3 9" installer   # a second run asks nothing about the AUR list
+check "extras: 1 and 3 not installed" grep -qx "paru -S --needed ${extra[0]} ${extra[2]}" "$FAKE_LOG"
+check "extras: wrong number not reported" said "there is no number '9'"
+: >"$FAKE_LOG"
+answer=a installer
+check "extras: a did not install just the one left" grep -qx "paru -S --needed ${extra[1]}" "$FAKE_LOG"
+installer
+check "extras: installed ones still offered" said "You already have all of them."
+new_home extras-fail
+FAKE_FAIL="${extra[0]}" extras=1 installer
+check "extras: a failed one stopped the script" test $? -eq 0
+check "extras: a failed one not reported" said "Some extra apps did not install"
+new_home extras-dry
+installer --dry-run
+check "extras: dry run doesn't list them" said "1) ${extra[0]}"
 
 # 8. pacman's package lists are empty (never synced): a dry run says it can't
 #    check names instead of sending everything to paru; a real run stops

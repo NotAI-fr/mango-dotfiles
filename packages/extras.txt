@@ -1,0 +1,8 @@
+# Extra apps. At the end, install.sh shows the ones you don't have yet and
+# you pick which to install. Nothing on the desktop needs them.
+# Arch and AUR names can be mixed (paru installs both).
+# One "name  # what it is" per line; the installer shows both parts.
+
+claude-desktop          # Claude app (AUR)
+apostrophe              # Markdown editor
+fragments               # torrent downloader
