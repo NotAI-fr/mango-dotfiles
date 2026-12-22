@@ -27,8 +27,9 @@ done
 # Previews, so rofi does not load every full-size picture (a 3000px picture
 # takes it a while). Each is a 640x360 copy (the screen's shape, cut to fill
 # it like awww does), made once with ffmpeg into ~/.cache/wallpaper-strip,
-# and made again when the picture is newer than its preview. All missing ones
-# are made at the same time. If ffmpeg is missing or fails, the picture
+# and made again when the picture is newer than its preview. Missing ones are
+# made two at a time (two processor cores; all at once took 2 GB of memory
+# for a full folder). If ffmpeg is missing or fails, the picture
 # itself is the preview.
 thumbs="$HOME/.cache/wallpaper-strip"
 mkdir -p "$thumbs"
@@ -40,6 +41,7 @@ if command -v ffmpeg >/dev/null; then
     for file in "${files[@]}"; do
         thumb=$(thumb_of "$file")
         [[ -s $thumb && ! $file -nt $thumb ]] && continue
+        while (($(jobs -rp | wc -l) >= 2)); do wait -n; done
         ffmpeg -v error -y -i "$file" \
             -vf "scale=640:360:force_original_aspect_ratio=increase,crop=640:360" \
             -frames:v 1 -q:v 3 "$thumb" </dev/null >/dev/null 2>&1 || rm -f "$thumb" &
