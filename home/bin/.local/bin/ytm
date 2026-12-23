@@ -19,7 +19,9 @@ What happens to a song:
 - To mpd it is a normal song, so mpdscribble and Discord see it like any other.
 
 YouTube changes things now and then and downloads stop working until yt-dlp
-is updated: run syu, then try again. Nothing runs in the background.
+is updated: run syu, then try again. "Not a bot" means YouTube distrusts your
+internet address, mostly because of a VPN: turn that off (vpn off) for the
+download. Nothing runs in the background.
 """
 import base64
 import json
@@ -116,6 +118,19 @@ def file_name(song):
     return f"{name} [{song['id']}]"
 
 
+def not_a_bot():
+    """What to do when YouTube asks for proof that this is not a bot."""
+    try:
+        vpn = subprocess.run(["vpn", "status"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        vpn = ""
+    if vpn == "on":
+        return ("YouTube blocked the download. Your VPN is on, and YouTube often blocks those.\n"
+                "  Turn it off (vpn off), then try again.")
+    return ("YouTube blocked the download: it doesn't trust your internet address right now.\n"
+            "  Wait a while or try another network (phone hotspot), then try again.")
+
+
 def download(song, folder):
     result = subprocess.run(
         ["yt-dlp", "--no-playlist", "--quiet", "--no-warnings",
@@ -125,6 +140,8 @@ def download(song, folder):
         stderr=subprocess.PIPE, text=True)
     file = folder / "song.opus"
     if result.returncode or not file.is_file():
+        if "not a bot" in result.stderr:
+            raise Failed(not_a_bot())
         why = (result.stderr.strip().splitlines() or ["no reason given"])[-1]
         raise Failed(f"{why}\n  If this keeps happening, yt-dlp may need an update: syu")
     return file

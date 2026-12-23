@@ -73,10 +73,13 @@ PY
 fake fzf 'cat >"'"$work"'/list"; grep -E -- "$PICK" "'"$work"'/list" || exit 130'
 fake yt-dlp '
 echo "yt-dlp $*" >>"$FAKE_LOG"
-[[ $* == *id-broken* ]] && { echo "ERROR: Sign in to confirm" >&2; exit 1; }
+[[ $* == *id-broken* ]] && { echo "$YT_ERROR" >&2; exit 1; }
 while [[ $1 != -o ]]; do shift; done
 cp "$SOUND" "${2/%.%(ext)s/.opus}"'
 fake rmpc 'echo "rmpc $*" >>"$FAKE_LOG"'
+
+fake vpn 'echo "$VPN"'
+export YT_ERROR="ERROR: Video unavailable" VPN=off
 
 run() { : >"$FAKE_LOG"; printf '%s' "${INPUT:-}" | "$ytm" "$@" >"$work/out" 2>&1; }
 tag() { python3 -c 'import sys; from mutagen.oggopus import OggOpus
@@ -109,9 +112,16 @@ check "says so" said "no synced lyrics"
 check "lyrics from another album are used when the length fits" grep -q "other album" "$yt/Ann - Three [id-other].lrc"
 
 PICK='Four' run broken
-check "a failed download shows yt-dlp's reason" said "Sign in to confirm"
+check "a failed download shows yt-dlp's reason" said "Video unavailable"
 check "a failed download queues nothing" not logged "rmpc"
 check "a failed download leaves no file" test -z "$(find "$yt" -name '*id-broken*')"
+
+export YT_ERROR="ERROR: Sign in to confirm you’re not a bot. Use --cookies"
+PICK='Four' run bot
+check "bot check without a VPN: wait or change network" said "try another network"
+check "bot check: yt-dlp's cookie advice is left out" not said "cookies"
+VPN=on PICK='Four' run bot
+check "bot check with the VPN on: says to turn it off" said "vpn off"
 
 PICK='ESC' run esc
 check "Esc adds nothing" not logged "rmpc"
