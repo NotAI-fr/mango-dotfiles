@@ -118,7 +118,7 @@ Fish shortcuts, in [`mango-shortcuts.fish`](home/fish/.config/fish/conf.d/mango-
 | `rf` | search what I installed and remove the picked ones; Ctrl-R as in `sf` |
 | `syu` | update everything |
 | `cc` | `cache-clean` |
-| `f` | fastfetch |
+| `f` | fastfetch with a random picture from [`ASCII/`](home/fastfetch/.config/fastfetch/ASCII) (plain `fastfetch` shows the planet) |
 | `c` | clear the terminal |
 
 Two terminal programs worth knowing, installed from `pacman.txt`: `lazygit` (git in a window: see what changed, stage, commit, push, switch branches; `?` lists its keys; colours follow the theme) and `tldr NAME` (a few plain examples of how to use a command, e.g. `tldr tar`; downloads its pages on first use).

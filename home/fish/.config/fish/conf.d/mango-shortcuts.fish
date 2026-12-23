@@ -2,8 +2,10 @@
 # abbreviations so the shortcut itself stays in the command line and history.
 # $argv forwards every argument unchanged.
 
-function f --description 'Run fastfetch'
-    fastfetch --file (random choice ~/.config/fastfetch/ASCII*.txt) $argv
+# f: fastfetch with a random picture from the ASCII folder. Drop another .txt
+# in there and it joins in. Plain `fastfetch` always shows the planet.
+function f --description 'Run fastfetch with a random picture'
+    fastfetch --file (random choice ~/.config/fastfetch/ASCII/*.txt) $argv
 end
 
 # s and r only install and remove. They don't touch the repo's package lists:

@@ -1,10 +1,10 @@
 {
     "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
 
-    // A braille planet picture (ascii.txt next to this file), small enough
-    // for a small kitty window.
+    // A braille planet picture (ASCII/planet.txt), small enough for a small
+    // kitty window. The fish shortcut `f` shows a random one from ASCII/.
     "logo": {
-        "source": "~/mango-dotfiles/home/fastfetch/.config/fastfetch/ascii.txt",
+        "source": "~/mango-dotfiles/home/fastfetch/.config/fastfetch/ASCII/planet.txt",
         "padding": {
             "top": 1,
             "left": 2,
