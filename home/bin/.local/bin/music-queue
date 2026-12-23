@@ -12,7 +12,8 @@
 Two queues: mpd (the music server behind rmpc) only has one. So the other one
 is written to a file, with the song it was on, the second it was at and the
 repeat / random / single / consume switches, and is put back from there. When
-the album ends, the listener puts the queue you left back by itself.
+the album ends, the listener puts the queue you left back by itself, and the
+album is the one set aside: B plays it again from its first song.
 
 What b plays: the album or folder under the cursor, or the marked songs. On a
 single song it plays the whole album that song is from.
@@ -264,16 +265,17 @@ def swap(mpd):
 
 def album_ended(mpd):
     """The listener saw the music end: put the other queue back if that was
-    the album."""
+    the album. The album is set aside in turn, so B can play it again."""
     with lock():
         state = read_state()
         status = dict(mpd.ask("status"))
         if status["state"] != "stop" or "song" in status:
             return  # something else was started meanwhile
-        files = {song["file"] for song in mpd.songs("playlistinfo")}
-        if state.get("aside") and state.get("album") and files & set(state["album"]):
-            play_queue(mpd, state["aside"])
-            STATE.unlink()
+        now = current_queue(mpd)  # no current song, so back at its start
+        aside = state.get("aside")
+        if aside and state.get("album") and set(now["songs"]) & set(state["album"]):
+            write_state({"aside": now, "album": None})
+            play_queue(mpd, aside)
 
 
 # -- the fresh shuffle -----------------------------------------------------

@@ -111,17 +111,23 @@ mpd_say 'add "Mix"' 'shuffle' 'repeat 1' 'consume 1' 'consume 0' 'play 3' 'seekc
 before=$(queue)
 at=$(playing)
 SELECTED_SONGS=$'Some "Album" é/b.flac' "$tool" album >"$work/out"
-check "b on one song queues its whole album in track order" is "$(queue)" "$album"
+mpd_say 'add "Some \"Album\" é/a.flac"' >/dev/null # a song he adds to the album queue
+check "b on one song queues its whole album in track order" is "$(queue | head -2)" "$album"
 check "the album starts at its first song" is "$(playing)" 'Some "Album" é/b.flac'
 check "repeat is off for the album" is "$(status repeat)" 0
 check "it says how to go back" grep -q "B goes back" "$work/out"
 check "the queue is set aside in a file" test -s "$state"
-check "the album ends and the shuffle comes back" wait_for 8 playing "$at"
+check "the album ends and the shuffle comes back" wait_for 10 playing "$at"
 check "the shuffle has its old order" is "$(queue)" "$before"
 check "repeat is back on" is "$(status repeat)" 1
 elapsed=$(status elapsed)
 check "it goes on where it was (12 s), not from the start: $elapsed" test "${elapsed%.*}" -ge 11 -a "${elapsed%.*}" -le 15
-check "nothing is set aside any more" not test -e "$state"
+"$tool" swap >/dev/null
+check "B brings the finished album back, with the song added to it" is "$(queue)" "$album"$'\nSome "Album" é/a.flac'
+check "from its first song" is "$(playing) $(status song)" 'Some "Album" é/b.flac 0'
+"$tool" swap >/dev/null
+check "and B goes to the shuffle again" is "$(queue)" "$before"
+rm -f "$state"
 check "both album songs count as heard" is "$(last_played | sort)" "$(sort <<<"$album")"
 
 # -- 2. switching by hand ----------------------------------------------------
