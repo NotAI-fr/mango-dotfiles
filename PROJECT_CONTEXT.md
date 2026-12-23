@@ -192,7 +192,11 @@ Don't reopen these without new evidence.
   copy too. The `music` preset asks which plugged-in USB and uses its Music
   folder (`usb:Music`); `backup` stays on the one stick.
 - **`ytm`** (YouTube Music search in rmpc, `Y`) is on trial. rmpc's own search
-  gave plain video titles, no lyrics, and files lost at reboot.
+  gave plain video titles, no lyrics, and files lost at reboot. Songs are
+  temporary (David, 2026-12-23: he wants to try music without keeping it):
+  `~/.cache/ytm`, linked as `~/Music/Trying` because mpd only gives cover,
+  lyrics and tags for files in its folder, and folder-sync skips links. Opening
+  `ytm` deletes the ones no queue or playlist uses; `K` keeps the playing one.
 - **`music-queue`** gives rmpc a second queue, since mpd has only one: play an
   album and the shuffle comes back after it.
 
@@ -350,10 +354,11 @@ Don't bring these back without a new request from David.
       15 s after login, Discord still shows album covers.
   15. lazygit's colours fit the theme; `tldr tar` downloads and shows its page.
   16. `Y` in rmpc: does `ytm` feel good? Search, Enter, the song is in the
-      queue with cover and synced lyrics, and Last.fm shows it after playing.
+      queue with cover and synced lyrics (seen working 2026-12-23), and Last.fm
+      shows it after playing. `K` keeps a song; the others go by themselves.
       First: `sudo pacman -S --needed yt-dlp ffmpeg python-ytmusicapi
       python-mutagen`. If David doesn't like it, delete `ytm`, its test, the
-      `Y` key and these four packages.
+      `Y` and `K` keys and these four packages.
   17. rmpc: b on an album, the shuffle returns by itself when it ends, B
       switches, f shuffles (log out and in first, for the listener).
   Smaller ones, only if he notices something: GIFs staying visible on hover

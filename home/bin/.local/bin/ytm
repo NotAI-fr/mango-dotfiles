@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""ytm: search YouTube Music and add songs to the rmpc queue.
+"""ytm: try songs from YouTube Music in rmpc, and keep the good ones.
 
     ytm             asks what to search for, over and over
+                    (rmpc: Y opens it in its own window)
     ytm WORDS       searches for WORDS first
-    (in rmpc: Y opens it in its own window)
+    ytm --keep      keeps the song that is playing now (rmpc: K)
 
 Keys in the list: Enter adds the song to the end of the queue, Tab marks
 several first, Esc goes back to the search. An empty search quits.
@@ -14,8 +15,14 @@ What happens to a song:
   list, so they are clean (no "(Official Video)").
 - Synced lyrics come from lrclib.net (free, no account) as an .lrc file next
   to the song. rmpc finds that by itself. No synced lyrics there = no file.
-- The song stays in ~/Music/YouTube, so next time it is added at once. Delete
-  the file (and its .lrc) to get rid of it.
+- mpd can only show a cover, lyrics and album for a file in its music folder,
+  so a tried song is a file too, but a temporary one: in ~/.cache/ytm, which
+  mpd sees as the folder "Trying" (a link in ~/Music). folder-sync skips links,
+  so tried songs don't go on the USB stick.
+- Each time ytm opens it deletes the tried songs that are no longer in the
+  queue, in the queue music-queue has set aside, or in a playlist.
+- K copies the playing song to ~/Music/YouTube, where it stays for good. ytm
+  never deletes anything there.
 - To mpd it is a normal song, so mpdscribble and Discord see it like any other.
 
 YouTube changes things now and then and downloads stop working until yt-dlp
@@ -25,19 +32,25 @@ download. Nothing runs in the background.
 """
 import base64
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 MUSIC = Path.home() / "Music"      # mpd's music folder (mpd.conf)
-FOLDER = "YouTube"                 # songs land in this folder inside it
+KEPT = "YouTube"                   # the folder in it for songs you keep
+TRIED = "Trying"                   # the link in it to the temporary songs
+CACHE = Path.home() / ".cache/ytm"
+QUEUE_ASIDE = Path.home() / ".local/state/music-queue.json"   # music-queue's file
+PLAYLISTS = Path.home() / ".config/mpd/playlists"
 RESULTS = 20
 LYRICS_API = "https://lrclib.net/api"
 
@@ -86,7 +99,7 @@ def pick(songs, words):
     rows = []
     for number, song in enumerate(songs):
         minutes, seconds = divmod(song["seconds"], 60)
-        have = "✓" if saved_file(song) else " "
+        have = "✓" if find_file(song, KEPT) else " "
         rows.append(f"{number}\t{have} {cell(song['title'], 36)}  "
                     f"{cell(', '.join(song['artists']), 26)}  "
                     f"{cell(song['album'], 26)}  {minutes}:{seconds:02}")
@@ -94,16 +107,16 @@ def pick(songs, words):
         ["fzf", "--multi", "--delimiter", "\t", "--with-nth", "2", "--no-sort",
          "--layout", "reverse", "--border", "--border-label", f" {words} ",
          "--prompt", "Filter: ",
-         "--header", "Enter add to queue · Tab mark several · Esc back · ✓ already saved"],
+         "--header", "Enter add to queue · Tab mark several · Esc back · ✓ kept"],
         input="\n".join(rows), stdout=subprocess.PIPE, text=True)
     return [songs[int(line.split("\t")[0])] for line in answer.stdout.splitlines()]
 
 
 # --- Getting one song ---------------------------------------------------------
 
-def saved_file(song):
-    """The song's file if it was downloaded before (the id is in its name)."""
-    folder = MUSIC / FOLDER
+def find_file(song, where):
+    """The song's file in that folder, if it is there (the id is in its name)."""
+    folder = MUSIC / where
     if not folder.is_dir():
         return None
     return next((f for f in folder.iterdir() if f.name.endswith(f"[{song['id']}].opus")), None)
@@ -210,32 +223,124 @@ def get_song(song):
         for helper in helpers:
             helper.join()
         write_tags(file, song, extras.get("cover"))
-        target = MUSIC / FOLDER / f"{file_name(song)}.opus"
-        target.parent.mkdir(parents=True, exist_ok=True)
+        make_tried_folder()
+        target = MUSIC / TRIED / f"{file_name(song)}.opus"
         if extras.get("lyrics"):
             target.with_suffix(".lrc").write_text(extras["lyrics"] + "\n")
-        # Copied under another name first, so mpd never sees half a song.
-        part = target.with_suffix(".part")
-        shutil.copyfile(file, part)
-        part.rename(target)
+        copy(file, target)
     return target
+
+
+def copy(file, target):
+    # Under another name first, so mpd never sees half a song.
+    part = target.with_suffix(".part")
+    shutil.copyfile(file, part)
+    part.rename(target)
+
+
+def rmpc(*command):
+    """Run an rmpc command. An empty queue, or no song, gives an empty text:
+    rmpc then only says so with its exit code."""
+    result = subprocess.run(["rmpc", *command], capture_output=True, text=True)
+    if result.returncode and result.stderr.strip():
+        raise Failed(f"mpd or rmpc didn't answer: {result.stderr.strip()}")
+    return result.stdout
 
 
 def add_to_queue(file):
     song = str(file.relative_to(MUSIC))
-    for command in (["update", "--wait", song], ["add", song]):
-        result = subprocess.run(["rmpc", *command], capture_output=True, text=True)
-        if result.returncode:
-            raise Failed(f"Saved, but mpd didn't take it: {result.stderr.strip()}")
+    rmpc("update", "--wait", song)
+    rmpc("add", song)
 
 
 def add(song):
     print(f"  {song['title']} · {song['artists'][0]} ... ", end="", flush=True)
-    file = saved_file(song)
+    file = find_file(song, KEPT) or find_file(song, TRIED)
     if not file:
         file = get_song(song)
     add_to_queue(file)
     print("added" if file.with_suffix(".lrc").exists() else "added (no synced lyrics found)")
+
+
+# --- Temporary songs ----------------------------------------------------------
+
+def make_tried_folder():
+    CACHE.mkdir(parents=True, exist_ok=True)
+    link = MUSIC / TRIED
+    if link.is_symlink() and link.resolve() == CACHE.resolve():
+        return
+    if link.is_symlink() or link.exists():
+        raise Failed(f"{link} is something else; ytm needs that name. Rename it first.")
+    MUSIC.mkdir(exist_ok=True)
+    link.symlink_to(CACHE)
+
+
+def songs_in_use():
+    """Every song (as mpd names it) that is still in a queue or a playlist."""
+    used = {song["file"] for song in json.loads(rmpc("queue") or "[]")}
+    if QUEUE_ASIDE.exists():
+        state = json.loads(QUEUE_ASIDE.read_text())
+        used.update((state.get("aside") or {}).get("songs") or [])
+        used.update(state.get("album") or [])
+    for playlist in PLAYLISTS.glob("*.m3u"):
+        used.update(playlist.read_text(errors="replace").splitlines())
+    return used
+
+
+def clear_tried():
+    """Delete the tried songs nothing uses any more."""
+    if not CACHE.is_dir():
+        return
+    try:
+        used = songs_in_use()
+    except (Failed, OSError, ValueError, KeyError, TypeError, AttributeError):
+        return      # not sure what is in use: delete nothing
+    in_use = {Path(song).stem for song in used if song.startswith(f"{TRIED}/")}
+    gone = False
+    for file in CACHE.iterdir():
+        # A new file may be on its way to the queue from another ytm window.
+        new = time.time() - file.stat().st_mtime < 600
+        if file.suffix in (".opus", ".lrc", ".part") and file.stem not in in_use and not new:
+            file.unlink()
+            gone = True
+    if gone:
+        try:
+            rmpc("update", TRIED)       # mpd forgets them too
+        except Failed:
+            pass
+
+
+def keep():
+    """Copy the playing song to the folder that stays."""
+    playing = json.loads(rmpc("song") or "null") or {}
+    name = playing.get("file", "")
+    if not name:
+        return "Nothing is playing"
+    if not name.startswith(f"{TRIED}/"):
+        return "Already in your music"
+    song = MUSIC / name
+    target = MUSIC / KEPT / song.name
+    title = (playing.get("metadata") or {}).get("title") or song.stem
+    if target.exists():
+        return f"Already kept: {title}"
+    # The tried copy stays until it leaves the queue, so the music goes on.
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lyrics = song.with_suffix(".lrc")
+    if lyrics.exists():
+        shutil.copyfile(lyrics, target.with_suffix(".lrc"))
+    copy(song, target)
+    rmpc("update", "--wait", str(target.relative_to(MUSIC)))
+    time.sleep(0.5)     # rmpc first shows its own line about the new file
+    return f"Kept: {title}"
+
+
+def say(text):
+    """Show a line in rmpc's status bar (or the terminal, outside rmpc)."""
+    if os.environ.get("PID"):       # rmpc sets this for the commands it runs
+        subprocess.run(["rmpc", "remote", "--pid", os.environ["PID"], "status", text],
+                       check=False, capture_output=True)
+    else:
+        print(text)
 
 
 # --- The window ---------------------------------------------------------------
@@ -243,6 +348,12 @@ def add(song):
 def main():
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
+        return
+    if sys.argv[1:] == ["--keep"]:
+        try:
+            say(keep())
+        except (Failed, OSError, ValueError) as error:
+            say(f"Not kept: {error}")
         return
     missing = [name for name in ("fzf", "yt-dlp", "ffmpeg", "rmpc") if not shutil.which(name)]
     for package, module in (("python-ytmusicapi", "ytmusicapi"), ("python-mutagen", "mutagen")):
@@ -256,6 +367,7 @@ def main():
             input("Enter closes this. ")
         sys.exit(1)
 
+    clear_tried()
     words = " ".join(sys.argv[1:])
     while True:
         words = words or input("Search YouTube Music: ").strip()
