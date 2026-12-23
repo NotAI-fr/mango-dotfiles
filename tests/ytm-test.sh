@@ -30,7 +30,8 @@ logged() { grep -qF -- "$1" "$FAKE_LOG"; }
 mkdir -p "$work/fakes/py" "$work/home/Music"
 fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$work/fakes/$1"; chmod +x "$work/fakes/$1"; }
 export HOME="$work/home" FAKE_LOG="$work/log" PYTHONPATH="$work/fakes/py" PATH="$work/fakes:$PATH"
-export PYTHONDONTWRITEBYTECODE=1
+export PYTHONDONTWRITEBYTECODE=1 TMPDIR="$work/tmp"
+mkdir "$TMPDIR"
 
 ffmpeg -v error -f lavfi -i sine=d=1 -c:a libopus -metadata title="Messy (Official Video)" "$work/sound.opus"
 export SOUND="$work/sound.opus"
@@ -41,6 +42,7 @@ def song(id, title, artists, album, seconds):
     return {"videoId": id, "title": title, "artists": [{"name": a} for a in artists],
             "album": {"name": album}, "duration_seconds": seconds, "thumbnails": []}
 class YTMusic:
+    base_headers = {}
     def search(self, words, filter, limit):
         if words == "offline":
             raise OSError("no internet")
@@ -49,6 +51,7 @@ class YTMusic:
         return [song("id-synced", "Song/One: ?", ["Ann", "Bob"], "First", 200),
                 song("id-plain", "Two", ["Ann"], "First", 100),
                 song("id-other", "Three", ["Ann"], "Single", 100),
+                song("id-slow", "Five", ["Ann"], "First", 100),
                 song("id-broken", "Four", ["Ann"], "First", 100),
                 {"videoId": None, "title": "No id", "artists": []}]
 PY
@@ -70,11 +73,15 @@ def fake(request, timeout=None):
 urllib.request.urlopen = fake
 PY
 # Picks the lines matching $PICK, after saving what it was shown.
-fake fzf 'cat >"'"$work"'/list"; grep -E -- "$PICK" "'"$work"'/list" || exit 130'
+fake fzf 'sleep "${LIST_WAIT:-0}"; cat >"'"$work"'/list"; grep -E -- "$PICK" "'"$work"'/list" || exit 130'
 fake yt-dlp '
 echo "yt-dlp $*" >>"$FAKE_LOG"
 [[ $* == *id-broken* ]] && { echo "$YT_ERROR" >&2; exit 1; }
+all=$*
 while [[ $1 != -o ]]; do shift; done
+[[ $all == *visionos* && $all == *id-slow* ]] && exit 1
+[[ $all != *visionos* && $all != *id-slow* ]] && { exec sleep 20.0123; }
+sleep 1
 cp "$SOUND" "${2/%.%(ext)s/.opus}"'
 fake rmpc 'echo "rmpc $*" >>"$FAKE_LOG"
 # Like the real one: exit code 1 and no text when there is nothing.
@@ -94,7 +101,15 @@ yt="$HOME/Music/Trying"
 kept="$HOME/Music/YouTube"
 one="$yt/Ann - Song_One_ _ [id-synced].opus"
 
+# The quick way takes a second here, the normal way 20.
+SECONDS=0
+LIST_WAIT=0.3 PICK='ESC' run top
+check "the first result downloads while the list is open" logged "id-synced"
+check "Esc doesn't wait for it" test "$SECONDS" -lt 5
+check "Esc leaves nothing half-done" test -z "$(find "$TMPDIR" "$HOME" -name 'ytm-*' -o -name '*.part' -o -name '*.opus')"
+
 PICK='Song/One' run some words
+check "the slower way is stopped" not pgrep -f "sleep 20.0123"
 check "saves under a name FAT accepts" test -f "$one"
 check "clean title" test "$(tag "$one" title)" = "Song/One: ?"
 check "one artist, the rest kept aside" test "$(tag "$one" artist)|$(tag "$one" artists)" = "Ann|Ann|Bob"
@@ -120,6 +135,7 @@ check "lyrics from another album are used when the length fits" grep -q "other a
 PICK='Four' run broken
 check "a failed download shows yt-dlp's reason" said "Video unavailable"
 check "a failed download queues nothing" not logged "rmpc add"
+check "a failed download was tried both ways" test "$(grep -c "yt-dlp.*id-broken" "$FAKE_LOG")" -eq 2
 check "a failed download leaves no file" test -z "$(find "$yt/" -name '*id-broken*')"
 
 export YT_ERROR="ERROR: Sign in to confirm you’re not a bot. Use --cookies"
@@ -128,6 +144,9 @@ check "bot check without a VPN: wait or change network" said "try another networ
 check "bot check: yt-dlp's cookie advice is left out" not said "cookies"
 VPN=on PICK='Four' run bot
 check "bot check with the VPN on: says to turn it off" said "vpn off"
+
+PICK='Five' run slow
+check "a song the quick way can't get comes the normal way" logged "rmpc add Trying/Ann - Five"
 
 PICK='ESC' run esc
 check "Esc adds nothing" not logged "rmpc add"

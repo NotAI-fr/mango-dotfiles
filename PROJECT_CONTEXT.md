@@ -197,6 +197,9 @@ Don't reopen these without new evidence.
   `~/.cache/ytm`, linked as `~/Music/Trying` because mpd only gives cover,
   lyrics and tags for files in its folder, and folder-sync skips links. Opening
   `ytm` deletes the ones no queue or playlist uses; `K` keeps the playing one.
+  For speed the first result downloads while the list is open, in two ways at
+  once (YouTube refuses the quick one for some songs); measured on his PC. If
+  "not a bot" errors come back often, drop one of the two (`WAYS`).
 - **`music-queue`** gives rmpc a second queue, since mpd has only one: play an
   album and the shuffle comes back after it.
 

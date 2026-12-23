@@ -31,6 +31,8 @@ internet address, mostly because of a VPN: turn that off (vpn off) for the
 download. Nothing runs in the background.
 """
 import base64
+import functools
+import importlib.util
 import json
 import os
 import re
@@ -67,10 +69,18 @@ def fetch(url):
 
 # --- Searching ----------------------------------------------------------------
 
-def search(words):
+@functools.cache
+def youtube_music():
+    """The connection to YouTube Music, made once: it takes a moment."""
     from ytmusicapi import YTMusic
+    connection = YTMusic()
+    connection.base_headers     # asks YouTube for a visitor number, once
+    return connection
+
+
+def search(words):
     try:
-        found = YTMusic().search(words, filter="songs", limit=RESULTS)
+        found = youtube_music().search(words, filter="songs", limit=RESULTS)
     except Exception as error:  # no internet, or YouTube changed its answers
         raise Failed(f"The search failed: {error}") from error
     songs = []
@@ -144,20 +154,71 @@ def not_a_bot():
             "  Wait a while or try another network (phone hotspot), then try again.")
 
 
-def download(song, folder):
-    result = subprocess.run(
-        ["yt-dlp", "--no-playlist", "--quiet", "--no-warnings",
-         "-f", "bestaudio[acodec=opus]/bestaudio", "-x", "--audio-format", "opus",
-         "-o", str(folder / "song.%(ext)s"),
-         f"https://music.youtube.com/watch?v={song['id']}"],
-        stderr=subprocess.PIPE, text=True)
-    file = folder / "song.opus"
-    if result.returncode or not file.is_file():
-        if "not a bot" in result.stderr:
-            raise Failed(not_a_bot())
-        why = (result.stderr.strip().splitlines() or ["no reason given"])[-1]
-        raise Failed(f"{why}\n  If this keeps happening, yt-dlp may need an update: syu")
-    return file
+class Fetch:
+    """Gets one song in the background: result() waits for it, stop() ends it."""
+
+    def __init__(self, song):
+        self.song = song
+        self.stopped = False
+        self.file = self.error = None
+        self.thread = threading.Thread(target=self.run, daemon=True)
+        self.thread.start()
+
+    def run(self):
+        try:
+            self.file = get_song(self)
+        except Exception as error:      # result() raises it in the main thread
+            self.error = error
+
+    def result(self):
+        self.thread.join()
+        if self.error:
+            raise self.error
+        return self.file
+
+    def stop(self):
+        self.stopped = True
+        self.thread.join()
+
+
+# Two ways to download, started together; the first to finish wins. visionos is
+# what yt-dlp uses on computers without JavaScript: it skips a puzzle and a wait
+# of about 5 seconds, but YouTube refuses it for some songs. The normal way is
+# slow and works for the rest.
+WAYS = {"quick": ["--extractor-args", "youtube:player_client=visionos"], "normal": []}
+
+
+def download(fetch, folder):
+    running = {}
+    errors = {}
+    for way, extra in WAYS.items():
+        running[way] = subprocess.Popen(
+            ["yt-dlp", "--no-playlist", "--quiet", "--no-warnings", *extra,
+             "-f", "bestaudio[acodec=opus]/bestaudio", "-x", "--audio-format", "opus",
+             "-o", str(folder / f"{way}.%(ext)s"),
+             f"https://music.youtube.com/watch?v={fetch.song['id']}"],
+            stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    try:
+        while running and not fetch.stopped:
+            for way, program in list(running.items()):
+                if program.poll() is None:
+                    continue
+                del running[way]
+                file = folder / f"{way}.opus"
+                if program.returncode == 0 and file.is_file():
+                    return file
+                errors[way] = program.stderr.read().strip()
+            time.sleep(0.05)
+    finally:
+        for program in running.values():
+            program.terminate()
+            program.wait()
+    if fetch.stopped:
+        raise Failed("stopped")
+    if any("not a bot" in error for error in errors.values()):
+        raise Failed(not_a_bot())
+    why = (errors["normal"].splitlines() or ["no reason given"])[-1]
+    raise Failed(f"{why}\n  If this keeps happening, yt-dlp may need an update: syu")
 
 
 def get_cover(song):
@@ -211,15 +272,16 @@ def write_tags(file, song, cover):
     tags.save()
 
 
-def get_song(song):
-    """Download, tag and save one song. Says whether it has lyrics."""
+def get_song(fetch):
+    """Download, tag and save one song."""
+    song = fetch.song
     extras = {}
     helpers = [threading.Thread(target=lambda: extras.update(cover=get_cover(song))),
                threading.Thread(target=lambda: extras.update(lyrics=get_lyrics(song)))]
     for helper in helpers:
         helper.start()
     with tempfile.TemporaryDirectory(prefix="ytm-") as folder:
-        file = download(song, Path(folder))
+        file = download(fetch, Path(folder))
         for helper in helpers:
             helper.join()
         write_tags(file, song, extras.get("cover"))
@@ -253,11 +315,11 @@ def add_to_queue(file):
     rmpc("add", song)
 
 
-def add(song):
+def add(song, fetch):
     print(f"  {song['title']} · {song['artists'][0]} ... ", end="", flush=True)
     file = find_file(song, KEPT) or find_file(song, TRIED)
     if not file:
-        file = get_song(song)
+        file = (fetch or Fetch(song)).result()
     add_to_queue(file)
     print("added" if file.with_suffix(".lrc").exists() else "added (no synced lyrics found)")
 
@@ -345,6 +407,13 @@ def say(text):
 
 # --- The window ---------------------------------------------------------------
 
+def get_ready():
+    try:
+        youtube_music()
+    except Exception:       # the search itself will say what is wrong
+        pass
+
+
 def main():
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
@@ -357,9 +426,7 @@ def main():
         return
     missing = [name for name in ("fzf", "yt-dlp", "ffmpeg", "rmpc") if not shutil.which(name)]
     for package, module in (("python-ytmusicapi", "ytmusicapi"), ("python-mutagen", "mutagen")):
-        try:
-            __import__(module)
-        except ImportError:
+        if not importlib.util.find_spec(module):
             missing.append(package)
     if missing:
         print(f"ytm: missing: sudo pacman -S --needed {' '.join(missing)}", file=sys.stderr)
@@ -368,19 +435,33 @@ def main():
         sys.exit(1)
 
     clear_tried()
+    # Get ready while you type, so the first search is as quick as the next.
+    ready = threading.Thread(target=get_ready, daemon=True)
+    ready.start()
     words = " ".join(sys.argv[1:])
     while True:
         words = words or input("Search YouTube Music: ").strip()
         if not words:
             return
+        ready.join()
         try:
             songs = search(words)
             if not songs:
                 print("  Nothing found.")
-            for song in pick(songs, words) if songs else []:
+                words = ""
+                continue
+            # The first result is mostly the one you want, so it already
+            # downloads while you look at the list.
+            best = songs[0]
+            have = find_file(best, KEPT) or find_file(best, TRIED)
+            fetch = None if have else Fetch(best)
+            picked = pick(songs, words)
+            if fetch and best not in picked:
+                fetch.stop()
+            for song in picked:
                 try:
-                    add(song)
-                except Failed as error:
+                    add(song, fetch if song is best else None)
+                except (Failed, OSError) as error:
                     print(f"failed\n  {error}")
         except Failed as error:
             print(f"  {error}")
