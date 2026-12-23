@@ -60,7 +60,9 @@
             "B":       ExternalCommand(command: ["~/.local/bin/music-queue", "swap"], description: "Switch between the album and my queue"),
             "f":       ExternalCommand(command: ["~/.local/bin/music-queue", "fresh"], description: "Shuffle, songs not heard lately first"),
 
-            // Search YouTube Music in a small window (~/.local/bin/ytm).
+            // Search YouTube Music in a small window (~/.local/bin/ytm). Songs
+            // from it are temporary; K keeps the one that is playing.
+            "K":       ExternalCommand(command: ["~/.local/bin/ytm", "--keep"], description: "Keep this YouTube Music song"),
             "Y":       ExternalCommand(
                 command: ["sh", "-c", "exec kitty --title ytm -e \"$HOME/.local/bin/ytm\""],
                 description: "Search YouTube Music",
