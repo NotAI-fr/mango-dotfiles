@@ -263,6 +263,17 @@ if command -v fish >/dev/null; then
     printf '#!/bin/sh\necho "paru $*" >>"%s"\nexit 0\n' "$work/r.log" >"$work/rbin/paru"
     chmod +x "$work/rbin/paru"
     rfish() { HOME="$rhome" PATH="$work/rbin:$PATH" fish --no-config -c "source '$repo/home/fish/.config/fish/conf.d/mango-shortcuts.fish'; $1" >/dev/null 2>&1; }
+    # f: every picture must come from the ASCII folder, and options pass through.
+    mkdir -p "$rhome/.config/fastfetch/ASCII"
+    touch "$rhome/.config/fastfetch/ASCII/"{one,two}.txt
+    printf '#!/bin/sh\necho "$*" >>"%s"\n' "$work/f.log" >"$work/rbin/fastfetch"
+    chmod +x "$work/rbin/fastfetch"
+    rfish "for i in (seq 30); f --logo-padding 1; end"
+    check "f: shows a random picture from ASCII/" test "$(sort -u "$work/f.log")" = \
+"--file $rhome/.config/fastfetch/ASCII/one.txt --logo-padding 1
+--file $rhome/.config/fastfetch/ASCII/two.txt --logo-padding 1"
+    check "fastfetch: the default picture exists" test -f \
+        "$repo/$(sed -n 's|.*"source": "~/mango-dotfiles/\(.*\)".*|\1|p' "$repo/home/fastfetch/.config/fastfetch/config.jsonc")"
     rfish "r foo baz"
     check "r: removes with paru -Rns" grep -qx "paru -Rns foo baz" "$work/r.log"
     check "r: leaves the installer's pacman.txt alone" grep -qx "foo" "$rhome/mango-dotfiles/packages/pacman.txt"

@@ -244,7 +244,9 @@ Don't reopen these without new evidence.
   the icons. Kate's numbers are magenta, so they differ from Gruvbox's
   keywords. kitty is 95% solid, since text was hard to read at 85%.
 - **Lock screen:** no text shadows (they lagged).
-- **fastfetch:** the braille planet picture is David's pick.
+- **fastfetch:** the braille planet picture is David's pick and the default.
+  `f` shows a random one from `fastfetch/ASCII/` (his braille anime art and
+  the planet).
 
 ### Apps and sound
 
