@@ -192,7 +192,8 @@ Don't reopen these without new evidence.
   copy too. The `music` preset asks which plugged-in USB and uses its Music
   folder (`usb:Music`); `backup` stays on the one stick.
 - **`music-queue`** gives rmpc a second queue, since mpd has only one: play an
-  album and the shuffle comes back after it.
+  album and the shuffle comes back after it. The finished album is kept aside
+  too, so B still reaches it (David, 2026-12-23: it must not vanish).
 
 ### Games (`games`)
 
