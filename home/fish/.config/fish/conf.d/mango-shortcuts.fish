@@ -3,7 +3,7 @@
 # $argv forwards every argument unchanged.
 
 function f --description 'Run fastfetch'
-    fastfetch $argv
+    fastfetch --file (random choice ~/.config/fastfetch/ASCII*.txt) $argv
 end
 
 # s and r only install and remove. They don't touch the repo's package lists:
