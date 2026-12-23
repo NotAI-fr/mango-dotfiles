@@ -19,6 +19,7 @@ bluez-utils
 brightnessctl
 btop
 cava
+chafa
 cliphist
 cloudflared
 eartag
@@ -76,6 +77,7 @@ pipewire-pulse
 playerctl
 power-profiles-daemon
 python-pipx
+python-ytmusicapi
 qt6-wayland
 qt6ct
 rmpc
@@ -109,6 +111,7 @@ xdg-desktop-portal-gtk
 xdg-desktop-portal-wlr
 xdg-user-dirs
 xorg-xwayland
+yt-dlp
 zoxide
 zram-generator
 
