@@ -207,5 +207,4 @@ Without `--secrets`, the installer asks near the end whether to look for the bac
 - [matugen](https://github.com/InioX/matugen) for the Material You colours
 - [Catppuccin](https://github.com/catppuccin/catppuccin) and [gruvbox](https://github.com/morhetz/gruvbox) for the palettes
 - [ModernZ](https://github.com/Samillion/ModernZ), the mpv controls
-- [rofi-bluetooth](https://github.com/nickclyde/rofi-bluetooth) by Nick Clyde, the base of the Bluetooth menu
 - The wallpapers belong to whoever made them. If one is yours, open an issue and I'll credit it or take it down.
