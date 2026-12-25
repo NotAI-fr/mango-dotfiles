@@ -377,6 +377,23 @@ else
     warn "Could not set the Radeon to stay on (system/modprobe.d/amdgpu.conf)."
 fi
 
+# The ELAN touchscreen (04f3:0074) often garbles its first answer at boot; the
+# kernel retries for 5 to 90 seconds before the disk is mounted. The "g" quirk
+# makes it wait 200 ms after the first answer instead. The USB driver is built
+# into the kernel, so this goes on the boot command line (/etc/kernel/cmdline,
+# read when mkinitcpio builds the boot image). Only on PCs with that screen.
+touch_quirk=usbcore.quirks=04f3:0074:g
+if ! lsusb -d 04f3:0074 >/dev/null 2>&1 || [[ ! -f /etc/kernel/cmdline ]]; then
+    :
+elif grep -qF "$touch_quirk" /etc/kernel/cmdline; then
+    info "The touchscreen boot fix is already on."
+elif run sudo sed -i "\$ s/\$/ $touch_quirk/" /etc/kernel/cmdline &&
+    run sudo mkinitcpio -P; then
+    warn "The touchscreen boot fix takes effect after a reboot."
+else
+    warn "Could not add the touchscreen boot fix to /etc/kernel/cmdline."
+fi
+
 # NetworkManager runs Wi-Fi (the Super+Shift+W panel talks to it). If the network
 # was set up another way during the Arch install, turning NetworkManager on
 # now could cut the connection mid-install, so it only starts after a reboot.
