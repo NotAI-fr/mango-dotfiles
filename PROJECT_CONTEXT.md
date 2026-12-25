@@ -220,6 +220,15 @@ Don't reopen these without new evidence.
   on Intel. Costs some idle battery.
 - MangoHud always shows 0% load on the Radeon: the chip can't report it.
 
+### Boot
+
+- **Touchscreen boot fix:** `usbcore.quirks=04f3:0074:g` on the kernel command
+  line (`/etc/kernel/cmdline`; `install.sh` adds it on PCs with that screen).
+  The ELAN touchscreen often garbled its first answer at boot and the kernel
+  retried before mounting the disk (normal boots ~23 s, bad ones 46 s to
+  almost 2 min). The quirk keeps the touchscreen working. Undo: remove it from
+  that file, `sudo mkinitcpio -P`, reboot.
+
 ### Look
 
 - **Font:** FiraMono Nerd Font everywhere, named in app configs, never in
@@ -340,9 +349,10 @@ Don't bring these back without a new request from David.
   on a real friend's PC. NVIDIA laptops are untested.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
-- **Slow boot:** the built-in touchscreen (USB port 5) sometimes hangs at boot.
-  Proposed fix: `usbcore.quirks=04f3:0074:g` on the kernel command line,
-  waiting for David's OK.
+- **Slow boot:** the touchscreen boot fix (section 2, Boot) is applied but
+  not yet proven: the hangs were random, so it needs a week of boots without
+  `usb 1-5` errors. Also, every boot has a ~4.5 s quiet wait before the
+  Radeon driver starts; not looked into.
 - **Old repo:** David's public `NotAI-fr/dotfiles` holds PlayStation
   Network tokens; revoke them and make it private.
 
