@@ -323,37 +323,16 @@ Don't bring these back without a new request from David.
 ## 5. Open items
 
 - **Live checks David hasn't confirmed yet.** Tests pass, but that is not
-  proof. Tick-list given to David on 2026-12-22; take a line out when he
-  confirms it, fix what he says is broken.
-  First: `dots pull`, `sudo pacman -S --needed awww swayosd brightnessctl
-  wlopm gtk4-layer-shell`, log out and in.
-  1. Wallpaper (Super+W) fades and is there after login. Then
-     `sudo pacman -Rs swaybg`.
-  2. Volume and brightness keys show the pop-up (all themes; brightness
-     should work without the `video` group), mic key too.
-  3. Bluetooth panel: earbud noise controls stopped working on
-     2026-12-22 (being fixed); pairing a new device not tried yet. Then
-     delete rofi-bluetooth.sh (rofi-wifi.sh is gone: Wi-Fi confirmed).
-  4. Super+S: drag, click a window (does the box line up with it?), click
-     the empty desktop.
-  5. Super+V shows copied pictures; picking one pastes it.
-  6. Hovering over the clock shows the calendar, scrolling changes month.
-  7. Suspend from the power menu wakes up locked, also with Caffeine on.
-  8. Left alone, it locks after 5 minutes and the monitor goes off after 8;
-     a key brings it back.
-  9. Super+K and Super+Comma: columns line up; Enter opens ox, Alt+Enter Kate.
-  10. Super+P: the recording plays back fine (Intel encoder).
-  11. `secrets-backup` (now with projects) and `folder-sync backup` onto the
-      USB stick; `folder-sync music` onto a different USB.
-  12. `walls`: previews, add, remove, `walls shrink`.
-  13. Balatro through `games` runs on the Radeon (`gpu glxinfo -B` names the
-      AMD chip; `journalctl -k -b` shows no "ring gfx test failed"). After
-      moving it into one folder: it starts and the progress is there.
-  14. After a reboot the Claude app is still logged in, Vesktop opens about
-      15 s after login, Discord still shows album covers.
-  15. lazygit's colours fit the theme; `tldr tar` downloads and shows its page.
-  16. rmpc: b on an album, the shuffle returns by itself when it ends, B
-      switches, f shuffles (log out and in first, for the listener).
+  proof. Take a line out when he confirms it, fix what he says is broken.
+  On 2026-12-22 and 2026-12-25 he said yes to the rest of the old
+  tick-list (wallpaper, pop-ups, clock, both panels incl. pairing,
+  screenshots, clipboard, menus, locking, recording, Balatro in one folder,
+  after-reboot logins, walls, lazygit, tldr, rmpc album queue and
+  shuffle, `folder-sync backup`), though not all of it in depth.
+  1. `secrets-backup` with the projects in it, run to the Ventoy stick, and
+     a restore from it.
+  2. `folder-sync music` onto a different USB stick.
+  3. `sudo pacman -Rs swaybg` (no longer used since awww).
   Smaller ones, only if he notices something: GIFs staying visible on hover
   in Vesktop's picker, `dots pull` updating `~/Study`, `dots doctor` listing
   something odd, restoring game saves under real Proton.
