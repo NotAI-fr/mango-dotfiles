@@ -1,0 +1,9 @@
+# ThinkPad S440 only (install.sh checks the model). Port 5 of the Intel USB
+# controller (0000:00:14.0) is wired inside the laptop to the ELAN touchscreen,
+# which fails at boot and makes the kernel retry it for minutes, holding up
+# the disk and the keyboard and mouse. Turning the port off stops the retries.
+# David doesn't use the touchscreen. The bus number (usb1 or usb2) changes
+# between boots; only the USB 2 root hub of that controller has a port 5.
+# Loaded in the boot image too (mkinitcpio.conf.d/no-touchscreen.conf), so it
+# acts before the disk is mounted.
+ACTION=="add", KERNEL=="usb*-port5", KERNELS=="0000:00:14.0", ATTR{disable}="1"

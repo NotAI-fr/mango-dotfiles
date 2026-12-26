@@ -377,6 +377,25 @@ else
     warn "Could not set the Radeon to stay on (system/modprobe.d/amdgpu.conf)."
 fi
 
+# ThinkPad S440 only: its built-in touchscreen fails at boot and the kernel
+# retries it for minutes, holding up the disk and the USB keyboard and mouse.
+# A udev rule turns its USB port off; a mkinitcpio drop-in puts the rule in the
+# boot image so it acts early. Both files say more. Takes effect after a reboot.
+if [[ $(cat /sys/class/dmi/id/product_version 2>/dev/null) == *S440* ]]; then
+    touch_rule=/etc/udev/rules.d/50-no-touchscreen.rules
+    touch_conf=/etc/mkinitcpio.conf.d/no-touchscreen.conf
+    if cmp -s "$repo/system/udev/rules.d/50-no-touchscreen.rules" "$touch_rule" &&
+        cmp -s "$repo/system/mkinitcpio.conf.d/no-touchscreen.conf" "$touch_conf"; then
+        info "The touchscreen is already switched off."
+    elif run sudo install -Dm644 "$repo/system/udev/rules.d/50-no-touchscreen.rules" "$touch_rule" &&
+        run sudo install -Dm644 "$repo/system/mkinitcpio.conf.d/no-touchscreen.conf" "$touch_conf" &&
+        run sudo mkinitcpio -P; then
+        warn "The touchscreen is switched off after a reboot."
+    else
+        warn "Could not switch the touchscreen off (system/udev/rules.d/50-no-touchscreen.rules)."
+    fi
+fi
+
 # NetworkManager runs Wi-Fi (the Super+Shift+W panel talks to it). If the network
 # was set up another way during the Arch install, turning NetworkManager on
 # now could cut the connection mid-install, so it only starts after a reboot.

@@ -220,6 +220,17 @@ Don't reopen these without new evidence.
   on Intel. Costs some idle battery.
 - MangoHud always shows 0% load on the Radeon: the chip can't report it.
 
+### Boot
+
+- **The touchscreen is switched off** (`system/udev/rules.d/50-no-touchscreen.rules`
+  and `system/mkinitcpio.conf.d/no-touchscreen.conf`; ThinkPad S440 only).
+  The ELAN touchscreen on internal USB port 5 fails at boot and the kernel
+  retried it, holding up the disk (boots of 46 s to 2 min). David doesn't use
+  it. Undo: delete both files from /etc, `sudo mkinitcpio -P`, reboot.
+- **Rejected: `usbcore.quirks=04f3:0074:g`** (PR 152, 2026-12-25). It made the
+  kernel retry the touchscreen forever: boots took over 2 min and the USB
+  keyboard and mouse stopped working until the port was turned off by hand.
+
 ### Look
 
 - **Font:** FiraMono Nerd Font everywhere, named in app configs, never in
@@ -340,9 +351,10 @@ Don't bring these back without a new request from David.
   on a real friend's PC. NVIDIA laptops are untested.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
-- **Slow boot:** the built-in touchscreen (USB port 5) sometimes hangs at boot.
-  Proposed fix: `usbcore.quirks=04f3:0074:g` on the kernel command line,
-  waiting for David's OK.
+- **Slow boot:** confirm over a few boots that the touchscreen switch-off
+  (section 2, Boot) brings boots back to ~23 s with no `usb 1-5`/`usb 2-5`
+  retries. Every boot also has a ~4.5 s quiet wait before the Radeon driver
+  starts; not looked into.
 - **Old repo:** David's public `NotAI-fr/dotfiles` holds PlayStation
   Network tokens; revoke them and make it private.
 
