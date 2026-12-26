@@ -15,6 +15,11 @@ video/mp4=mpv.desktop
 audio/mpeg=mpv.desktop
 x-scheme-handler/discord-1216669957799018608=discord-1216669957799018608.desktop
 text/plain=org.kde.kate.desktop
+text/html=helium.desktop
+x-scheme-handler/http=helium.desktop
+x-scheme-handler/https=helium.desktop
+x-scheme-handler/about=helium.desktop
+x-scheme-handler/unknown=helium.desktop
 
 [Added Associations]
 image/png=qimgv.desktop;
