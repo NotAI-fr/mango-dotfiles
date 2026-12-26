@@ -184,10 +184,21 @@ check "mpdscribble turned on without its login" not logged "mpdscribble.service"
 check "power profiles not turned on" logged "sudo systemctl enable --now power-profiles-daemon.service"
 # /etc is this computer's real one: set up already, or copied and rebuilt.
 if cmp -s "$repo/system/modprobe.d/amdgpu.conf" /etc/modprobe.d/amdgpu.conf; then
-    check "Radeon setting redone although /etc has it" not logged "mkinitcpio"
+    check "Radeon setting redone although /etc has it" not logged "modprobe.d/amdgpu.conf"
 else
     check "Radeon setting not copied to /etc" logged "sudo install -Dm644 $repo/system/modprobe.d/amdgpu.conf /etc/modprobe.d/amdgpu.conf"
     check "boot image not rebuilt for the Radeon setting" logged "sudo mkinitcpio -P"
+fi
+# The touchscreen switch-off is for the ThinkPad S440 only, and done once.
+if [[ $(cat /sys/class/dmi/id/product_version 2>/dev/null) != *S440* ]]; then
+    check "touchscreen switched off on another laptop" not logged "no-touchscreen"
+elif cmp -s "$repo/system/udev/rules.d/50-no-touchscreen.rules" /etc/udev/rules.d/50-no-touchscreen.rules &&
+    cmp -s "$repo/system/mkinitcpio.conf.d/no-touchscreen.conf" /etc/mkinitcpio.conf.d/no-touchscreen.conf; then
+    check "touchscreen switch-off redone although /etc has it" not logged "no-touchscreen"
+else
+    check "touchscreen rule not copied to /etc" logged "sudo install -Dm644 $repo/system/udev/rules.d/50-no-touchscreen.rules /etc/udev/rules.d/50-no-touchscreen.rules"
+    check "touchscreen rule not put in the boot image" logged "sudo install -Dm644 $repo/system/mkinitcpio.conf.d/no-touchscreen.conf /etc/mkinitcpio.conf.d/no-touchscreen.conf"
+    check "boot image not rebuilt for the touchscreen" logged "sudo mkinitcpio -P"
 fi
 check "ly login screen not turned on" logged "sudo systemctl enable ly@tty2.service"
 check "tty2 text login not switched off for ly" logged "sudo systemctl disable getty@tty2.service"
