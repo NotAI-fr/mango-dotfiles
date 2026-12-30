@@ -230,6 +230,11 @@ Don't reopen these without new evidence.
   The rule matches the root hub (`N-0:1.0`), not the port: port devices send
   no udev events, so the first version (PR 153, matching `usb*-port5`) never
   fired (found on the 2026-12-30 boot: port on, touchscreen working).
+  Writing `disable` waits until the kernel has finished with the port, so it
+  cannot cut a bad boot short on its own (2026-12-30 11:52 boot: the rule
+  fired, but only after ~20 s of retries; kernel 22.5 s). The rule therefore
+  writes `early_stop=1` first, which makes the kernel give up after one round
+  of tries instead of four (PR 155).
 - **Rejected: `usbcore.quirks=04f3:0074:g`** (PR 152, 2026-12-25). It made the
   kernel retry the touchscreen forever: boots took over 2 min and the USB
   keyboard and mouse stopped working until the port was turned off by hand.
@@ -354,12 +359,14 @@ Don't bring these back without a new request from David.
   on a real friend's PC. NVIDIA laptops are untested.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
-- **Slow boot:** after installing the fixed rule (`sudo sh ~/fix`, reboot),
-  confirm `usb*-port5/disable` reads 1 and no `usb 1-5`/`usb 2-5` lines
-  appear; dry-run with `udevadm test -D` matched, not yet seen on a real
-  boot. The 2026-12-30 boot was 27.2 s (kernel 9.1 s) with the touchscreen
-  working, so the failure comes and goes. Every boot also has a ~4.5 s quiet wait before the Radeon driver
-  starts; not looked into.
+- **Slow boot:** after `sudo sh ~/fix` with the PR 155 rule, check a few
+  boots: `usb*-port5/disable` should read 1, and on a boot where the
+  touchscreen fails the `usb 1-5`/`usb 2-5` lines should stop after the
+  first round (about 5 s in) rather than run to ~21 s. Not yet seen on a real
+  boot; dry-run with `udevadm test -D` shows both writes. The failure comes
+  and goes (2026-12-30: 27.2 s clean boot, then 40.4 s bad boot). Every boot
+  also has a ~4.5 s quiet wait before the Radeon driver starts; not looked
+  into.
 - **Old repo:** David's public `NotAI-fr/dotfiles` holds PlayStation
   Network tokens; revoke them and make it private.
 

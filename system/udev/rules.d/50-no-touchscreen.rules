@@ -8,8 +8,13 @@
 # acts before the disk is mounted.
 # Port devices (usbN-port5) send no events of their own, so the rule matches
 # the root hub they belong to (N-0:1.0, bus 1 to 4) once its driver has made its ports,
-# and writes the port's "disable" file from there.
-ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="1-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb1-port5/disable", ATTR{usb1-port5/disable}="1"
-ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="2-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb2-port5/disable", ATTR{usb2-port5/disable}="1"
-ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="3-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb3-port5/disable", ATTR{usb3-port5/disable}="1"
-ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="4-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb4-port5/disable", ATTR{usb4-port5/disable}="1"
+# and writes two of the port's files from there:
+# - early_stop=1 first: if the kernel is already mid-way through trying the
+#   touchscreen, it gives up after one round instead of four (the later rounds
+#   wait 5 s each). This write never waits.
+# - then disable=1. This write waits until the kernel is done with the port,
+#   so on a bad boot it only lands once early_stop has cut the retries short.
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="1-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb1-port5/disable", ATTR{usb1-port5/early_stop}="1", ATTR{usb1-port5/disable}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="2-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb2-port5/disable", ATTR{usb2-port5/early_stop}="1", ATTR{usb2-port5/disable}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="3-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb3-port5/disable", ATTR{usb3-port5/early_stop}="1", ATTR{usb3-port5/disable}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="4-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb4-port5/disable", ATTR{usb4-port5/early_stop}="1", ATTR{usb4-port5/disable}="1"
