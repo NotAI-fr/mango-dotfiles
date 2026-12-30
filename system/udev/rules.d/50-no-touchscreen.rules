@@ -6,14 +6,26 @@
 # between boots; only the USB 2 root hub of that controller has a port 5.
 # Loaded in the boot image too (mkinitcpio.conf.d/no-touchscreen.conf), so it
 # acts before the disk is mounted.
-# Port devices (usbN-port5) send no events of their own, so the rule matches
-# the root hub they belong to (N-0:1.0, bus 1 to 4) once its driver has made its ports,
-# and writes two of the port's files from there:
-# - early_stop=1 first: if the kernel is already mid-way through trying the
-#   touchscreen, it gives up after one round instead of four (the later rounds
-#   wait 5 s each). This write never waits.
-# - then disable=1. This write waits until the kernel is done with the port,
-#   so on a bad boot it only lands once early_stop has cut the retries short.
+# Port devices (usbN-port5) send no events of their own, so the rules act
+# from the root hub they belong to (bus 1 to 4), writing two of the port's
+# files:
+# - early_stop=1: if the kernel is mid-way through trying the touchscreen, it
+#   gives up after one round instead of four (the later rounds wait 5 s each).
+#   This write never waits.
+# - disable=1: switches the port off. This write waits until the kernel is
+#   done with the port.
+# The first block acts on the root hub device (usbN) itself. It must run
+# before 50-udev-default.rules, whose usb_id step reads the hub's name and
+# stalls while the kernel is retrying the touchscreen; this file sorts first.
+# Every event under that hub (the hub interface below included) waits for
+# it, so early_stop has to be written here or it lands too late (PR 155 did,
+# 2026-12-30 12:25 boot: still ~18 s of retries).
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="usb1", KERNELS=="0000:00:14.0", TEST=="1-0:1.0/usb1-port5/early_stop", ATTR{1-0:1.0/usb1-port5/early_stop}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="usb2", KERNELS=="0000:00:14.0", TEST=="2-0:1.0/usb2-port5/early_stop", ATTR{2-0:1.0/usb2-port5/early_stop}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="usb3", KERNELS=="0000:00:14.0", TEST=="3-0:1.0/usb3-port5/early_stop", ATTR{3-0:1.0/usb3-port5/early_stop}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="usb4", KERNELS=="0000:00:14.0", TEST=="4-0:1.0/usb4-port5/early_stop", ATTR{4-0:1.0/usb4-port5/early_stop}="1"
+# The second block acts on the hub interface (N-0:1.0) once its driver has
+# made the ports, which also covers a hub that appears after udev starts.
 ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="1-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb1-port5/disable", ATTR{usb1-port5/early_stop}="1", ATTR{usb1-port5/disable}="1"
 ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="2-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb2-port5/disable", ATTR{usb2-port5/early_stop}="1", ATTR{usb2-port5/disable}="1"
 ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="3-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb3-port5/disable", ATTR{usb3-port5/early_stop}="1", ATTR{usb3-port5/disable}="1"
