@@ -6,4 +6,10 @@
 # between boots; only the USB 2 root hub of that controller has a port 5.
 # Loaded in the boot image too (mkinitcpio.conf.d/no-touchscreen.conf), so it
 # acts before the disk is mounted.
-ACTION=="add", KERNEL=="usb*-port5", KERNELS=="0000:00:14.0", ATTR{disable}="1"
+# Port devices (usbN-port5) send no events of their own, so the rule matches
+# the root hub they belong to (N-0:1.0, bus 1 to 4) once its driver has made its ports,
+# and writes the port's "disable" file from there.
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="1-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb1-port5/disable", ATTR{usb1-port5/disable}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="2-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb2-port5/disable", ATTR{usb2-port5/disable}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="3-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb3-port5/disable", ATTR{usb3-port5/disable}="1"
+ACTION=="add|bind", SUBSYSTEM=="usb", KERNEL=="4-0:1.0", KERNELS=="0000:00:14.0", TEST=="usb4-port5/disable", ATTR{usb4-port5/disable}="1"
