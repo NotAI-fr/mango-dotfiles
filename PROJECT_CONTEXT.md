@@ -234,7 +234,12 @@ Don't reopen these without new evidence.
   cannot cut a bad boot short on its own (2026-12-30 11:52 boot: the rule
   fired, but only after ~20 s of retries; kernel 22.5 s). The rule therefore
   writes `early_stop=1` first, which makes the kernel give up after one round
-  of tries instead of four (PR 155).
+  of tries instead of four (PR 155). That still landed too late (2026-12-30
+  12:25 boot: 36.0 s, retries until 19 s): every event under the root hub
+  waits for the hub's own event, which stalls in `50-udev-default.rules`
+  (`usb_id` reads the hub's name, and the kernel holds the hub while it
+  retries). So the rule also writes `early_stop` on the root hub's own
+  event (`usbN`), before `50-udev-default` runs (PR 156).
 - **Rejected: `usbcore.quirks=04f3:0074:g`** (PR 152, 2026-12-25). It made the
   kernel retry the touchscreen forever: boots took over 2 min and the USB
   keyboard and mouse stopped working until the port was turned off by hand.
@@ -359,7 +364,7 @@ Don't bring these back without a new request from David.
   on a real friend's PC. NVIDIA laptops are untested.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
-- **Slow boot:** after `sudo sh ~/fix` with the PR 155 rule, check a few
+- **Slow boot:** after `sudo sh ~/fix` with the PR 156 rule, check a few
   boots: `usb*-port5/disable` should read 1, and on a boot where the
   touchscreen fails the `usb 1-5`/`usb 2-5` lines should stop after the
   first round (about 5 s in) rather than run to ~21 s. Not yet seen on a real
