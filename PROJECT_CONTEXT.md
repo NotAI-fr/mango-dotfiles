@@ -227,6 +227,9 @@ Don't reopen these without new evidence.
   The ELAN touchscreen on internal USB port 5 fails at boot and the kernel
   retried it, holding up the disk (boots of 46 s to 2 min). David doesn't use
   it. Undo: delete both files from /etc, `sudo mkinitcpio -P`, reboot.
+  The rule matches the root hub (`N-0:1.0`), not the port: port devices send
+  no udev events, so the first version (PR 153, matching `usb*-port5`) never
+  fired (found on the 2026-12-30 boot: port on, touchscreen working).
 - **Rejected: `usbcore.quirks=04f3:0074:g`** (PR 152, 2026-12-25). It made the
   kernel retry the touchscreen forever: boots took over 2 min and the USB
   keyboard and mouse stopped working until the port was turned off by hand.
@@ -351,9 +354,11 @@ Don't bring these back without a new request from David.
   on a real friend's PC. NVIDIA laptops are untested.
 - **Polish:** Material You fixes David will raise; review Catppuccin and
   Gruvbox live; decide whether the islands bar stays.
-- **Slow boot:** confirm over a few boots that the touchscreen switch-off
-  (section 2, Boot) brings boots back to ~23 s with no `usb 1-5`/`usb 2-5`
-  retries. Every boot also has a ~4.5 s quiet wait before the Radeon driver
+- **Slow boot:** after installing the fixed rule (`sudo sh ~/fix`, reboot),
+  confirm `usb*-port5/disable` reads 1 and no `usb 1-5`/`usb 2-5` lines
+  appear; dry-run with `udevadm test -D` matched, not yet seen on a real
+  boot. The 2026-12-30 boot was 27.2 s (kernel 9.1 s) with the touchscreen
+  working, so the failure comes and goes. Every boot also has a ~4.5 s quiet wait before the Radeon driver
   starts; not looked into.
 - **Old repo:** David's public `NotAI-fr/dotfiles` holds PlayStation
   Network tokens; revoke them and make it private.
