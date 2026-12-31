@@ -27,7 +27,6 @@ efibootmgr
 exfatprogs
 fastfetch
 fish
-fragments
 fzf
 gamemode
 git
@@ -95,6 +94,7 @@ swaync
 swayosd
 syncthing
 tealdeer
+transmission-gtk
 tree
 ttf-jetbrains-mono-nerd
 umu-launcher
@@ -122,7 +122,6 @@ claude-desktop
 helium-browser-bin
 localsend-bin
 mpd-discord-rpc
-osu-lazer-bin
 ox-bin
 paru-bin
 paru-bin-debug
